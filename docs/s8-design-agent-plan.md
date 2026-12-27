@@ -1,0 +1,79 @@
+# S8 — Design agent: board tools, export, skills — plan (2026-12-27)
+
+**Status**: S8.1 ✅ · S8.2 ⏳ · S8.3 ⏳ · S8.4 ⏳
+
+Goal (from `docs/whiteboard-scope.md` §6 S8 + the Design pages direction): the Flowr agent can compose
+**design pages** on the board — posters, app mockups, UI/UX boards, wireframes — with the canvas as its
+medium instead of throw-away HTML, then export the result. "Ask AI about this board" focuses the chat on
+the open design page.
+
+## Verified ground (each API the plan relies on was checked in the repo / live)
+
+| # | Assumption | Verification |
+|---|---|---|
+| 1 | Canvas file v2 = `{formatVersion:2,id,title,background,scene:{pages:[{id,name,shapes,bindings}],activePageId,camera}}`; shape records accept unknown fields; bindings are separate records `{id,shapeId,end,targetId,focus?,gap?,fixedPoint?,side?}` | `src/lib/vault/canvasFormat.ts` — shapes are `z.record(string, unknown)`, Page has `bindings` ✓; on-disk `notes/qa-canvas-2.flowr.json` matches ✓ |
+| 2 | Server-side read/write of a board: `repo.getEntity(id)` → `CanvasEntity {id,title,path,background,scene}`; `repo.updateCanvas(id, {title?, pages?, activePageId?, camera?})`; `repo.createCanvas({title, parentPath?})`; tree via `repo.listTree()` | `src/lib/vault/repo/notes.ts` L58, L98, L156, L306 ✓; API `GET/PATCH /api/vault/canvases/:id` ✓ |
+| 3 | A file written server-side reaches the open board UI without reload | `vaultSync.ts` L671–690: SSE `file_changed` + kind canvas → `vaultClient.getCanvas` → `hydrateCanvasEngine(documentFromCanvasFile(c))` + fingerprint ✓ |
+| 4 | **Gap**: that rehydrate blindly replaces engine state — if the user has edits inside the flush debounce (`engine.revision !== savedRevision`) they are dropped. Needs a dirty guard | `vaultSync.ts` L685–689 has no dirty check; engine exposes `revision` / `savedRevision` (`setSavedRevision`) ✓ |
+| 5 | Tool registry pattern: `ToolDef {name, description, parameters, execute(args, ctx), capability?, parallelSafe?, approvalGated?}`; approval via `ctx.requestApproval?.({...})`; tools composed in `builtinTools()` (`tools/index.ts` L45–55); default preset capabilities = `shell, app, mcp` → `capability: 'app'` tools register by default | `src/lib/agent/engine.ts` L116–146, `src/lib/agent/tools/index.ts` L45–55, `src/lib/agent/presets.ts` L112 ✓ |
+| 6 | Design-system tools already exist for the agent | `src/lib/agent/tools/design.ts`: `list_design_systems`, `read_design_system`, `create/update/delete_design_system` ✓ |
+| 7 | Export today: `export_document` = pdf (headless Edge/Chrome `--print-to-pdf`), docx/pptx (in-process libs). **No PNG, no SVG, no board renderer** | `src/lib/agent/tools/export.ts` `FORMATS = ['pdf','docx','pptx']`; `src/lib/export/browser.ts` only `htmlToPdf` ✓ |
+| 8 | Geometry helpers usable in the renderer: geo paths `geoPathData(kind,x,y,w,h,r)`, `geoOverlayPaths`, `GEO_DEFAULT_SIZE`, `STICKY_STYLE`, `STICKY_FONT_SIZE`; arrows `resolvePoints(block, blocks)` + `computeRenderPoints` + `buildArrowPaths`/`buildArrowPathD`; text fonts `textFontCss`; label contrast `effectiveLabelColor`, `labelColorForFill` | `src/lib/canvas/geoShapes.ts`, `src/lib/geometry/resolvePoints.ts`, `src/lib/geometry/arrowPath.ts` (L227–295), `src/lib/canvas/textFonts.ts`, `src/lib/canvas/labelColor.ts` ✓ — all plain TS, no `'use client'` |
+| 9 | **Correction to first instinct**: `boundText.ts` (`wrapText`/`layoutLabelInShape`/`layoutLabelOnPath`) imports `measureTextSize` from `@/components/canvas/CanvasTextElement` which is `'use client'` → do NOT import `boundText` from server code (client reference in route handlers). The renderer needs its own pure text measure/wrap (`estimateTextSize`, char-width factors per font family, LINE_HEIGHT 1.25, LABEL_PADDING 12). `measureTextSize` itself degrades to `len*fontSize*0.6` without DOM, so board and export stay close | `src/lib/canvas/boundText.ts` L2, `CanvasTextElement.tsx` L1, L30–44 ✓ |
+| 10 | Shape model in files: `type: 'shape'` + `shapeKind` ∈ 19 geo kinds | `sticky` | `line` | `arrow` | `freedraw`; `type: 'text'` (free text + bound labels with `containerId`); `type: 'frame'`; arrows carry `pathMode` (`undefined`=straight, `curved`, `elbow`), `startArrowhead`/`endArrowhead`, `points` (waypoints) + `x,y,width,height`; styles in `canvasStyleExt {fill, fillOpacity, stroke, strokeWidth, opacity, locked, rotation?, fontFamily?}`; z-order in `zIndex`; groups in `groupId` | `src/data/store.types.ts` L62–79, L153–167; `notes/qa-canvas-2.flowr.json` ✓ |
+| 11 | Colours on shapes may be CSS vars (`var(--bone-90)` default text, `var(--brand-blue)`, `var(--bone-100)`, `var(--bone-12)`) → the SVG renderer must map tokens to hex/rgba | `CanvasBlock.tsx` / `CanvasPage.tsx` (`stroke: 'var(--bone-90)'`), `labelColor.ts` `LABEL_LIGHT` ✓ |
+| 12 | `files.ts` already tells the model "a Flowr canvas — use the canvas tools instead" but no canvas tools exist | `src/lib/agent/tools/files.ts` L62; grep `name: '.*canvas'` in `tools/` = none ✓ |
+| 13 | Skills: bundled library lives in `src/lib/skills/library/<bundle>/<skill>/SKILL.md` (design bundle: design-workflow, design-foundations, design-brief, design-web, design-graphics, design-dashboard, design-audit, design-slides, design-document, …), seeded into `skills/`; `design-workflow` is a vital always-on skill; prompt index at `src/lib/agent/prompt.ts` L178 (design rule) | `src/lib/skills/library/design/`, `src/lib/skills/install.ts`, `src/lib/vault/skills.ts` L19, `prompt.ts` L178 ✓ |
+| 14 | "Ask AI about this board" = `CanvasPage.tsx` L2304 `onAskAi={() => useStore.getState().setActiveEntityId('chat')}` — switching to chat loses the canvas as view context (chat body sends `view: currentViewContext()`, `chatStore.ts` L1578, which becomes `chat`) | `CanvasPage.tsx` L2304, `chatStore.ts` L1578, `src/data/viewContext.ts` ✓ |
+| 15 | Live chat smoke needs a model. The QA vault `flowr.yaml` had `model.provider: ollama`, `model.model: ''` → may have no usable model; smoke will call the tool harness directly for the write path and use the chat API only if a model answers | `C:\Users\misha\Flowr\flowr.yaml` ✓ (to re-check in S8.4) |
+
+## Slices
+
+### S8.1 — Board → SVG/PNG/PDF renderer + `export_design_page` tool
+**New files**
+- `src/lib/canvas/export/pureText.ts` — `estimateTextSize`, `wrapTextPure`, `layoutLabelInShapePure`, `layoutLabelOnPathPure` (server-safe mirror of `boundText.ts`; font factors sans 0.55 / serif 0.50 / mono 0.6, LINE_HEIGHT 1.25, LABEL_PADDING 12, ARROW_LABEL_MAX_WIDTH 200).
+- `src/lib/canvas/export/renderPageSvg.ts` — `renderPageSvg(page: {shapes, bindings}, opts?: {padding?}) : {svg, width, height}`; token map (`--bone-100`, `--bone-90`, `--bone-30`, `--bone-12`, `--brand-blue`, `#e8e8e1`, `#242423` → literal colours); renders: geo shapes (path from `geoPathData` + `geoOverlayPaths`), sticky (STICKY_STYLE rect + opacity + border + dark/light label), text blocks (left/center/right, font family, fixed-width wrap vs auto width), bound labels for shapes (pure layout, `effectiveLabelColor`), arrows/lines/freedraw (resolvePoints + computeRenderPoints + buildArrowPaths: path, arrowheads, label chip midpoint), frames (clip + border), groups (order by z), hidden (`opacity 0`) skipped, media: embed local asset (if resolvable) or placeholder box. Page bbox from content + 24 padding; pages with no content → 800×600.
+- `src/lib/export/browser.ts` — add `htmlToPng({html|htmlPath, outAbs, width, height, browser?, timeoutMs?})` using the same Chromium discovery + `--headless --screenshot=<out> --window-size=W,H --hide-scrollbars --default-background-color=00000000` (or opaque), wait for non-empty file.
+- `src/lib/agent/tools/canvas.ts` — new file (built up over S8.1–S8.3).
+**Behaviour (`export_design_page`)**
+`{ canvas: string (id|title), page?: string (name|id, default active), format: 'svg'|'png'|'pdf', scale?: 1–3, out?: string }` → renders page → writes to `assets/exports/<title-slug>-<page-slug>.<ext>` (or `out` inside allowed roots, refusing managed folders like `export_document` does) → returns pill `[name](flowr:file/assets/exports/…)` + size. PNG: wrap SVG in an HTML doc sized `w×h` and `htmlToPng`; PDF: `htmlToPdf` with `@page { size: Wpx Hpx; margin: 0 }`. No approval (non-destructive, writes outside Flowr-managed folders).
+**Tests** `src/lib/canvas/export/renderPageSvg.test.ts`: rect+label (dark text on light fill), text block, elbow arrow bound to shapes (path + arrowhead present, label placed at midpoint), sticky, hidden block skipped, token colour mapping, empty page size. `browser.test` (if exists) extended only for pure helpers.
+**Done when**: unit tests pass; `npx tsc --noEmit` clean; live: export a QA page → SVG/PNG/PDF files exist, PNG inspected with vision.
+**Result (done)**: `export/pureText.ts`, `export/tokens.ts`, `export/renderPageSvg.ts` (+ `renderPageSvg.test.ts` 10 cases), `browser.ts htmlToPng`, `tools/canvas.ts export_design_page` (+ `canvas.test.ts` 5 cases), registered in `builtinTools` (vaultTools.test name list updated, 77 tools). Live: QA Canvas 2 → `assets/exports/qa-canvas-2-page-1.{svg,png,pdf}` rendered with real Edge; PNG inspected — dark bg, light rects, dark "Box A" label readable, amber elbow arrows with heads, white text. Known minor diff: export paints the page-bg mask behind arrow labels instead of cutting a gap in the line.
+
+### S8.2 — Canvas agent tools + ops engine + registry
+**New file** `src/lib/canvas/agentOps.ts` (pure, server-safe):
+- `type CanvasOp` union + `applyCanvasOps(doc: {pages, activePageId}, ops, opts: {newId})` → `{pages, activePageId, results}`; operations on plain `CanvasPage`-shaped objects (shapes arrays + bindings records).
+- `add_shapes`: each entry `{type:'shape'|'text'|'frame', kind? (geo|sticky|arrow|line|rect…), x, y, width?, height?, text?, fill?, fillOpacity?, stroke?, strokeWidth?, strokeStyle?, opacity?, cornerRadius?, fontSize?, fontFamily?, bold?, textAlign?, verticalAlign?, rotation?, locked?, group?: string (local key to group entries), z?}` → records with defaults mirroring the UI (shape fill `#e8e8e1`, stroke `#1c1c1b`?, sticky STICKY_STYLE, text `stroke: 'var(--bone-90)'`?, label stroke `labelColorForFill(fill, fillOpacity)`); returns `{ok, ids: {key: id}, count}`.
+- `update_shape`: `{id, patch}` (position/size/text/style fields allowed; `kind` switch allowed between geo kinds; text on a shape → create/update its bound label).
+- `delete_shapes` (removes bound labels of deleted containers, bindings pointing at them, shape's own binding records).
+- `connect_shapes`: `{from: id|{id,side}|{id,fixedPoint}|{x,y}, to: ..., pathMode?, stroke?, strokeWidth?, label?, startArrowhead?, endArrowhead?, waypoints?}` → arrow shape + binding records (`id = b_<shapeId>_<end>`).
+- `arrange_shapes`: `{ids, op: 'align-left'|'align-center-h'|'align-right'|'align-top'|'align-middle-v'|'align-bottom'|'distribute-h'|'distribute-v'|'row'|'column'|'grid', gap?, cols?}` → new x/y.
+- `create_design_page`: `{title, width?, height?, parent?}` → new file via `repo.createCanvas`, one page, optional `frame` shape sized W×H at 0,0; `add_page`, `rename_page`, `set_active_page`, `delete_page` (approval for delete).
+**Tools** (`src/lib/agent/tools/canvas.ts`, `capability: 'app'`, registered in `builtinTools`):
+- reads (`parallelSafe`): `list_design_pages` (id/title/pages/shape count; `repo.listTree` + `getEntity`), `read_design_page({canvas, page?})` — compact outline (page list, per-shape `id type kind text x y w h z group?`, bindings summary, bbox, overflow hint/truncation).
+- writes: `create_design_page`, `add_shapes`, `update_shape`, `delete_shapes` (approval via `ctx.requestApproval`, `approvalGated: true`), `connect_shapes`, `arrange_shapes`, `set_design_page_op` (`add | rename | activate | duplicate | delete` — delete gated).
+- Canvas resolution helper: by id, else exact title, else unique case-insensitive title; lists candidates on ambiguity.
+- Every write tool: load `repo.getEntity(canvasId)` → `applyCanvasOps` → `repo.updateCanvas(id, {pages, activePageId})` → return summary + `[title](flowr:canvas/<id>)` pill.
+**Tests** `src/lib/canvas/agentOps.test.ts` (pure ops), `src/lib/agent/tools/canvas.test.ts` (temp vault repo, approval stub, round-trips: create page → add 3 shapes + text + bound label + arrow → read outline → update → arrange → delete → disk JSON valid via `parseCanvas`).
+**Done when**: tests pass; harness smoke on the QA vault: tools built the board in the file; `GET /api/vault/canvases/:id` reflects it.
+
+### S8.3 — Live sync guard, Ask AI context, skills/prompt
+- `src/data/vaultSync.ts`: in `handleFileChanged` canvas branch, if a hydrated engine exists for that id and `engine.getState().revision !== engine.getState().savedRevision` → flush or skip? Decision: **skip the remote hydrate and dispatch `window` event `flowr:canvas-remote-dirty`** (a small toast owned by CanvasPage: "Board changed on disk — reload to see the agent's changes") so unsaved local edits are never silently dropped; clean engines rehydrate as today. Test in `vaultSync.hydrateCanvas.test.ts`.
+- Ask AI context: `src/data/askContext.ts` (`setAskCanvasContext({id,title,path})`, `getAskCanvasContext`), set it in `CanvasPage` `onAskAi` before `setActiveEntityId('chat')`; `chatStore` send body: `view = currentViewContext()`; if its kind is 'chat'/missing and an ask canvas context exists → use it (cleared when the user opens another canvas and clicks Ask AI again, or when the active entity is a non-chat entity). Test `askContext` + `describeViewRow` output.
+- Skills: new bundled `src/lib/skills/library/design/design-pages/SKILL.md` (bundle design, source bundled, version 1): when to use board vs HTML/PDF; sizes (poster 1080×1350, square 1080, story 1080×1920, social 1200×630, desktop mockup 1440×900, mobile 390×844); workflow: `list_design_systems` → `read_design_system` → `create_design_page` → `add_shapes` in batches (back-to-front: frames → panels → text → accents → connectors) → `read_design_page` to verify → `export_design_page` → deliver pill; type scale/padding from the system tokens; text colour rules; don't use `run_command`; keep to shape kinds that exist.
+  Register: design-workflow router row ("Editable design page / board / poster/mockup → `design-pages` + canvas tools"), `DESIGN_BUNDLE`/install expectations (`install.test.ts` list if it asserts bundle members), `prompt.ts` L178 design rule mentions board + `export_design_page`.
+- `files.ts` message stays ("use the canvas tools" — now true).
+- Docs: `docs/whiteboard-scope.md` S8 ✅ + status line, `docs/plan-v0.1.md` Task 3.3 S8, `docs/DECISIONS.md`.
+**Done when**: tests pass; prompt index shows the new skill; `skills/design-pages` installs into a fresh vault.
+
+### S8.4 — Smoke test + report
+- Refresh dev server if a route 500s (known Next dev worker crash). Browser QA: open QA canvas, click **Ask AI**, confirm view row names the canvas; run a live prompt if a model is configured (check `flowr.yaml` / model picker; if none, call the chat API with the configured provider and report honestly), else drive tools via the vitest harness and verify UI/SSE refresh with a tool-written board.
+- Vision check exported PNG against the board screenshot; make sure the open board updates via SSE (rehydrate) on a clean engine.
+- Report: `docs/qa/canvas-2026-12-27/s8-report.md` + summary in chat; commit per slice (`feat(canvas): S8.1 …`, etc.), push.
+
+## Risks / non-goals
+- No merge of concurrent edits (dirty engine → remote update skipped, user told to reload).
+- Text width in exports is estimated, not DOM-measured — line breaks may differ by a few px from the board.
+- No image upload from tools (media blocks export from assets/ if already on the board, else placeholder).
+- No freehand smoothing changes; freedraw exports as a polyline.

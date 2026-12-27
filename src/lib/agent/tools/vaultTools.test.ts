@@ -66,6 +66,7 @@ describe('registerBuiltinTools', () => {
         'delete_vault_items',
         'design_check',
         'edit_file',
+        'export_design_page',
         'export_document',
         'flowr_health',
         'flowr_repair',
@@ -123,7 +124,7 @@ describe('registerBuiltinTools', () => {
         'page_kit',
       ].sort(),
     )
-    expect(builtinTools({ repo })).toHaveLength(76)
+    expect(builtinTools({ repo })).toHaveLength(77)
     // every registered tool exposes a provider-safe schema
     for (const schema of reg.list()) {
       expect(schema.name).toMatch(/^[a-zA-Z0-9_-]+$/)

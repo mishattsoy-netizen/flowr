@@ -1,0 +1,110 @@
+import { describe, it, expect } from 'vitest';
+import { renderPageSvg, svgHtmlDocument } from './renderPageSvg';
+import type { EditorBlock } from '@/data/store.types';
+
+const shape = (o: Partial<EditorBlock>): EditorBlock => ({
+  id: 's1', type: 'shape', shapeKind: 'rect', content: '', x: 0, y: 0, width: 160, height: 80, ...o,
+} as EditorBlock);
+const text = (o: Partial<EditorBlock>): EditorBlock => ({
+  id: 't1', type: 'text', content: '', x: 0, y: 0, width: 20, height: 26, fontSize: 20, ...o,
+} as EditorBlock);
+
+describe('renderPageSvg (S8.1 board export)', () => {
+  it('empty page → 800×600 background-filled svg', () => {
+    const r = renderPageSvg({ shapes: [] });
+    expect(r.width).toBe(800);
+    expect(r.height).toBe(600);
+    expect(r.svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"')).toBe(true);
+    expect(r.svg).toContain('<rect x="0" y="0" width="800" height="600" fill="#141413"');
+  });
+
+  it('shape fill/stroke + default light fill gets DARK bound label (white-on-white fix holds in export)', () => {
+    const rect = shape({ id: 'A', x: 100, y: 100, width: 200, height: 100, canvasStyleExt: { fill: '#e8e8e1', fillOpacity: 1 } });
+    const label = text({ id: 'L', content: 'Box A', containerId: 'A', x: 150, y: 140, width: 60, height: 25, canvasStyleExt: { stroke: 'var(--bone-100)' } });
+    const r = renderPageSvg({ shapes: [rect, label] });
+    expect(r.svg).toContain('fill="#e8e8e1"');
+    expect(r.svg).toContain('fill-opacity="1"');
+    // label text painted dark, not the near-white token
+    expect(r.svg).toMatch(/<text[^>]*fill="#1c1c1b"[^>]*>Box A<\/text>/);
+    // viewBox padded around the rect (24 default)
+    expect(r.svg).toContain('viewBox="74 74 252 152"');
+  });
+
+  it('dark container keeps the light default label; tokens resolve to dark-theme colours', () => {
+    const rect = shape({ id: 'B', x: 0, y: 0, canvasStyleExt: { fill: '#242423', fillOpacity: 1, stroke: 'var(--brand-blue)', strokeWidth: 2 } });
+    const label = text({ id: 'L2', content: 'On dark', containerId: 'B', canvasStyleExt: { stroke: 'var(--bone-100)' } });
+    const r = renderPageSvg({ shapes: [rect, label] });
+    expect(r.svg).toContain('stroke="#2A78D6"');
+    expect(r.svg).toMatch(/<text[^>]*fill="#eeeee8"[^>]*>On dark<\/text>/);
+  });
+
+  it('free text block: rgba token, left anchor, multi-line', () => {
+    const t = text({ id: 'T', content: 'Hello\nFlowr', x: 50, y: 60, canvasStyleExt: { stroke: 'var(--bone-90)' } });
+    const r = renderPageSvg({ shapes: [t] });
+    expect(r.svg).toContain('fill="rgba(233,233,226,0.9)"');
+    expect(r.svg).toContain('text-anchor="start"');
+    expect(r.svg).toContain('>Hello<');
+    expect(r.svg).toContain('>Flowr<');
+  });
+
+  it('fixed-width text wraps inside its box', () => {
+    const t = text({ id: 'TF', content: 'one two three four five six', x: 0, y: 0, width: 80, fixedWidth: true });
+    const r = renderPageSvg({ shapes: [t] });
+    const textLines = (r.svg.match(/<text /g) ?? []).length;
+    expect(textLines).toBeGreaterThan(1);
+  });
+
+  it('sticky uses amber + fill-opacity 0.3 and keeps LIGHT label text', () => {
+    const sticky = shape({ id: 'S', shapeKind: 'sticky', x: 0, y: 0, width: 180, height: 120, canvasStyleExt: { fill: '#D9A441', fillOpacity: 0.3, stroke: '#D9A441', strokeOpacity: 0.75, strokeWidth: 1.5 } });
+    const label = text({ id: 'SL', content: 'Note', containerId: 'S', fontSize: 18, canvasStyleExt: { stroke: 'var(--bone-100)' } });
+    const r = renderPageSvg({ shapes: [sticky, label] });
+    expect(r.svg).toContain('fill="#D9A441"');
+    expect(r.svg).toContain('fill-opacity="0.3"');
+    expect(r.svg).toMatch(/<text[^>]*fill="#eeeee8"[^>]*>Note<\/text>/);
+  });
+
+  it('bound elbow arrow: line path + arrowhead + label chip on the path', () => {
+    const a = shape({ id: 'A', x: 0, y: 0, width: 100, height: 60, zIndex: 1 });
+    const b = shape({ id: 'B', x: 400, y: 200, width: 100, height: 60, zIndex: 2 });
+    const arrow = shape({
+      id: 'AR', shapeKind: 'arrow', x: 0, y: 0, width: 0, height: 0, points: [[50, 30], [450, 230]], pathMode: 'elbow', zIndex: 3,
+      endArrowhead: { type: 'filled-triangle' },
+      canvasStyleExt: { stroke: '#D9A441', strokeWidth: 2 },
+    });
+    const label = text({ id: 'AL', content: 'go', containerId: 'AR', fontSize: 16, canvasStyleExt: { stroke: 'var(--bone-100)' } });
+    const bindings = [
+      { id: 'b1', shapeId: 'AR', end: 'start' as const, targetId: 'A', side: 'right' as const },
+      { id: 'b2', shapeId: 'AR', end: 'end' as const, targetId: 'B', side: 'left' as const },
+    ];
+    const r = renderPageSvg({ shapes: [a, b, arrow, label], bindings });
+    // stroked line + filled arrowhead + label text
+    expect(r.svg).toMatch(/<path d="M[^"]+" fill="none" stroke="#D9A441" stroke-width="2"/);
+    expect(r.svg).toMatch(/<path d="[^"]+" fill="#D9A441"/);
+    expect(r.svg).toMatch(/<text[^>]*>go<\/text>/);
+    // background mask rect behind the chip
+    expect(r.svg).toContain('fill="#141413"');
+  });
+
+  it('hidden blocks (opacity 0) are skipped entirely, bounds shrink to the rest', () => {
+    const visible = shape({ id: 'V', x: 0, y: 0, width: 100, height: 50 });
+    const hidden = text({ id: 'H', content: 'ghost', x: 5000, y: 5000, canvasStyleExt: { opacity: 0 } });
+    const r = renderPageSvg({ shapes: [visible, hidden] });
+    expect(r.svg).not.toContain('ghost');
+    expect(r.width).toBe(152); // 100 + stroke margin (1.5*2) + 2*24
+  });
+
+  it('frames render a dashed box + title; media without resolver gets a placeholder', () => {
+    const frame = { id: 'F', type: 'frame', content: 'Poster', x: 0, y: 0, width: 400, height: 300 } as EditorBlock;
+    const img = { id: 'I', type: 'image', content: '', x: 20, y: 40, width: 100, height: 80 } as EditorBlock;
+    const r = renderPageSvg({ shapes: [frame, img] });
+    expect(r.svg).toContain('stroke-dasharray="6 4"');
+    expect(r.svg).toContain('>Poster<');
+    expect(r.svg).toContain('>Image<');
+  });
+
+  it('svgHtmlDocument wraps the svg for headless capture, with page size for PDF', () => {
+    const html = svgHtmlDocument('<svg/>', 300, 200, '#141413', true);
+    expect(html).toContain('@page { size: 300px 200px; margin: 0; }');
+    expect(html).toContain('<svg/>');
+  });
+});

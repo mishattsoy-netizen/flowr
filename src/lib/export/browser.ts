@@ -187,3 +187,128 @@ export async function htmlToPdf(opts: HtmlToPdfOptions): Promise<{ ok: true } | 
     if (typeof (timer as { unref?: () => void }).unref === 'function') (timer as { unref: () => void }).unref()
   })
 }
+
+export interface HtmlToPngOptions {
+  /** Existing HTML file to capture. */
+  htmlPath?: string
+  /** Inline HTML (written to a temp file first). */
+  html?: string
+  width: number
+  height: number
+  /** Output raster scale (1–3). Device pixel ratio for the capture; file is width*scale × height*scale. */
+  scale?: number
+  /** Absolute output .png path. */
+  outAbs: string
+  /** Explicit browser binary (tests); undefined = auto-detect, null = force "not found". */
+  browser?: string | null
+  timeoutMs?: number
+}
+
+/**
+ * Capture an HTML page to PNG with the same headless Edge/Chrome used for PDF (S8.1 board export).
+ * Uses Chrome's `--screenshot` with a fixed viewport and device scale factor.
+ */
+export async function htmlToPng(opts: HtmlToPngOptions): Promise<{ ok: true } | { ok: false; error: string }> {
+  const browser = opts.browser === undefined ? findPdfBrowser() : opts.browser
+  if (!browser) {
+    return {
+      ok: false,
+      error: 'No Chromium-based browser (Edge, Chrome or Chromium) was found on this computer. PNG export renders with one of those — install nothing; export the SVG instead.',
+    }
+  }
+  const width = Math.max(1, Math.round(opts.width))
+  const height = Math.max(1, Math.round(opts.height))
+  const scale = Math.min(3, Math.max(1, opts.scale ?? 1))
+  const timeoutMs = Math.max(5_000, opts.timeoutMs ?? 45_000)
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'flowr-png-'))
+  const profile = path.join(tmp, 'profile')
+  let htmlPath = opts.htmlPath ?? ''
+  if (!htmlPath && typeof opts.html === 'string') {
+    htmlPath = path.join(tmp, 'page.html')
+    fs.writeFileSync(htmlPath, opts.html, 'utf8')
+  }
+  if (!htmlPath || !fs.existsSync(htmlPath)) {
+    fs.rmSync(tmp, { recursive: true, force: true })
+    return { ok: false, error: 'The HTML source file does not exist.' }
+  }
+  try {
+    fs.mkdirSync(path.dirname(opts.outAbs), { recursive: true })
+  } catch (err) {
+    fs.rmSync(tmp, { recursive: true, force: true })
+    return { ok: false, error: `Could not create the output folder: ${err instanceof Error ? err.message : String(err)}` }
+  }
+  try {
+    fs.rmSync(opts.outAbs, { force: true })
+  } catch {
+    /* ignore */
+  }
+
+  const args = [
+    '--headless',
+    '--disable-gpu',
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--disable-extensions',
+    '--disable-background-networking',
+    `--user-data-dir=${profile}`,
+    '--hide-scrollbars',
+    `--force-device-scale-factor=${scale}`,
+    `--window-size=${width},${height}`,
+    `--screenshot=${opts.outAbs}`,
+    pathToFileURL(htmlPath).href,
+  ]
+
+  return new Promise((resolve) => {
+    let settled = false
+    let stderr = ''
+    let child: ReturnType<typeof spawn>
+    const timer = setTimeout(() => {
+      try {
+        child?.kill()
+      } catch {
+        /* already gone */
+      }
+      finish({ ok: false, error: `PNG export timed out after ${Math.round(timeoutMs / 1000)}s.` })
+    }, timeoutMs)
+    if (typeof (timer as { unref?: () => void }).unref === 'function') (timer as { unref: () => void }).unref()
+    const finish = (res: { ok: true } | { ok: false; error: string }) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      try {
+        fs.rmSync(tmp, { recursive: true, force: true })
+      } catch {
+        /* ignore */
+      }
+      resolve(res)
+    }
+    const waitForPng = async (): Promise<void> => {
+      for (let i = 0; i < 40; i++) {
+        try {
+          const st = fs.statSync(opts.outAbs)
+          if (st.size > 0) {
+            finish({ ok: true })
+            return
+          }
+        } catch {
+          /* not written yet */
+        }
+        await sleep(250)
+      }
+      finish({ ok: false, error: `The PNG was not written${stderr.trim() ? ` — ${stderr.trim().slice(-400)}` : ''}.` })
+    }
+    try {
+      child = spawn(browser, args, { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true })
+    } catch (err) {
+      finish({ ok: false, error: `Could not start the PNG renderer: ${err instanceof Error ? err.message : String(err)}` })
+      return
+    }
+    child.stderr?.on('data', (d: Buffer) => {
+      stderr = (stderr + d.toString('utf8')).slice(-4000)
+    })
+    child.on('error', (err) => finish({ ok: false, error: `Could not start the PNG renderer: ${err.message}` }))
+    child.on('close', () => {
+      if (!settled) void waitForPng()
+    })
+  })
+}
