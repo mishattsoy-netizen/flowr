@@ -1043,9 +1043,9 @@ export const PAGE_KITS: PageKit[] = [
   {
     id: 'flowr',
     name: 'Flowr — default design system',
-    vibe: 'The Flowr house style: Crimson Text serif display, DM Sans body, DM Mono labels and tabular numbers, app surface/border tokens, hairline rules, quiet panels, warm orange accent used once per page and Flowr blue for actions — calm, editorial, readable in light and dark.',
+    vibe: 'The Flowr house style: upright Crimson Text headings (never italic), DM Sans body for every paragraph/deck/button, DM Mono labels and tabular numbers, monochrome paper/ink surfaces and hairlines, brand blue #2A78D6 only for links/primary buttons/focus, at most one warm #E85A1F accent moment per page — calm, editorial, readable in light and dark.',
     bestFor: ['EVERY page by default', 'dashboards', 'study pages', 'landing pages', 'calendars & planners', 'trading logs', 'trackers', 'travel pages'],
-    signature: ['mono masthead rule', 'serif display H1 + deck', 'hairline KPIs strip', 'quiet bordered cards / quiet tables', 'persisted checklist with custom ticks', 'one warm accent moment'],
+    signature: ['mono masthead rule', 'upright serif H1 + DM Sans deck', 'hairline KPIs strip', 'quiet panels and mono-headed tables', 'ink ticks/checks and monochrome charts', 'blue only on primary action, one warm accent max'],
     avoid: 'do NOT use the other kits (aurora/brutal/terminal/paper/candy/swiss/editorial) unless the user explicitly asks for that alternate look — Flowr consistency is the default',
     starter: flowrKitStarter('flowr'),
   },
