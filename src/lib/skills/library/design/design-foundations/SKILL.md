@@ -3,7 +3,7 @@ name: design-foundations
 description: Use when making any visual decision — layout, type, color, spacing, components — or auditing a visual deliverable; holds the 100 golden rules and the red-flag list
 bundle: design
 source: bundled
-version: 6
+version: 8
 ---
 
 - **Never use `run_command` for design/document work** — no `findstr`/`dir`/`copy`/`powershell`/`node` checks. To scan generated HTML for leftover `$`/raw TeX, fonts or text, use `search_files` (or `read_file`); `design_check` already scans HTML/PDF source for raw TeX and reports it, re-reads the file fresh every call (never copy the file to "force a fresh check"), and fonts ship in `design/<slug>/tokens.css` + `assets/fonts` (never search the disk). `write_file`/`edit_file` update in place and `export_document` overwrites the target. Shell calls stall the chat on an approval card.
@@ -176,7 +176,7 @@ Use this skill for **every** visual deliverable (page, dashboard, document/PDF, 
 - A horizontal rule directly under a heading (dividing the heading from its own paragraph), a border-bottom on headings, or a line under every heading — rules separate sections only.
 - A decorative kicker/eyebrow/meta row above the main title; the title repeated in both running header and footer; byline duplicated in the title block.
 - Running header carrying filler labels ("A 3-PAGE GUIDE", "PERSONAL FINANCE · STUDENT EDITION") instead of useful part/section info — omit the header instead.
-- Body weight above 400 or bold serif headings (600/700 Crimson) — light mode uses the same weights as dark.
+- Body weight above 400 or bold serif headings (600/700 Crimson Text) — emphasis 600 max, headings are 400 by default.
 - Web fonts silently missing (Times/Arial/Segoe rendered instead of the design system faces).
 - Footer using position:absolute, clipped, or missing from later pages; blank trailing page.
 - Table numeric header left-aligned while the data is right-aligned; cool blue-grey header fill on warm paper; cells clipped.

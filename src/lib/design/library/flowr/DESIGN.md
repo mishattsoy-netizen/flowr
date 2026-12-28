@@ -1,16 +1,16 @@
 ---
 name: Flowr
-description: Flowr app design system (dark default) — the look of the running app. Dark #141413 ground, bone-ink #eeeee8, Libertinus Serif headings only, DM Sans for all bodies, DM Mono for code and labels, blue #2A78D6 action buttons, flat mono cards, orange #e48921 reserved for rare highlights.
+description: Flowr app design system (dark default) — the look of the running app. Dark #141413 ground, bone-ink #eeeee8, Crimson Text headings only, DM Sans for all bodies, DM Mono for code and labels, blue #2A78D6 action buttons, flat mono cards, orange #e48921 reserved for rare highlights.
 tags: [app, ui, flowr, document, default, dark, mono]
 source: bundled
 default: true
-version: 7
+version: 9
 ---
 
 # Flowr — App System (dark default)
 
 ## Identity
-This is the visual language of the running Flowr app, read off the live UI (notes, agent chat, settings, dashboard) and its primitive tokens in `src/app/globals.css`. Dark warm-neutral ground, bone-white ink, **Libertinus Serif only for headings and titles** (plus a rare special accent), **DM Sans for every body and every control**, **DM Mono for code and small meta labels**. Blue is the action colour; orange is a rare special highlight; cards are flat mono surfaces; buttons and pills are rounded squares (radius 6–8).
+This is the visual language of the running Flowr app, read off the live UI (notes, agent chat, settings, dashboard) and its primitive tokens in `src/app/globals.css`. Dark warm-neutral ground, bone-white ink, **Crimson Text only for headings and titles** (plus a rare special accent), **DM Sans for every body and every control**, **DM Mono for code and small meta labels**. Blue is the action colour; orange is a rare special highlight; cards are flat mono surfaces; buttons and pills are rounded squares (radius 6–8).
 
 ## Palette roles
 - **ground / page** `#141413` — app background (never `#000`, never pure grey)
@@ -24,7 +24,7 @@ This is the visual language of the running Flowr app, read off the live UI (note
 - Page-kind dots: note `#7ea6ff`, canvas `#b18cff`, interactive `#ffc46b`
 
 ## Typography
-- **Headings & titles — Libertinus Serif** (`'Libertinus Serif', Georgia, serif`), weight **400** (600 for emphasis only — ships 400/600/700). Serif is allowed on headings/titles and rare editorial accents (a big numeral, a pull quote). Never set body text, buttons, labels or table cells in serif.
+- **Headings & titles — Crimson Text** (`'Crimson Text', Georgia, serif`), weight **500** (600 for emphasis only — ships 400/600/700). Serif is allowed on headings/titles and rare editorial accents (a big numeral, a pull quote). Never set body text, buttons, labels or table cells in serif.
   - H1 `24px / 1.2` · H2 `20px / 1.3` · H3 `16px / 1.35` (documents/posters may scale the same family and weight up)
 - **Everything else — DM Sans**, weight 400: body `16px / 1.55`, tracking `-0.005em`, colour `ink`; strong `600`; medium `500` used only for buttons, labels, tabs, table headers; secondary text `bone-70`, meta `bone-60`
 - **DM Mono** 400/500: code, URLs, small meta; tracking `0`; inline code bg `rule-06`, radius 4–5; code block bg `surface`, hairline `rule-10`, radius 12, 13px
@@ -46,7 +46,7 @@ This is the visual language of the running Flowr app, read off the live UI (note
 - **Popups / menus** — fill `panel` `#2A2A28`, hairline `1px rule-12`, radius 12, shadow `0 4px 12px rgba(0,0,0,.3)`; dialogs radius 24, shadow `0 24px 60px rgba(0,0,0,.5)`. Only floating layers carry shadows.
 - **Tables** — header cells are **sentence case, semibold (600), `bone-90`/ink — no header band, no ALL CAPS**. Chat tables: bottom hairline `1px rule-10` only, header 13px, cells 14px `bone-90`, no outer frame. Notes tables: `1px rule-12` outer frame, `bone-3` header fill, `rule-06` cell hairlines, cells `14px`, padding `9px 12px`. Numbers right-aligned; no radius.
 - **Checklists** — notes: 18px square radius 5, `1.7px bone-30` border; checked = `brand-blue` fill + white tick, checked text `bone-60` struck through. Chat: 16px square radius 4 on `app-dark`; checked = `bone-100` tick, no fill, text stays ink.
-- **Chat text** (for reference) — DM Sans `15px / 1.68`, max 650px column; headings inside chat replies are DM Sans semibold (21/17.5/16/15/14.5/14) — Libertinus Serif headings live in notes (H1 28 / H2 22 / H3 18, weight 500), page titles (38–40px) and documents.
+- **Chat text** (for reference) — DM Sans `15px / 1.68`, max 650px column; headings inside chat replies are DM Sans semibold (21/17.5/16/15/14.5/14) — Crimson Text headings live in notes (H1 28 / H2 22 / H3 18, weight 500), page titles (38–40px) and documents.
 - **Callouts / quotes** — blockquote: left border `2px rule-12/rule-15`, text `bone-70`; callout card: `surface`, hairline `rule-10`, radius 12, optional 3px blue or accent left bar (that bar may be the page's one accent moment); code blocks: `surface-strong`/`surface-nested` fill, `rule-06` hairline, radius 12, DM Mono 13px.
 - **Status dots/tags** — 6px dots in tone colours (`success`, `warning`, `danger`, `brand-blue`, `purple`) before 12–13px medium labels.
 
@@ -68,7 +68,7 @@ This is the visual language of the running Flowr app, read off the live UI (note
 @page { size: A4; margin: 0; }
 html, body { margin: 0; background: #141413; color: #eeeee8; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 body { font-family: 'DM Sans', system-ui, sans-serif; font-weight: 400; font-size: 16px; line-height: 1.55; letter-spacing: -0.005em; }
-h1, h2, h3 { font-family: 'Libertinus Serif', Georgia, serif; font-weight: 400; letter-spacing: 0; }
+h1, h2, h3 { font-family: 'Crimson Text', Georgia, serif; font-weight: 500; letter-spacing: 0; }
 h1 { font-size: 30px; line-height: 1.2; } h2 { font-size: 22px; line-height: 1.3; } h3 { font-size: 18px; }
 .card { background: #181817; border: 1px solid rgba(233,233,226,.10); border-radius: 12px; padding: 16px 20px; }
 .btn-primary { background: #2A78D6; color: #fff; border-radius: 8px; padding: 8px 16px; font-weight: 500; }

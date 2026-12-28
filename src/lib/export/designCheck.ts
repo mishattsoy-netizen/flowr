@@ -489,7 +489,7 @@ export function formatDesignCheck(report: DesignCheckReport): { passed: boolean;
   if (missing.length) {
     issues.push(`Web fonts not loaded: ${missing.join(', ')} — link the design system tokens.css (it ships the font files) or the Google Fonts stylesheet with the right weights; body would render in ${f.bodyFamily || 'a fallback'} instead.`)
   }
-  if (f.headingWeight !== null && f.headingWeight > 500) issues.push(`Headings use weight ${f.headingWeight} — Flowr headings are 500 (bold Crimson looks chunky).`)
+  if (f.headingWeight !== null && f.headingWeight > 600) issues.push(`Headings use weight ${f.headingWeight} — Flowr headings are Crimson Text 500 (600 only for rare emphasis; bold serif looks chunky).`)
   if (f.bodyWeight !== null && f.bodyWeight > 500) issues.push(`Body text uses weight ${f.bodyWeight} — keep 400 (light mode uses the same weights as dark, never heavier).`)
   if (f.lineHeightRatio !== null && f.lineHeightRatio > 1.62) issues.push(`Body line-height is ${f.lineHeightRatio} — a bit loose; 1.45–1.55 reads tighter and saves vertical room.`)
   const header = [

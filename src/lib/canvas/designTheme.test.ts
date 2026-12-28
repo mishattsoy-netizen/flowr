@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { designTokensSheet, resolveDesignTheme, themeFromTokens, FLOWR_FALLBACK_TOKENS } from './designTheme';
 
 describe('designTheme — the app-derived design system drives design pages', () => {
-  it('flowr is the running Flowr app (dark): #141413 ground, bone ink, Libertinus serif display, blue actions, orange rare accent', () => {
+  it('flowr is the running Flowr app (dark): #141413 ground, bone ink, Crimson Text serif display, blue actions, orange rare accent', () => {
     const t = resolveDesignTheme('/nonexistent-vault');
     expect(t.slug).toBe('flowr');
     expect(t.theme).toBe('dark');
@@ -14,8 +14,8 @@ describe('designTheme — the app-derived design system drives design pages', ()
     expect(t.colors.onAccent.toUpperCase()).toBe('#242423');
     expect(t.colors.onBlue.toUpperCase()).toBe('#FFFFFF');
     expect(t.fonts).toEqual({ display: 'serif', body: 'sans', mono: 'mono' });
-    expect(t.fontStacks.display).toContain('Libertinus Serif');
-    expect(t.weights).toMatchObject({ body: 400, medium: 500, heading: 400, strong: 600 });
+    expect(t.fontStacks.display).toContain('Crimson Text');
+    expect(t.weights).toMatchObject({ body: 400, medium: 500, heading: 500, strong: 600 });
     expect(t.radii).toMatchObject({ chip: 6, control: 8, strip: 10, card: 12, sheet: 24 });
     expect(t.rules.maxAccentMomentsPerPage).toBe(1);
     expect(t.rules.kickerAboveTitle).toBe(false);
@@ -42,7 +42,7 @@ describe('designTheme — the app-derived design system drives design pages', ()
     expect(sheet).toContain('#2A78D6');
     expect(sheet).toContain('ground #141413');
     expect(sheet).toContain('brand-blue');
-    expect(sheet).toContain('Libertinus Serif');
+    expect(sheet).toContain('Crimson Text');
     expect(sheet).toContain('DM Sans');
     expect(sheet).toContain('NO decorative kicker');
     expect(sheet).toContain('max 1 accent moment');

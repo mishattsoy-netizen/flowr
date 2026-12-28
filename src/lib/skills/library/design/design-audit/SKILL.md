@@ -3,7 +3,7 @@ name: design-audit
 description: Use when a visual deliverable is built and must be checked before delivery — red-flag pass, token compliance, contrast, real-size check, then fix and re-audit
 bundle: design
 source: bundled
-version: 7
+version: 9
 ---
 
 # Design Audit — Would a Senior Designer Ship This?
@@ -30,7 +30,7 @@ A critique with teeth. You inspect the **actual output** (the HTML, the generate
 4. **Craft pass**: squint test (one focal point?), 3-tier hierarchy, reading measure 60–75ch, alignment axis, spacing rhythm, concentric radii, contrast ≥ 4.5:1 for body (compute for muted text too).
 5. **Real-size pass**: check at the delivery size (print pt/mm, 16:9 slide, 3:4 social, 360px and 1280px widths for web); thumbnail legibility for social.
 6. **Run `design_check({ html_path })` for every HTML/PDF deliverable** (deterministic pre-export QA in the app's headless browser). It measures per-sheet overflow/clipped content, blank sheets, clipped/absolute footers, footer-over-content overlap, fonts actually loaded (Crimson Text / DM Sans / DM Mono vs fallback), heading bottom-rules, hr under/too close to a heading or stacked, kicker above the title, header/footer repeating the title, numeric table-header alignment, clipped table cells, raw TeX/LaTeX source, heading/body weights and body line-height. **Export only after `RESULT: PASS`.** Fix every item and re-run.
-7. **PDF/document pass** (every PDF export): (a) page count equals the number of `.sheet` blocks, **no blank trailing page** (`break-before: page`, never `break-after` on the last sheet / no `min-height` overflow); (b) **zero TeX/LaTeX source** in the HTML and the PDF; (c) **dividers**: no `hr`/border under headings, no stacked full-width rules; (d) default look is Flowr light mono unless the user asked otherwise (Crimson headings **500**, DM Sans body **400**/strong 600, DM Mono 400, paper `#F2F2F0`, warm header fill `rgba(36,36,35,0.06)`), no white frame, full-bleed ground, embedded fonts cover the language; (e) **headers/titles**: no kicker above the H1, running header only with useful section info on pages ≥2, no title duplicated in header+footer, footer in flow on every page; (f) table header align = data align; accent ≤ 1 moment/page; blue only links/actions.
+7. **PDF/document pass** (every PDF export): (a) page count equals the number of `.sheet` blocks, **no blank trailing page** (`break-before: page`, never `break-after` on the last sheet / no `min-height` overflow); (b) **zero TeX/LaTeX source** in the HTML and the PDF; (c) **dividers**: no `hr`/border under headings, no stacked full-width rules; (d) default look is Flowr dark mono unless the user asked otherwise (Crimson Text headings **400**, DM Sans body **400**/medium 500/strong 600, DM Mono 400/500, ground `#141413`, surface `#181817`, header fill `rgba(233,233,226,0.06)`, light variant `.fr-light` `#ebebeb`), no white frame, full-bleed ground, embedded fonts cover the language; (e) **headers/titles**: no kicker above the H1, running header only with useful section info on pages ≥2, no title duplicated in header+footer, footer in flow on every page; (f) table header align = data align; accent ≤ 1 moment/page; blue only links/actions.
 8. Fix all hits, then **re-audit** the changed parts (and re-run `design_check`). Report categories with pass/fix counts and any remaining risk plainly.
 
 ## Common rationalizations

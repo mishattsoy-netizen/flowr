@@ -532,8 +532,8 @@ export function SandboxedFrame({
     surface === 'bare'
       ? 'relative w-full overflow-hidden bg-transparent'
       : surface === 'canvas'
-        ? 'relative w-full overflow-hidden rounded-[14px] border border-[var(--bone-10)] bg-[var(--surface-nested)]'
-        : 'relative w-full overflow-hidden rounded-[14px] border border-[var(--bone-10)] bg-[var(--surface-nested)]'
+        ? 'relative w-full overflow-hidden rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-nested)]'
+        : 'relative w-full overflow-hidden rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-nested)]'
 
   return (
     <div ref={containerRef} className={cn(shellClass, className)} style={{ height: stageHeight }}>

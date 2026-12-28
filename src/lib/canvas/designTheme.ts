@@ -87,11 +87,11 @@ export const FLOWR_FALLBACK_TOKENS: Record<string, unknown> = {
     success: '#22C55E', warning: '#D9A441', danger: '#CC3925',
   },
   fonts: {
-    display: "'Libertinus Serif', 'Crimson Text', Georgia, serif",
+    display: "'Crimson Text', Georgia, serif",
     body: "'DM Sans', system-ui, sans-serif",
     mono: "'DM Mono', ui-monospace, monospace",
   },
-  font_weights: { body: 400, medium: 500, strong: 600, heading: 400, label: 500 },
+  font_weights: { body: 400, medium: 500, strong: 600, heading: 500, label: 500 },
   type_scale: [11, 12, 13, 14, 16, 18, 20, 22, 24, 30],
   heading_scale: { h1: 24, h2: 20, h3: 16 },
   line_height: { body: 1.55, h1: 1.2, h2: 1.3, h3: 1.35 },
@@ -104,10 +104,10 @@ export const FLOWR_FALLBACK_TOKENS: Record<string, unknown> = {
   },
   rules: {
     max_accent_moments_per_page: 1,
-    heading_font_weight: 400,
+    heading_font_weight: 500,
     body_font_weight: 400,
     actions: 'Action buttons are brand-blue #2A78D6 with white text. Everything neutral is mono: bone-10 fill, no stroke.',
-    bodies: 'Bodies are DM Sans — all of them. Libertinus Serif is for headings and titles only (plus a rare special accent).',
+    bodies: 'Bodies are DM Sans — all of them. Crimson Text is for headings and titles only (plus a rare special accent).',
     cards: 'Cards are flat mono surfaces (surface + rule-10 hairline, radius 12), nested panels surface-strong; only popups/dialogs float.',
     pills: 'Buttons and pills are rounded squares (radius 6-8), never fully round except avatars.',
     small_headers: 'Sentence case, DM Sans 500 — never ALL CAPS.',
@@ -170,7 +170,7 @@ export function themeFromTokens(tokens: Record<string, unknown>, slug: string, n
   const rules = {
     maxAccentMomentsPerPage: num(ru.max_accent_moments_per_page, 1),
     kickerAboveTitle: hd.kicker_above_title === true,
-    headingWeight: num(ru.heading_font_weight, num(fw.heading, 400)),
+    headingWeight: num(ru.heading_font_weight, num(fw.heading, 500)),
     bodyWeight: num(ru.body_font_weight, num(fw.body, 400)),
     actions: str(ru.actions, String(fb.rules.actions)),
     bodies: str(ru.bodies, String(fb.rules.bodies)),
@@ -313,6 +313,6 @@ export function designTokensSheet(t: CanvasTheme): string {
     `- ${t.rules.smallHeaders}`,
     `- max ${t.rules.maxAccentMomentsPerPage} accent moment per page; blue only for actions/links/selected/focus`,
     `- ${t.rules.kickerAboveTitle ? 'kickers above the title are allowed' : 'NO decorative kicker/eyebrow row above the title'} — start with the title (+ optional muted deck line)`,
-    '- tables: DM Sans, header cells sentence case semibold (600) bone-90 — no header band, no ALL CAPS; chat tables bottom hairline rule-10 only, notes tables sit in a 1px rule-12 frame with bone-3 header and rule-06 cell hairlines; checklists (notes style): 18px square radius 5, rule-30 border, checked = blue fill + white tick (checked text bone-60 struck); headings in chat replies are DM Sans semibold — Libertinus Serif headings belong to documents, posters and page titles',
+    '- tables: DM Sans, header cells sentence case semibold (600) bone-90 — no header band, no ALL CAPS; chat tables bottom hairline rule-10 only, notes tables sit in a 1px rule-12 frame with bone-3 header and rule-06 cell hairlines; checklists (notes style): 18px square radius 5, rule-30 border, checked = blue fill + white tick (checked text bone-60 struck); headings in chat replies are DM Sans semibold — Crimson Text headings belong to documents, posters and page titles',
   ].join('\n');
 }

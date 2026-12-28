@@ -37,7 +37,7 @@ export function validatePageDesign(code: string): string | null {
     return `Page is too thin (${code.length} chars). Call page_kit({style}) first and build a full art-directed page from that starter (hero + 2–4 rich sections + real interactivity, usually 8–30 KB).`
   }
   if (!/<style[\s>]/i.test(code) || !/var\(--/i.test(code)) {
-    return 'Page has no design-system styling. Call page_kit({style}) for a palette + CSS system, keep Flowr tokens (var(--surface), var(--text-primary), …) and inline a <style> block.'
+    return 'Page has no design-system styling. Call page_kit({style}) for a palette + CSS system, keep the Flowr tokens (var(--fr-ground), var(--fr-surface), var(--fr-ink), …) and inline a <style> block.'
   }
   if (/(?:^|\})\s*(?:html|body)[^{}]*\{[^}]*(?:background(?:-color)?\s*:\s*(?:#fff(?:fff)?\b|white\b|#f[0-9a-f]{3,5}\b))/i.test(code)) {
     return 'Page hardcodes a light (white/near-white) html/body background — it will look broken in the dark app. Use a theme-aware palette with :root and :root[data-theme="dark"] (see page_kit) so text and surfaces flip with Flowr.'
@@ -45,10 +45,14 @@ export function validatePageDesign(code: string): string | null {
   if (!/@media|clamp\(/i.test(code)) {
     return 'Page is not responsive: add @media breakpoints (e.g. 900px and 640px) and fluid type via clamp().'
   }
-  if (!/Crimson Text/i.test(code) || !/DM Sans/i.test(code) || !/DM Mono/i.test(code)) {
-    return 'Page is not using the Flowr design system typography — Crimson Text for display headings, DM Sans for body text and DM Mono for labels/numbers. Call page_kit({style:"flowr"}) for the default Flowr system and keep its fonts and palette.'
+  const isFlowrPage = /name=["']flowr-style["']\s+content=["']flowr["']/i.test(code) || /--f-blue\s*:/.test(code)
+  if (isFlowrPage && !/Crimson Text/i.test(code)) {
+    return 'Flowr pages must use Crimson Text headings (weight 500, upright) for headings/titles (Flowr design system v7 palette) — call page_kit({style:"flowr"}) for the default Flowr system and keep its fonts and palette.'
   }
-  // Headings are always upright Crimson Text — never italic (body <em> may stay italic).
+  if (!/DM Sans/i.test(code) || !/DM Mono/i.test(code)) {
+    return 'Page is not using the Flowr design system typography — DM Sans for all body text and controls, DM Mono for code/meta labels (plus Crimson Text headings on Flowr pages). Call page_kit({style:"flowr"}) for the default Flowr system and keep its fonts and palette.'
+  }
+  // Headings are always upright — never italic (body <em> may stay italic).
   const italicInline = /<h[1-4]\b[^>]*style=["'][^"']*font-style\s*:\s*italic/i.test(code)
   let italicHeading = italicInline
   if (!italicHeading) {
@@ -70,10 +74,12 @@ export function validatePageDesign(code: string): string | null {
   const KNOWN_WRONG_BLUES = /#(?:7fb2f0|6aa4ff|2563eb|3b82f6|60a5fa|4a90e2|1d4ed8|4d7cff|5b8def|3b71ff)\b/i
   const knownBlue = KNOWN_WRONG_BLUES.exec(code)
   if (knownBlue) {
-    return `Page uses a non-Flowr blue (${knownBlue[0]}). Flowr brand blue is #2A78D6 and is reserved for links, primary action buttons and focus rings only — use #2A78D6 or monochrome ink/bone hairlines/dots (call page_kit({style:"flowr"}) and keep its palette).`
+    return `Page uses a non-Flowr blue (${knownBlue[0]}). Flowr brand blue is #2A78D6 and is reserved for links, primary action buttons, selected pills/toggles and focus rings only — use #2A78D6 or monochrome ink/bone hairlines/dots (call page_kit({style:"flowr"}) and keep its palette).`
   }
-  const isFlowrPage = /name=["']flowr-style["']\s+content=["']flowr["']/i.test(code) || /--f-blue\s*:/.test(code)
   if (isFlowrPage) {
+    if (/text-transform\s*:\s*uppercase/i.test(code)) {
+      return 'Flowr pages never use ALL-CAPS small headers — section labels and table headers are sentence case DM Sans 500/600 (Flowr design system v7). Remove text-transform: uppercase and keep sentence case.'
+    }
     for (const hm of code.matchAll(/#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})\b/g)) {
       const hex = hm[0].toLowerCase()
       if (hex === '#2a78d6') continue
@@ -83,7 +89,7 @@ export function validatePageDesign(code: string): string | null {
       const bl = parseInt(full.slice(5, 7), 16)
       // Blue-dominant accent colors (not neutral ink/bone greys, not Flowr blue) are rejected.
       if (bl > r + 28 && bl > g + 18 && bl - Math.min(r, g) > 40) {
-        return `Page uses a non-Flowr blue (${hex}). Flowr brand blue is #2A78D6 and is reserved for links, primary action buttons and focus rings only — remove other blue hues and use monochrome ink/bone tokens for charts, progress, checks and decoration.`
+        return `Page uses a non-Flowr blue (${hex}). Flowr brand blue is #2A78D6 and is reserved for links, primary action buttons, selected pills/toggles and focus rings only — remove other blue hues and use monochrome ink/bone tokens for charts, progress and decoration.`
       }
     }
   }
@@ -108,7 +114,7 @@ export function pageTools(repo: VaultRepo): ToolDef[] {
     {
       name: 'render_widget',
       description:
-        'Insert a visual block into the chat: a diagram, chart, mockup, interactive tool, calculator, tracker, quiz, game or simulation. Use it proactively when a visual explains or confirms something better than text (structure diagram, research chart, timeline, comparison, plan) and whenever the user asks to see/draw/visualise something; do NOT use it for simple text answers. No header, title bar or outer card: Flowr adds only a hover ⋯ menu (copy image, PNG, HTML, save as page) and the title you pass is used there. Choose the surface: "bare" = transparent floating visual (SVG diagram, chart, mockup, artwork, no padding), "framed" = compact app widget container (trackers, quizzes, calculators, small dashboards; 12px padding), "canvas" = fixed-height stage for games/simulations (set height 240–560). width: compact (≤380) | wide (≤680, default) | full. Keep it compact (≤ ~520px tall, no nested scrollbars), 13px body / 11px+ labels / headings ≤ 15px, flat tokens only (--text-primary, --text-secondary, --text-muted, --surface, --surface-2, --border, --accent, --danger, --success, --warning, --radius, --font-sans, --font-mono; no hex/rgb/named colors, no gradients/shadows/emoji), CSS grid/flex, no fixed positioning, no network, no inner <h1>/page chrome; widget_code is SVG (starts with <svg) or an HTML fragment without <html>/<body>. window.sendPrompt(text) sends a chat message on a user click (must be inside click/keypress handler — calls on load or timers are ignored); window.widget.storage.get/set/delete/list persists the widget state across reloads (≤60 KB, try/catch; always await the calls — they return Promises, never compare a Promise to a string); window.openLink(url) opens links. Read the design-dashboard or design-web skill before building a visual so it matches Flowr. Never paste the code or the JSON arguments in your answer — if you catch yourself writing widget_code as text, stop and call render_widget instead; one short sentence before the call, never stack widgets back to back.',
+        'Insert a visual block into the chat: a diagram, chart, mockup, interactive tool, calculator, tracker, quiz, game or simulation. Use it proactively when a visual explains or confirms something better than text (structure diagram, research chart, timeline, comparison, plan) and whenever the user asks to see/draw/visualise something; do NOT use it for simple text answers. No header, title bar or outer card: Flowr adds only a hover ⋯ menu (copy image, PNG, HTML, save as page) and the title you pass is used there. Choose the surface: "bare" = transparent floating visual (SVG diagram, chart, mockup, artwork, no padding), "framed" = compact app widget container (trackers, quizzes, calculators, small dashboards; 12px padding), "canvas" = fixed-height stage for games/simulations (set height 240–560). width: compact (≤380) | wide (≤680, default) | full. Keep it compact (≤ ~520px tall, no nested scrollbars), 13px body / 11px+ labels / headings ≤ 15px, flat Flowr tokens only (--text-primary, --text-secondary, --text-muted, --surface, --surface-2, --border, --accent, --danger, --success, --warning, --radius, --font-display, --font-sans, --font-mono — the sandbox also exposes --fr-* from tokens.css; no hex/rgb/named colors, no gradients/shadows/emoji), CSS grid/flex, no fixed positioning, no network, no inner <h1>/page chrome; widget_code is SVG (starts with <svg) or an HTML fragment without <html>/<body>. window.sendPrompt(text) sends a chat message on a user click (must be inside click/keypress handler — calls on load or timers are ignored); window.widget.storage.get/set/delete/list persists the widget state across reloads (≤60 KB, try/catch; always await the calls — they return Promises, never compare a Promise to a string); window.openLink(url) opens links. Read the interactive-pages skill first (design-dashboard / design-web add general layout guidance only) so it matches Flowr. Never paste the code or the JSON arguments in your answer — if you catch yourself writing widget_code as text, stop and call render_widget instead; one short sentence before the call, never stack widgets back to back.',
       parameters: {
         type: 'object',
         required: ['title', 'widget_code'],
@@ -143,7 +149,7 @@ export function pageTools(repo: VaultRepo): ToolDef[] {
     {
       name: 'page_kit',
       description:
-        'Get the Flowr Page Kit: the design system starter for Interactive Pages. Call this BEFORE create_page or a full page rewrite. DEFAULT AND USUAL CHOICE: page_kit({style:"flowr"}) — the Flowr design system (Crimson Text display, DM Sans body, DM Mono labels, app surface tokens, warm accent once per page); clicked presets (dashboard/calendar/landing/study) are built from it. The other kits are alternate looks — use one ONLY when the user explicitly asks for that style. Use the returned starter as your foundation: keep its CSS variables, typography, layout rhythm and interactive patterns, replace the demo copy with real content for the user, add the sections they asked for, and persist state with await window.page.storage.*. Call with no style to list the catalog. Styles: ' +
+        'Get the Flowr Page Kit: the design system starter for Interactive Pages. Call this BEFORE create_page or a full page rewrite. DEFAULT AND USUAL CHOICE: page_kit({style:"flowr"}) — the Flowr design system v7 palette (Crimson Text 500 headings, DM Sans body/controls, DM Mono code/meta, dark mono app tokens, accent #e48921 at most once per page); clicked presets (dashboard/calendar/landing/study) are built from it. The other kits are alternate looks — use one ONLY when the user explicitly asks for that style. Use the returned starter as your foundation: keep its CSS variables, typography, layout rhythm and interactive patterns, replace the demo copy with real content for the user, add the sections they asked for, and persist state with await window.page.storage.*. Call with no style to list the catalog. Styles: ' +
         PAGE_KITS.map((k) => `${k.id}${k.id === 'flowr' ? ' (DEFAULT)' : ''} (${k.bestFor.slice(0, 3).join(', ')})`).join(' · ') +
         '.',
       parameters: {

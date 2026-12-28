@@ -3,10 +3,10 @@ name: design-pages
 description: Use when a design should live on an editable Flowr design page (board) — posters, flyers, app mockups, UI boards, wireframes, one-pagers; built from the vault design system tokens (default flowr = the Flowr app look) with the canvas tools, exportable as svg/png/pdf
 bundle: design
 source: bundled
-version: 5
+version: 7
 ---
 
-- **The design system is the style.** Call `design_tokens` FIRST (or `read_design_system`). The default system **flowr** is the look of the running Flowr app: dark `#141413` ground, bone ink `#eeeee8`, **Libertinus Serif for headings and titles only**, **DM Sans for every body, button, label and table cell**, DM Mono for code/meta, **blue `#2A78D6` action buttons**, neutral mono cards, orange `#e48921` only as a rare special accent. Every fill, stroke, text colour, font family, weight and radius comes from that sheet — never invent a palette.
+- **The design system is the style.** Call `design_tokens` FIRST (or `read_design_system`). The default system **flowr** is the look of the running Flowr app: dark `#141413` ground, bone ink `#eeeee8`, **Crimson Text for headings and titles only**, **DM Sans for every body, button, label and table cell**, DM Mono for code/meta, **blue `#2A78D6` action buttons**, neutral mono cards, orange `#e48921` only as a rare special accent. Every fill, stroke, text colour, font family, weight and radius comes from that sheet — never invent a palette.
 - **One system everywhere.** The same `design/<slug>/` drives the app UI, HTML/PDF deliverables, interactive pages and design pages. A poster, a PDF and a landing mockup from the same vault must look like siblings. `design/<slug>/preview.html` is the reference tile.
 - **Borrow from the app's notes + chat formatting**: sentence-case small headers (never ALL CAPS); tables with sentence-case semibold headers and hairline rows (no header band — chat tables use bottom `rule-10` hairlines only, notes tables sit in a `rule-12` frame with a `bone-3` header); checklists as 18px rounded-square boxes checked in blue with a white tick (checked text `bone-60` struck); callouts/quotes with a 2–3px left bar; code chips in `rule-06` radius 5; mono meta labels.
 - **Never use `run_command` for design-page work.** Read with `read_design_page`, export with `export_design_page`.
@@ -49,7 +49,7 @@ A design page is a canvas (`notes/<title>.flowr.json`): a **frame** (the artboar
 ## Rules (flowr / app system)
 
 1. **Tokens only.** A hex not in `design_tokens` is a bug. (Exception: pure device chrome may use `app-dark` `#121212` or white knob on a toggle.)
-2. **Fonts**: Libertinus Serif = headings and titles ONLY (plus a rare editorial accent like a big numeral or pull quote). DM Sans = ALL bodies, buttons, links, labels, table cells, captions. DM Mono = code, URLs, tiny meta. Never serif body text.
+2. **Fonts**: Crimson Text = headings and titles ONLY (plus a rare editorial accent like a big numeral or pull quote). DM Sans = ALL bodies, buttons, links, labels, table cells, captions. DM Mono = code, URLs, tiny meta. Never serif body text.
 3. **Weights**: body 400 · buttons/labels/table heads 500 · strong 600. Serif headings 400 (600 for emphasis). Never 700/800; hierarchy comes from size and space.
 4. **Sizes**: scale the system families for the medium — posters: serif titles 72–120, body 18–22, meta 11–13; desktop mockups: serif H1 48–72, body 15–18, UI text 13–14, labels 11–12; phone UI 13–15. Body never below 14 on posters, 12 in UI.
 5. **Buttons are rounded squares**: radius 8 (sm 6, lg 12), height 36 (sm 32, lg 44). Primary = blue `#2A78D6` fill + `#ffffff` text, 14px weight 500. Secondary/neutral = `rule-10` fill + ink text, **NO stroke**. Ghost = transparent + `bone-70`. Outline (`1px rule-15`) rarely. Danger = `#CC3925` + white. Accent button (`#e48921` + `#242423`) rare.
@@ -75,7 +75,7 @@ A design page is a canvas (`notes/<title>.flowr.json`): a **frame** (the artboar
 
 ### Poster (1080×1350, flowr dark)
 1. `ground` `#141413` rect over the frame.
-2. Title: Libertinus Serif 400, 100–120 px, 2 lines, ink, at x=84 y=110 (no kicker above it). Deck: DM Sans 400 20–22 px `bone-70`, fixed width 540 (2–3 lines).
+2. Title: Crimson Text 500, 100–120 px, 2 lines, ink, at x=84 y=110 (no kicker above it). Deck: DM Sans 400 20–22 px `bone-70`, fixed width 540 (2–3 lines).
 3. One editorial accent: a large serif date/number in ink, or ONE small accent (`#e48921`) mark — e.g. a 28px sparkle icon or a short 3px bar beside a label. Not both, not more.
 4. Info card: `surface` rect, `rule-10` hairline, radius 12, padding 28–32; inside: label DM Sans 500 12px `bone-60` sentence case, value Lib. Serif 34–40 ink, detail DM Sans 15–16 `bone-70`.
 5. Buttons row inside/below card: primary blue "Save my seat" (link) + neutral `rule-10` "Directions" (link), height 40–44 for posters, radius 8.
@@ -87,18 +87,18 @@ A design page is a canvas (`notes/<title>.flowr.json`): a **frame** (the artboar
 3. Browser page: `navbar` across the top of `inner` (blue rounded-square mark, serif brand, DM Sans links `bone-70`, blue CTA). Hero: serif H1 56–64 px ink (2–3 lines), body DM Sans 17–18 `bone-70` fixed width 520, blue primary button + neutral `rule-10` secondary button with links; a text link in blue (weight 500).
 4. Below: 2–3 feature cards (`surface`, `rule-10` hairline, radius 12): small icon `bone-70`, h3 serif 20 ink, body DM Sans 14–15 `bone-70`. Side card: rows separated by `rule-10` hairlines, status chip (`rule-06` fill, radius 6, 12px 500, sentence case "Draft"), blue CTA button. Optional metric card: label 12px `bone-60`, serif value 44 ink.
 5. Phone screen: title serif 26 ink, `surface` cards radius 12, blue primary button (link), input radius 8, blue toggle, tabs strip; 16–18 px padding from `inner`.
-6. Checklist rows (from chat formatting): 18px rounded-4 box (`rule-30` border; checked = blue fill + white tick) + 14px ink text.
+6. Checklist rows (notes style): 18px rounded-5 box (`rule-30`/1.7px bone-30 border; checked = blue fill + white tick, checked text `bone-60` struck) + 14px ink text.
 7. Check everything against `inner`: ≥ 32 px free below the last element.
 
 ### Diagram / flow (1280×720, flowr dark)
 1. `ground` rect; title serif 34–40 ink + deck DM Sans 16 `bone-70`.
 2. Nodes: `surface` rects radius 12, `rule-10` hairline, 240–280×96–110, equal gaps 64; label inside via shape `text` (DM Sans 500 16 ink, centred, sentence case). Highlight exactly ONE node with the accent (`#e48921` fill, `#242423` text) — that is the page's one accent moment.
-3. Connectors: `connect_shapes` `pathMode: "elbow"`, `stroke` ink-70-ish (`#5A5A58`… use token ink60/ink70), `strokeWidth: 1.5`, labels DM Sans 13 `bone-60` with `labelColor`.
+3. Connectors: `connect_shapes` `pathMode: "elbow"`, `stroke` token ink70/ink60 (never hardcoded hex), `strokeWidth: 1.5`, labels DM Sans 13 `bone-60` with `labelColor`.
 4. Footer mono 11–12 `bone-60` optional; nothing floats.
 
 ### A4 one-pager (794×1123, flowr dark — mirrors the PDF style)
 1. `ground` rect; margins 56–64; title serif 34–40 ink; deck DM Sans 16 `bone-70`; hairline `rule-10` only between sections.
-2. Sections: h2 serif 22 ink (space above 28), body DM Sans 15 `bone-70`/ink, strong 600; table: header band `header-fill` with 14px 500 `bone-90` sentence case, rows `rule-10` hairlines, no outer border; callout: `surface-strong` radius 8 hairline with a 3px blue left bar; footer mono 11 `bone-60` in normal flow.
+2. Sections: h2 serif 22 ink (space above 28), body DM Sans 15 `bone-70`/ink, strong 600; table: header band `header-fill` with 12px 600 DM Sans `bone-90` sentence case (no ALL CAPS), rows `rule-10` hairlines, no outer border; callout: `surface-strong` radius 8 hairline with a 3px blue left bar; footer mono 11 `bone-60` in normal flow.
 
 ## Tools cheat sheet
 

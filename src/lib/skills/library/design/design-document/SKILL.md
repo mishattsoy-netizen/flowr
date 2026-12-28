@@ -3,7 +3,7 @@ name: design-document
 description: Use when designing a printable document, report, one-pager, proposal, study plan, menu or booklet (PDF craft) — layout, headers/footers, typography, tables, formulas, page fit and design_check
 bundle: design
 source: bundled
-version: 7
+version: 9
 ---
 
 # Design Document — Print / PDF Craft
@@ -21,19 +21,19 @@ Print has different physics: fixed pages, mm, no hover, no scroll. Build ONE sel
 **The page is a system: sheet frame, footer in flow, fonts loaded, content measured.** No element floats off-grid; no page breaks through a heading, table row or callout; **zero content may be clipped by `overflow:hidden`** — `design_check` must report zero overflow on every sheet before export.
 
 - **Never use `run_command` for document work** — no `copy`/`dir`/`findstr`/`powershell`/`node` checks: `design_check` re-reads the HTML fresh on every call (no caching — never copy the file to "force a fresh check"), fonts ship inside `design/<slug>/tokens.css` + `assets/fonts` (never search the disk for fonts), and `write_file`/`edit_file` update the file in place, `export_document` overwrites the target. Any shell call stalls the chat on an approval card and is unnecessary — use `search_files` for `$`/raw-TeX scans (`design_check` already scans for raw TeX).
-## Default look: Flowr light mono (system `flowr`)
+## Default look: Flowr dark mono (system `flowr`, v7)
 
-Unless the user asks for another system (Slate Modern, Friendly Classic, Liquid Premium, Dev Dark, Ledger) or a dark style, documents use **`design/flowr` — light mono**:
+Unless the user asks for another system (Slate Modern, Friendly Classic, Liquid Premium, Dev Dark, Ledger) or a light page, documents use **`design/flowr` — dark mono** (light variant via `.fr-light` on the page root):
 
-- Paper `#F2F2F0`, ink `#242423`, surface `#F7F7F5`, table header band `rgba(36,36,35,0.06)` (warm neutral — never cool `#E9E9EC`), rules `rgba(0,0,0,0.12)`/`0.10`, accent `#E85A1F`, blue `#2A78D6`. No pure `#FFF`/`#000`, no colored surfaces, red only for danger.
-- **Headings: Crimson** weight **500** (`'Crimson Text',Georgia,serif`): H1 `30px/1.18`, H2 `21px/1.26`, H3 `17px/1.34`, margin-bottom `8px`. Never bold 600/700 headings.
-- **Body: DM Sans** weight **400** (same as dark — never bolder in light), `16px/1.5`, letter-spacing `-0.005em`, strong `600`, paragraph gap `10px`.
-- **Code: DM Mono** weight 400 — inline `0.86em` on `rgba(0,0,0,0.06)` radius 5; block `13px/1.55`, surface fill, radius 12, padding `11px 14px`.
-- Muted text minimum `#6D6D6A` (contrast 4.5:1+); `#9A9A97` is decoration only, never text.
-- Lists `6px 0 10px` margin, `22px` padding, `line-height 1.45`, `li+li margin-top 6px`; blockquote `2px rgba(0,0,0,0.15)` rule `#5A5A58`; `hr` `24px` margin between sections only.
-- Tables `14px/1.5`: wrapper `margin 14px 0`, `1px rgba(0,0,0,0.12)` outer, radius 0; cells `padding 8px 12px`, horizontal hairlines `rgba(0,0,0,0.10)` only (no vertical lines); `th` fill `rgba(36,36,35,0.06)` weight 500 `#3A3A38`; numeric `th.num` + `td.num` both right-aligned tabular.
+- Ground `#141413`, surface `#181817`, surface-strong `#1F1F1E`, panel `#2A2A28`, ink `#eeeee8`, secondary `bone-70 rgba(233,233,226,0.70)`, muted `bone-60 rgba(233,233,226,0.60)` minimum, rules `rgba(233,233,226,0.12)`/`0.10`, fill `rgba(233,233,226,0.06)`, accent `#e48921`, brand blue `#2A78D6`. Light variant `.fr-light`: ground `#ebebeb`, surface `#e7e7e7`, ink `#242423`, rules `rgba(0,0,0,0.12)`. No pure `#FFF`/`#000` on dark, no colored surfaces, red only for danger.
+- **Headings: Crimson Text** weight **500** (600 only for a rare emphasized word; never italic, never bold 700 headings): H1 `30px/1.2`, H2 `22px/1.3`, H3 `18px/1.35`, margin-bottom `8px`.
+- **Body: DM Sans** weight **400**, `16px/1.55`, letter-spacing `-0.005em`, strong `600`, medium `500` only for buttons/labels/tabs/table heads, paragraph gap `11px`.
+- **Code: DM Mono** 400/500 — inline `0.86em` on `rule-06` fill radius 4-5; block `13px/1.5`, surface fill, hairline `rule-10`, radius 12, padding `11px 14px`.
+- Muted text minimum `bone-60`; `bone-30`/below are decoration only, never text.
+- Lists `6px 0 10px` margin, `22px` padding, `line-height 1.5`, `li+li margin-top 6px`; blockquote `2px rule-12/15` left rule `bone-70`; `hr` `24px` margin between sections only.
+- Tables `14px/1.5`: outer frame `1px rule-12`, radius 0; cells `padding 9px 12px`, horizontal `rule-06` hairlines only (no vertical lines); header band `bone-3/rgba(233,233,226,0.06)` fill, sentence-case DM Sans **600** `bone-90`/ink (no ALL CAPS); numeric `th.num` + `td.num` both right-aligned tabular.
 
-**Fonts (offline, mandatory)**: `design/flowr/tokens.css` ships `@font-face` for Crimson Text, DM Sans and DM Mono. In `<head>` include exactly:
+**Fonts (offline, mandatory)**: `design/flowr/tokens.css` ships `@font-face` for Crimson Text (400/600/700 + italic, latin + latin-ext), DM Sans and DM Mono. In `<head>` include exactly:
 ```html
 <link rel="stylesheet" href="../../../design/flowr/tokens.css">
 ```
@@ -51,11 +51,11 @@ Unless the user asks for another system (Slate Modern, Friendly Classic, Liquid 
    - **Single-page docs**: no running header, no kicker; footer optional (a one-pager may omit it, or use a small page indicator only).
    - Footer: single line, right `Page n / N` (or `Strana n / N`); left optional short doc name only if the header doesn't carry it. Cover page has no footer/page number. Don't duplicate bylines/authors inside the title block.
 5. **Dividers separate sections, never a heading from its text**: no `hr` directly under a heading, no heading `border-bottom`, no rule under every heading. Use space: `h2 { margin: 22px 0 8px }`, `h3 { margin: 14px 0 6px }`. Place at most one `hr { margin: 24px 0 }` between major sections; never stack an `hr` within 24px of another full-width border, and don't add a decorative rule on the cover/first block.
-6. **Spacing (tight, scannable)**: spacing steps 4·6·8·10·12·14·16·18·22·24·28; no pt/px mixing. Sections ~22–24px apart, headings 8px above content, paragraphs 10px; cards `padding 10px 14px`, radius 12, `align-items:start` (never stretched with dead space); callouts `padding 10px 14px`, radius 8; formula block `padding 10px 16px`, `margin 10px 0 12px`, Crimson 20px single line (`white-space:nowrap` or shrink to 18–19px — never leave an orphan symbol line).
+6. **Spacing (tight, scannable)**: spacing steps 4·6·8·10·12·14·16·18·22·24·28; no pt/px mixing. Sections ~22–24px apart, headings 8px above content, paragraphs 10px; cards `padding 10px 14px`, radius 12, `align-items:start` (never stretched with dead space); callouts `padding 10px 14px`, radius 8; formula block `padding 10px 16px`, `margin 10px 0 12px`, Crimson Text 20px single line (`white-space:nowrap` or shrink to 18–19px — never leave an orphan symbol line).
 7. **Type hierarchy**: body 16px/1.5; display sizes per system; h3 visibly different from body; no 3+ heading sizes in a section; keep line length ≤ 75ch; fix runt/orphan last lines by rewording a word (`text-wrap: pretty` where supported).
 8. **Tables**: canonical recipe above. Numbers right-aligned with `class="num"` on **both** `th` and `td`; columns sized by content (`colgroup` percentages) — short label/number columns narrow, text columns wide; no triple framing (outer border + fill + row hairlines is fine; outer + fill + hairlines + vertical lines is not). Menu-style lists: no grid box — single-column rows `Name ····· Price` (dotted leader, price right, `&nbsp;` before currency).
 9. **Accent & status**: one accent moment per page (e.g. the single callout bar/label OR one key numeral — not every callout + every section number). Blue only for links/buttons/focus; static checkboxes are ink/rule tone. Red only for danger/negative numbers.
-10. **Math**: never leave TeX/LaTeX source in HTML or PDF — no `$…$`, `\frac{}{}`, `\cdot`, `\in`, `\mathbb{}`, `\implies`, raw `^`/`_`, and not inside `<span class="math">` or `<code>`. Typeset: italic Crimson variables, `·` `−` `∈` `ℕ` `…`, `<sup>`/`<sub>`, real stacked fractions (inline-flex column + 1.5px hairline + parentheses), formulas on a surface card. Grep the HTML for `\` and `$` — 0 matches.
+10. **Math**: never leave TeX/LaTeX source in HTML or PDF — no `$…$`, `\frac{}{}`, `\cdot`, `\in`, `\mathbb{}`, `\implies`, raw `^`/`_`, and not inside `<span class="math">` or `<code>`. Typeset: italic Crimson Text variables, `·` `−` `∈` `ℕ` `…`, `<sup>`/`<sub>`, real stacked fractions (inline-flex column + 1.5px hairline + parentheses), formulas on a surface card. Grep the HTML for `\` and `$` — 0 matches.
 11. **Scripts & fonts**: font stack must cover the script — Cyrillic needs a Cyrillic face in the fallback (DM Sans/Crimson Text are Latin-only; add `'PT Serif'`/`Georgia`/`'Segoe UI'` for Cyrillic, `'Segoe UI'` covers Cyrillic on Windows); Czech diacritics need latin-ext (tokens.css includes it). Use real `<sup>`/`<sub>`, not Unicode sub/superscript characters.
 12. **Self-containment**: one HTML file, inline `<style>`, no scripts, no CDN dependencies except the design system's `tokens.css` link (local) — images local to the vault.
 

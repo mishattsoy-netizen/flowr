@@ -8,7 +8,7 @@
  *
  * Rules baked into every kit:
  * - Light and dark via :root / :root[data-theme="dark"]; readable text, contrast ≥ 4.5:1.
- * - Uses local fonts injected by Flowr tokens: 'Crimson Text' (serif display), 'DM Sans', 'DM Mono'.
+ * - Uses local fonts injected by Flowr tokens: 'Crimson Text' (display, Flowr v7 palette), 'DM Sans', 'DM Mono'.
  * - No external network, no fixed positioning, no nested scroll regions, responsive at 900/640/380.
  * - Scripts use addEventListener / textContent (never innerHTML), await page.storage, reduced motion guard.
  */
@@ -1043,9 +1043,9 @@ export const PAGE_KITS: PageKit[] = [
   {
     id: 'flowr',
     name: 'Flowr — default design system',
-    vibe: 'The Flowr house style: upright Crimson Text headings (never italic), DM Sans body for every paragraph/deck/button, DM Mono labels and tabular numbers, monochrome paper/ink surfaces and hairlines, brand blue #2A78D6 only for links/primary buttons/focus, at most one warm #E85A1F accent moment per page — calm, editorial, readable in light and dark.',
+    vibe: 'The Flowr house style (v7 palette): upright Crimson Text headings (weight 500, 600 rare emphasis, never italic), DM Sans for every body text/button/label and table head, DM Mono for code/meta, dark mono app surfaces and hairlines, brand blue #2A78D6 only for links/primary buttons/selected pills/toggles/focus, at most one accent #e48921 (light #FA6A2B) moment per page — calm, editorial, readable in light and dark.',
     bestFor: ['EVERY page by default', 'dashboards', 'study pages', 'landing pages', 'calendars & planners', 'trading logs', 'trackers', 'travel pages'],
-    signature: ['mono masthead rule', 'upright serif H1 + DM Sans deck', 'hairline KPIs strip', 'quiet panels and mono-headed tables', 'ink ticks/checks and monochrome charts', 'blue only on primary action, one warm accent max'],
+    signature: ['masthead rule + Crimson serif wordmark', 'upright Crimson Text H1 + DM Sans deck', 'hairline KPIs strip', 'flat mono cards and sentence-case DM Sans table heads', 'blue-fill notes checks and monochrome charts', 'blue only on actions/selected, one accent max'],
     avoid: 'do NOT use the other kits (aurora/brutal/terminal/paper/candy/swiss/editorial) unless the user explicitly asks for that alternate look — Flowr consistency is the default',
     starter: flowrKitStarter('flowr'),
   },

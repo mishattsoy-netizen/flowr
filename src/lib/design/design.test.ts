@@ -68,6 +68,7 @@ describe('design library + seeding (5q.2)', () => {
     expect(css).toContain("@font-face { font-family: 'DM Sans'")
     expect(css).toContain("@font-face { font-family: 'DM Mono'")
     expect(existsSync(path.join(process.cwd(), 'src', 'lib', 'design', 'library', 'flowr', 'assets', 'fonts', 'crimsontext-400-latin.woff2'))).toBe(true)
+    expect(existsSync(path.join(process.cwd(), 'src', 'lib', 'design', 'library', 'flowr', 'assets', 'fonts', 'crimsontext-600-latin-ext.woff2'))).toBe(true)
     expect(existsSync(path.join(process.cwd(), 'src', 'lib', 'design', 'library', 'flowr', 'assets', 'fonts', 'dmsans-400-latin.woff2'))).toBe(true)
     expect(existsSync(path.join(process.cwd(), 'src', 'lib', 'design', 'library', 'flowr', 'assets', 'fonts', 'dmmono-400-latin.woff2'))).toBe(true)
   })

@@ -84,7 +84,7 @@ describe('design_check', () => {
       htmlPath: '/x/good.html',
       pageCount: 1,
       sheets: [{ index: 1, overflowPx: 0, scrollHeight: 1123, clientHeight: 1123, blank: false, offenders: [], footerClipped: false, footerAbsolute: false, footerOverlapText: null }],
-      fonts: { crimson: true, dmSans: true, dmMono: true, headingFamily: 'Crimson Text', bodyFamily: 'DM Sans', headingWeight: 500, bodyWeight: 400, bodySizePx: '16px', lineHeightRatio: 1.5, loaded: [] },
+      fonts: { crimson: true, dmSans: true, dmMono: true, headingFamily: 'Crimson Text', bodyFamily: 'DM Sans', headingWeight: 400, bodyWeight: 400, bodySizePx: '16px', lineHeightRatio: 1.55, loaded: [] },
       latexHits: [],
       headingBorderHits: [],
       hrIssues: [],
@@ -121,19 +121,19 @@ const GOOD_FLOWR = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 @page { size: A4; margin: 0 }
 * { box-sizing: border-box }
 html, body { margin: 0; background: var(--fr-ground); color: var(--fr-ink); print-color-adjust: exact; -webkit-print-color-adjust: exact }
-body { font-family: var(--fr-font-body); font-weight: 400; font-size: 16px; line-height: 1.5; letter-spacing: -0.005em }
+body { font-family: var(--fr-font-body); font-weight: 400; font-size: 16px; line-height: 1.55; letter-spacing: -0.005em }
 .sheet { width: 210mm; height: 297mm; padding: 18mm 18mm 12mm; background: var(--fr-ground); overflow: hidden; display: flex; flex-direction: column }
 .sheet + .sheet { break-before: page }
 .sheet-body { flex: 1 1 auto; min-height: 0 }
 .sheet-footer { flex: 0 0 auto; margin-top: 10px; padding-top: 6px; border-top: 1px solid var(--fr-rule-12); display: flex; justify-content: space-between; font-size: 11px; color: var(--fr-bone-60) }
-h1 { font-family: var(--fr-font-display); font-weight: 500; font-size: 30px; line-height: 1.18; margin: 0 0 8px }
-h2 { font-family: var(--fr-font-display); font-weight: 500; font-size: 21px; line-height: 1.26; margin: 22px 0 8px }
+h1 { font-family: var(--fr-font-display); font-weight: 500; font-size: 30px; line-height: 1.2; margin: 0 0 8px }
+h2 { font-family: var(--fr-font-display); font-weight: 500; font-size: 22px; line-height: 1.3; margin: 22px 0 8px }
 p { margin: 0 0 10px }
 strong { font-weight: 600 }
 hr { border: 0; border-top: 1px solid var(--fr-rule-12); margin: 24px 0 }
 table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: 14px; line-height: 1.5 }
 th, td { padding: 8px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--fr-rule-10) }
-th { background: var(--fr-header-fill); font-weight: 500; color: #3A3A38 }
+th { background: var(--fr-header-fill); font-weight: 600; color: var(--fr-bone-90) }
 .num { text-align: right; font-variant-numeric: tabular-nums }
 </style></head><body>
 <section class="sheet"><div class="sheet-body">
