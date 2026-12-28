@@ -24,6 +24,7 @@ type UpdaterBridge = {
   installUpdate?: () => Promise<void>;
   configure?: (opts: { auto: boolean; channel: UpdateChannel }) => Promise<unknown>;
   onUpdateDownloaded?: (cb: (info: { version?: string }) => void) => () => void;
+  onDownloadProgress?: (cb: (progress: { percent?: number; transferred?: number; total?: number }) => void) => () => void;
   onError?: (cb: (err: string) => void) => () => void;
 };
 
@@ -40,6 +41,7 @@ export function AboutPage() {
   const [error, setError] = useState<string | null>(null);
   const [downloadedVersion, setDownloadedVersion] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
+  const [progress, setProgress] = useState<number | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
   const requestSeq = useRef(0);
@@ -63,15 +65,27 @@ export function AboutPage() {
 
   useEffect(() => {
     const bridge = updaterBridge();
+    const offProgress = bridge?.onDownloadProgress?.((p) => {
+      const pct = Number(p?.percent);
+      if (!Number.isFinite(pct)) return;
+      setDownloading(true);
+      setDownloadedVersion(null);
+      setDownloadError(null);
+      setProgress(Math.max(0, Math.min(100, pct)));
+    });
     const offDownloaded = bridge?.onUpdateDownloaded?.((info) => {
       setDownloadError(null);
+      setDownloading(false);
+      setProgress(null);
       setDownloadedVersion(info?.version || result?.latest?.version || "new");
     });
     const offError = bridge?.onError?.((message) => {
       setDownloading(false);
+      setProgress(null);
       setDownloadError(message || "Update failed.");
     });
     return () => {
+      offProgress?.();
       offDownloaded?.();
       offError?.();
     };
@@ -104,6 +118,7 @@ export function AboutPage() {
     setChecking(true);
     setError(null);
     setDownloadedVersion(null);
+    setProgress(null);
     try {
       const res = await fetch(`/api/app/updates?channel=${encodeURIComponent(channel)}`, { cache: "no-store" });
       const data = await res.json().catch(() => null);
@@ -127,19 +142,24 @@ export function AboutPage() {
     const bridge = updaterBridge();
     if (!bridge?.checkForUpdates) return;
     setDownloading(true);
+    setProgress(null);
     setDownloadError(null);
     setDownloadedVersion(null);
     try {
       const res = await bridge.checkForUpdates();
-      const err =
-        res && typeof res === "object" && "error" in res && typeof (res as { error?: unknown }).error === "string"
-          ? (res as { error: string }).error
-          : null;
-      if (err) setDownloadError(err);
+      const obj = res && typeof res === "object" ? (res as Record<string, unknown>) : null;
+      const err = typeof obj?.error === "string" ? obj.error : null;
+      if (err) {
+        setDownloadError(err);
+      } else if (typeof obj?.version === "string") {
+        setDownloadedVersion(obj.version);
+        setProgress(null);
+      }
     } catch (err) {
       setDownloadError(err instanceof Error ? err.message : String(err));
     } finally {
       setDownloading(false);
+      setProgress(null);
     }
   };
 
@@ -186,9 +206,13 @@ export function AboutPage() {
           <SettingsRow
             title={`Release v${latest.version}`}
             description={
-              latest.publishedAt
-                ? `Published ${new Date(latest.publishedAt).toLocaleDateString()}${latest.prerelease ? " · prerelease" : ""}`
-                : "Published on GitHub Releases"
+              downloadedVersion
+                ? `Version ${downloadedVersion} is ready — relaunch Flowr to apply it.`
+                : downloading
+                  ? `Downloading update${progress !== null ? `… ${Math.round(progress)}%` : "…"}`
+                  : latest.publishedAt
+                    ? `Published ${new Date(latest.publishedAt).toLocaleDateString()}${latest.prerelease ? " · prerelease" : ""}`
+                    : "Published on GitHub Releases"
             }
             control={
               <div className="flex items-center gap-2">
@@ -203,10 +227,24 @@ export function AboutPage() {
                     <ExternalLink className="h-3.5 w-3.5" strokeWidth={2} />
                   </a>
                 ) : null}
-                {desktopBridge?.checkForUpdates ? (
-                  <SettingsButton variant="secondary" disabled={downloading} onClick={() => void download()}>
+                {downloadedVersion ? (
+                  <SettingsButton variant="secondary" onClick={() => void updaterBridge()?.installUpdate?.()}>
+                    <RefreshCw className="h-3.5 w-3.5" strokeWidth={2} />
+                    Relaunch to update
+                  </SettingsButton>
+                ) : downloading ? (
+                  <SettingsButton variant="secondary" disabled>
+                    {progress !== null ? (
+                      <Download className="h-3.5 w-3.5" strokeWidth={2} />
+                    ) : (
+                      <RefreshCw className="h-3.5 w-3.5 animate-spin" strokeWidth={2} />
+                    )}
+                    {progress !== null ? `Downloading… ${Math.round(progress)}%` : "Starting download…"}
+                  </SettingsButton>
+                ) : desktopBridge?.checkForUpdates ? (
+                  <SettingsButton variant="secondary" onClick={() => void download()}>
                     <Download className="h-3.5 w-3.5" strokeWidth={2} />
-                    {downloading ? "Starting…" : "Download update"}
+                    Download update
                   </SettingsButton>
                 ) : null}
               </div>
@@ -217,18 +255,6 @@ export function AboutPage() {
           <SettingsRow
             title="Update failed"
             description={downloadError}
-          />
-        ) : null}
-        {downloadedVersion ? (
-          <SettingsRow
-            title="Update downloaded"
-            description={`Version ${downloadedVersion} is ready — restart Flowr to apply it.`}
-            control={
-              <SettingsButton variant="secondary" onClick={() => void updaterBridge()?.installUpdate?.()}>
-                <RefreshCw className="h-3.5 w-3.5" strokeWidth={2} />
-                Relaunch to update
-              </SettingsButton>
-            }
           />
         ) : null}
         <SettingsToggleRow

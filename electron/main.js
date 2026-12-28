@@ -28,6 +28,7 @@ if (process.platform === 'win32') {
 autoUpdater.autoDownload = true;
 // Update preferences (Settings → About) pushed from the renderer via `updater:configure`.
 let updaterPrefs = { auto: true, channel: 'alpha' };
+let updaterCheckPromise = null;
 autoUpdater.logger = {
   info: (msg) => debugLog('[UPDATER INFO] ' + msg),
   warn: (msg) => debugLog('[UPDATER WARN] ' + msg),
@@ -957,23 +958,31 @@ app.whenReady().then(() => {
     return updaterPrefs;
   });
 
-  ipcMain.handle('updater:checkForUpdates', async () => {
+  ipcMain.handle('updater:checkForUpdates', () => {
     debugLog('Updater: checkForUpdates invoked');
     if (!app.isPackaged) {
       // Dev mode has no releases to check; never fake an available update.
       debugLog('Updater: skipped in dev mode (no releases)');
       return null;
     }
+    if (updaterCheckPromise) {
+      debugLog('Updater: check already in progress — reusing in-flight request');
+      return updaterCheckPromise;
+    }
     if (!updaterPrefs.auto) {
       // Manual check: don't download automatically, just report availability.
       autoUpdater.autoDownload = false;
     }
-    try {
-      return await autoUpdater.checkForUpdatesAndNotify();
-    } catch (err) {
-      debugLog('Updater error checking: ' + err.message);
-      return { error: err && err.message ? err.message : 'Update check failed' };
-    }
+    updaterCheckPromise = Promise.resolve()
+      .then(() => autoUpdater.checkForUpdatesAndNotify())
+      .catch((err) => {
+        debugLog('Updater error checking: ' + (err && err.message ? err.message : String(err)));
+        return { error: err && err.message ? err.message : 'Update check failed' };
+      })
+      .finally(() => {
+        updaterCheckPromise = null;
+      });
+    return updaterCheckPromise;
   });
 
   ipcMain.handle('updater:installUpdate', async () => {
@@ -985,7 +994,10 @@ app.whenReady().then(() => {
     autoUpdater.quitAndInstall();
   });
 
+  let lastUpdaterProgressPercent = -1;
+
   autoUpdater.on('update-available', (info) => {
+    lastUpdaterProgressPercent = -1;
     debugLog('Updater: update-available ' + JSON.stringify(info));
     if (mainWindow) {
       mainWindow.webContents.send('updater:update-available', info);
@@ -993,6 +1005,7 @@ app.whenReady().then(() => {
   });
 
   autoUpdater.on('update-downloaded', (info) => {
+    lastUpdaterProgressPercent = -1;
     debugLog('Updater: update-downloaded ' + JSON.stringify(info));
     if (mainWindow) {
       mainWindow.webContents.send('updater:update-downloaded', info);
@@ -1000,16 +1013,23 @@ app.whenReady().then(() => {
   });
 
   autoUpdater.on('download-progress', (progressObj) => {
-    debugLog('Updater: download-progress ' + JSON.stringify(progressObj));
+    // Send every progress tick to the UI, but only log each whole percent so a
+    // 170 MB download doesn't bloat flowr-startup.log with tens of thousands of lines.
+    const pct = Math.round(Number(progressObj && progressObj.percent) || 0);
+    if (pct !== lastUpdaterProgressPercent) {
+      lastUpdaterProgressPercent = pct;
+      debugLog('Updater: download-progress ' + JSON.stringify(progressObj));
+    }
     if (mainWindow) {
       mainWindow.webContents.send('updater:download-progress', progressObj);
     }
   });
 
   autoUpdater.on('error', (err) => {
-    debugLog('Updater: error ' + err.message);
+    const message = err && err.message ? err.message : String(err);
+    debugLog('Updater: error ' + message);
     if (mainWindow) {
-      mainWindow.webContents.send('updater:error', err.message);
+      mainWindow.webContents.send('updater:error', message);
     }
   });
 

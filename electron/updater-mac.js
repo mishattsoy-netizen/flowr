@@ -18,7 +18,7 @@ const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const { spawn } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 
 const REPO_OWNER = 'mishattsoy-netizen';
 const REPO_NAME = 'flowr';
@@ -85,11 +85,33 @@ function downloadToFile(url, destPath, onProgress) {
         }
       });
       res.pipe(out);
-      out.on('finish', () => out.close(() => resolve()));
+      res.on('aborted', () => reject(new Error('Download aborted')));
+      out.on('finish', () => out.close(() => {
+        if (total && received !== total) {
+          reject(new Error(`Download truncated (${received} of ${total} bytes)`));
+          return;
+        }
+        resolve();
+      }));
       out.on('error', reject);
       res.on('error', reject);
     }, reject);
   });
+}
+
+// Remove stale update temp folders left by earlier clicks/downloads, keeping the
+// directory that holds the update we are about to install.
+function cleanupUpdateTempDirs(keepZipPath) {
+  const tmpBase = os.tmpdir();
+  const keepDir = keepZipPath ? path.dirname(keepZipPath) : null;
+  try {
+    for (const entry of fs.readdirSync(tmpBase)) {
+      if (!entry.startsWith('flowr-update-')) continue;
+      const full = path.join(tmpBase, entry);
+      if (keepDir && full === keepDir) continue;
+      try { fs.rmSync(full, { recursive: true, force: true }); } catch (_) { /* best-effort */ }
+    }
+  } catch (_) { /* best-effort */ }
 }
 
 // Walk up from the running executable to find the enclosing `*.app` bundle
@@ -152,9 +174,24 @@ class MacUpdater extends EventEmitter {
   constructor() {
     super();
     this._downloadedZipPath = null;
+    this._downloadedVersion = null;
+    this._checkPromise = null;
   }
 
-  async checkForUpdates() {
+  checkForUpdates() {
+    // Single-flight: repeated clicks / background checks join the in-progress
+    // check or download instead of spawning concurrent 170 MB downloads.
+    if (this._checkPromise) {
+      log('checkForUpdates already in progress — reusing in-flight request');
+      return this._checkPromise;
+    }
+    this._checkPromise = this._checkForUpdates().finally(() => {
+      this._checkPromise = null;
+    });
+    return this._checkPromise;
+  }
+
+  async _checkForUpdates() {
     log('checkForUpdates invoked');
     // Use the list endpoint (not /releases/latest) so alpha/beta tags marked as
     // GitHub pre-releases are still seen; drafts are always ignored.
@@ -190,16 +227,59 @@ class MacUpdater extends EventEmitter {
       throw new Error(message);
     }
 
+    if (
+      this._downloadedVersion === latestVersion &&
+      this._downloadedZipPath &&
+      fs.existsSync(this._downloadedZipPath)
+    ) {
+      log(`Update ${latestVersion} already downloaded at ${this._downloadedZipPath}`);
+      this.emit('update-downloaded', { version: latestVersion });
+      return { version: latestVersion };
+    }
+
     this.emit('update-available', { version: latestVersion });
 
+    cleanupUpdateTempDirs(this._downloadedZipPath);
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flowr-update-'));
     const zipPath = path.join(tmpDir, asset.name);
 
-    await downloadToFile(asset.browser_download_url, zipPath, (progress) => {
-      this.emit('download-progress', progress);
-    });
+    try {
+      await downloadToFile(asset.browser_download_url, zipPath, (progress) => {
+        this.emit('download-progress', progress);
+      });
+    } catch (err) {
+      log(`Download failed for ${latestVersion}: ${err.message}`);
+      try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch (_) { /* best-effort */ }
+      this.emit('error', err);
+      throw err;
+    }
+
+    const stat = fs.statSync(zipPath);
+    if (asset.size && stat.size !== asset.size) {
+      const message = `Downloaded update for ${latestVersion} is incomplete (${stat.size} of ${asset.size} bytes). Please try again.`;
+      log(message);
+      try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch (_) { /* best-effort */ }
+      const err = new Error(message);
+      this.emit('error', err);
+      throw err;
+    }
+
+    // A truncated/HTML error page download would otherwise report “downloaded”
+    // and then fail silently during the swap. Validate the archive before
+    // presenting Relaunch to update.
+    const zipCheck = spawnSync('/usr/bin/unzip', ['-tq', zipPath]);
+    if (zipCheck.error || zipCheck.status !== 0) {
+      const message = `Downloaded update for ${latestVersion} is corrupt (zip check failed). Please try again.`;
+      log(message);
+      try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch (_) { /* best-effort */ }
+      const err = new Error(message);
+      this.emit('error', err);
+      throw err;
+    }
 
     this._downloadedZipPath = zipPath;
+    this._downloadedVersion = latestVersion;
+    cleanupUpdateTempDirs(zipPath);
     log(`Downloaded update to ${zipPath}`);
     this.emit('update-downloaded', { version: latestVersion });
     return { version: latestVersion };
