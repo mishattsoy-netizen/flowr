@@ -790,7 +790,7 @@ export function Composer(props: ComposerProps) {
       setAgentPos(null)
       setEffortOpen(true)
     } else if (which === 'agent') {
-      setAgentPos(placeSubmenu(row, 148, PRESET_IDS.length * 31 + 10))
+      setAgentPos(placeSubmenu(row, 272, PRESET_IDS.length * 31 + APPROVAL_MODES.length * 56 + 46))
       setEffortOpen(false)
       setEffortPos(null)
       setAgentOpen(true)
@@ -1135,21 +1135,46 @@ export function Composer(props: ComposerProps) {
       {/* Under the bar: Chat ↔ Code skin toggle (5m.8a) + context ring + model · effort */}
       <div className="mt-1.5 flex items-center justify-between gap-0.5">
         <div className="flex items-center">
-          <Tooltip content="Chat shows tucked steps · Code shows a technical log of writes, edits and runs" delay={500} ignoreSuppression>
-            <button
-              type="button"
-              aria-label="Process style"
-              onClick={() => setProcessMode(chatProcessMode === 'code' ? 'chat' : 'code')}
-              className="flex h-8 items-center gap-1.5 rounded-[8px] px-2 text-[14px] font-medium tracking-wide text-[var(--bone-70)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] focus-visible:bg-[var(--bone-10)] focus-visible:text-[var(--bone-100)] focus-visible:outline-none"
-            >
-              {chatProcessMode === 'code' ? (
-                <Code className="h-4 w-4 shrink-0 opacity-70" strokeWidth={2} />
-              ) : (
-                <MessageCircle className="h-4 w-4 shrink-0 opacity-70" strokeWidth={2} />
-              )}
-              {chatProcessMode === 'code' ? 'Code' : 'Chat'}
-            </button>
-          </Tooltip>
+          <div
+            role="tablist"
+            aria-label="Process style"
+            className="flex h-8 items-center gap-0.5 rounded-[9px] bg-[var(--bone-5)] p-0.5"
+          >
+            <Tooltip content="Chat shows tucked steps" delay={400} ignoreSuppression>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={chatProcessMode !== 'code'}
+                aria-label="Chat style"
+                onClick={() => setProcessMode('chat')}
+                className={cn(
+                  'flex h-7 w-8 items-center justify-center rounded-[6px] transition-colors',
+                  chatProcessMode !== 'code'
+                    ? 'bg-[var(--bone-10)] text-[var(--bone-100)]'
+                    : 'text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]',
+                )}
+              >
+                <MessageCircle className="h-4 w-4 shrink-0" strokeWidth={2} />
+              </button>
+            </Tooltip>
+            <Tooltip content="Code shows a technical log of writes, edits and runs" delay={400} ignoreSuppression>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={chatProcessMode === 'code'}
+                aria-label="Code style"
+                onClick={() => setProcessMode('code')}
+                className={cn(
+                  'flex h-7 w-8 items-center justify-center rounded-[6px] transition-colors',
+                  chatProcessMode === 'code'
+                    ? 'bg-[var(--bone-10)] text-[var(--bone-100)]'
+                    : 'text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]',
+                )}
+              >
+                <Code className="h-4 w-4 shrink-0" strokeWidth={2} />
+              </button>
+            </Tooltip>
+          </div>
         </div>
         <div className="flex min-w-0 items-center gap-0.5">
         <ContextRing
@@ -1328,7 +1353,7 @@ export function Composer(props: ComposerProps) {
                             data-flowr-model-submenu
                             data-popup-state="open"
                             data-popup-motion={agentPos.side === 'left' ? 'left' : 'right'}
-                            className={cn(PANEL, 'z-[310] w-[148px] overflow-y-auto')}
+                            className={cn(PANEL, 'z-[310] w-[272px] max-h-[75vh] overflow-y-auto')}
                             style={{ left: agentPos.left, top: agentPos.top }}
                             onMouseEnter={submenuStay}
                             onMouseLeave={submenuLeave}
@@ -1357,47 +1382,48 @@ export function Composer(props: ComposerProps) {
                                 </Tooltip>
                               )
                             })}
+                            <div className="my-1 h-px bg-[var(--bone-10)]" />
+                            <MenuSection className="flex items-center gap-1.5">
+                              <ShieldCheck className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+                              Permissions
+                            </MenuSection>
+                            <div className="flex flex-col gap-[var(--menu-gap)]">
+                              {APPROVAL_MODES.map((m) => {
+                                const active = m === effectiveApproval
+                                return (
+                                  <button
+                                    key={m}
+                                    type="button"
+                                    aria-pressed={active}
+                                    onClick={() => {
+                                      setApprovalOverride(m)
+                                      closeSubsNow()
+                                    }}
+                                    style={{ whiteSpace: 'normal' }}
+                                    className={cn(ROW, 'items-start', active && 'bg-[var(--bone-5)]')}
+                                  >
+                                    <span className="min-w-0 flex-1">
+                                      <span
+                                        className={cn(
+                                          'block text-[13px] font-medium leading-tight',
+                                          active ? 'text-[var(--bone-100)]' : 'text-[var(--bone-90)]',
+                                        )}
+                                      >
+                                        {APPROVAL_META[m].label}
+                                      </span>
+                                      <span className="mt-0.5 block text-[11.5px] font-normal leading-snug text-[var(--bone-60)]">
+                                        {APPROVAL_META[m].desc}
+                                      </span>
+                                    </span>
+                                    {active ? <Check className="flowr-menu-check mt-0.5 h-4 w-4 shrink-0" strokeWidth={2.4} /> : null}
+                                  </button>
+                                )
+                              })}
+                            </div>
                           </div>,
                           document.body,
                         )
                       : null}
-                  </div>
-                  <div className="popup-divider" />
-                  <div>
-                    <MenuSection className="flex items-center gap-1.5">
-                      <ShieldCheck className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
-                      Permissions
-                    </MenuSection>
-                    <div className="flex flex-col gap-[var(--menu-gap)]">
-                      {APPROVAL_MODES.map((m) => {
-                        const active = m === effectiveApproval
-                        return (
-                          <button
-                            key={m}
-                            type="button"
-                            aria-pressed={active}
-                            onClick={() => setApprovalOverride(m)}
-                            style={{ whiteSpace: 'normal' }}
-                            className={cn(ROW, 'items-start', active && 'bg-[var(--bone-5)]')}
-                          >
-                            <span className="min-w-0 flex-1">
-                              <span
-                                className={cn(
-                                  'block text-[13px] font-medium leading-tight',
-                                  active ? 'text-[var(--bone-100)]' : 'text-[var(--bone-90)]',
-                                )}
-                              >
-                                {APPROVAL_META[m].label}
-                              </span>
-                              <span className="mt-0.5 block text-[11.5px] font-normal leading-snug text-[var(--bone-60)]">
-                                {APPROVAL_META[m].desc}
-                              </span>
-                            </span>
-                            {active ? <Check className="flowr-menu-check mt-0.5 h-4 w-4 shrink-0" strokeWidth={2.4} /> : null}
-                          </button>
-                        )
-                      })}
-                    </div>
                   </div>
                   <div className="popup-divider" />
                   <button
