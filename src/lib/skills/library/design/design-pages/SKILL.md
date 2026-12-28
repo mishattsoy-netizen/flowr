@@ -3,12 +3,12 @@ name: design-pages
 description: Use when a design should live on an editable Flowr design page (board) — posters, flyers, app mockups, UI boards, wireframes, one-pagers; built from the vault design system tokens (default flowr = the Flowr app look) with the canvas tools, exportable as svg/png/pdf
 bundle: design
 source: bundled
-version: 4
+version: 5
 ---
 
 - **The design system is the style.** Call `design_tokens` FIRST (or `read_design_system`). The default system **flowr** is the look of the running Flowr app: dark `#141413` ground, bone ink `#eeeee8`, **Libertinus Serif for headings and titles only**, **DM Sans for every body, button, label and table cell**, DM Mono for code/meta, **blue `#2A78D6` action buttons**, neutral mono cards, orange `#e48921` only as a rare special accent. Every fill, stroke, text colour, font family, weight and radius comes from that sheet — never invent a palette.
 - **One system everywhere.** The same `design/<slug>/` drives the app UI, HTML/PDF deliverables, interactive pages and design pages. A poster, a PDF and a landing mockup from the same vault must look like siblings. `design/<slug>/preview.html` is the reference tile.
-- **Borrow from the app's notes + chat formatting**: sentence-case small headers (never ALL CAPS), table header bands (`header-fill`, weight 500, ink-90), `rule-10` row hairlines, rounded-square checkboxes checked in blue, callouts with a 3px left bar, 6px tone dots before labels, mono inline-code chips.
+- **Borrow from the app's notes + chat formatting**: sentence-case small headers (never ALL CAPS); tables with sentence-case semibold headers and hairline rows (no header band — chat tables use bottom `rule-10` hairlines only, notes tables sit in a `rule-12` frame with a `bone-3` header); checklists as 18px rounded-square boxes checked in blue with a white tick (checked text `bone-60` struck); callouts/quotes with a 2–3px left bar; code chips in `rule-06` radius 5; mono meta labels.
 - **Never use `run_command` for design-page work.** Read with `read_design_page`, export with `export_design_page`.
 
 # Design Pages — Editable Posters, Mockups & UI Boards (design-system driven)

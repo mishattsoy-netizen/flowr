@@ -4,7 +4,7 @@ description: Flowr app design system (dark default) — the look of the running 
 tags: [app, ui, flowr, document, default, dark, mono]
 source: bundled
 default: true
-version: 6
+version: 7
 ---
 
 # Flowr — App System (dark default)
@@ -44,9 +44,10 @@ This is the visual language of the running Flowr app, read off the live UI (note
 ## Surfaces & data display
 - **Cards** — flat mono: fill `surface` `#181817`, hairline `1px rule-10`, radius **12**, **no shadow**; nested blocks use `surface-strong`; optional header band `header-fill`.
 - **Popups / menus** — fill `panel` `#2A2A28`, hairline `1px rule-12`, radius 12, shadow `0 4px 12px rgba(0,0,0,.3)`; dialogs radius 24, shadow `0 24px 60px rgba(0,0,0,.5)`. Only floating layers carry shadows.
-- **Tables** (chat + notes) — DM Sans 14px; header band `header-fill`, header text weight 500 colour `bone-90` in **sentence case**; row separators `1px rule-10`; no outer border; numbers right-aligned.
-- **Checklists** — checkbox 18px, radius 4, `1px bone-30` border; checked = `brand-blue` fill + white tick; label stays `ink` (no strikethrough); 8–10px gap, rows 28–32px apart.
-- **Callouts / quotes** — quote: left border `2px rule-15`, text `bone-70`; callout: `surface-strong`, hairline `rule-10`, radius 8, optional 3px `brand-blue` or `accent` left bar (that bar may be the page's one accent moment).
+- **Tables** — header cells are **sentence case, semibold (600), `bone-90`/ink — no header band, no ALL CAPS**. Chat tables: bottom hairline `1px rule-10` only, header 13px, cells 14px `bone-90`, no outer frame. Notes tables: `1px rule-12` outer frame, `bone-3` header fill, `rule-06` cell hairlines, cells `14px`, padding `9px 12px`. Numbers right-aligned; no radius.
+- **Checklists** — notes: 18px square radius 5, `1.7px bone-30` border; checked = `brand-blue` fill + white tick, checked text `bone-60` struck through. Chat: 16px square radius 4 on `app-dark`; checked = `bone-100` tick, no fill, text stays ink.
+- **Chat text** (for reference) — DM Sans `15px / 1.68`, max 650px column; headings inside chat replies are DM Sans semibold (21/17.5/16/15/14.5/14) — Libertinus Serif headings live in notes (H1 28 / H2 22 / H3 18, weight 500), page titles (38–40px) and documents.
+- **Callouts / quotes** — blockquote: left border `2px rule-12/rule-15`, text `bone-70`; callout card: `surface`, hairline `rule-10`, radius 12, optional 3px blue or accent left bar (that bar may be the page's one accent moment); code blocks: `surface-strong`/`surface-nested` fill, `rule-06` hairline, radius 12, DM Mono 13px.
 - **Status dots/tags** — 6px dots in tone colours (`success`, `warning`, `danger`, `brand-blue`, `purple`) before 12–13px medium labels.
 
 ## Headers, titles, footers (strict)

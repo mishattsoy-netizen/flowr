@@ -313,6 +313,6 @@ export function designTokensSheet(t: CanvasTheme): string {
     `- ${t.rules.smallHeaders}`,
     `- max ${t.rules.maxAccentMomentsPerPage} accent moment per page; blue only for actions/links/selected/focus`,
     `- ${t.rules.kickerAboveTitle ? 'kickers above the title are allowed' : 'NO decorative kicker/eyebrow row above the title'} — start with the title (+ optional muted deck line)`,
-    '- tables: DM Sans 14px, header band header-fill weight 500 in bone-90 sentence case, row hairlines rule-10, no outer border; checklists: 18px rounded-4 checkbox, checked = blue fill + white tick, label stays ink',
+    '- tables: DM Sans, header cells sentence case semibold (600) bone-90 — no header band, no ALL CAPS; chat tables bottom hairline rule-10 only, notes tables sit in a 1px rule-12 frame with bone-3 header and rule-06 cell hairlines; checklists (notes style): 18px square radius 5, rule-30 border, checked = blue fill + white tick (checked text bone-60 struck); headings in chat replies are DM Sans semibold — Libertinus Serif headings belong to documents, posters and page titles',
   ].join('\n');
 }
