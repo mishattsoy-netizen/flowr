@@ -19,7 +19,7 @@ import type { WidgetSurface } from '@/lib/widgets/surface'
  * in place through postMessage so interactive state survives light/dark switches.
  */
 
-const BRIDGE_VERSION = 1
+const BRIDGE_VERSION = 2
 const MAX_WIDGET_HEIGHT = 720
 const MIN_WIDGET_HEIGHT = 48
 
@@ -70,6 +70,21 @@ const BRIDGE_SCRIPT = `<script>
   window.openLink = function(url){
     parent.postMessage({ source: 'flowr-page', type: 'openLink', url: String(url == null ? '' : url) }, '*');
   };
+  // Same-page anchor links (masthead nav → #section) must scroll inside the sandboxed
+  // srcdoc iframe; letting the browser handle href="#..." navigates about:srcdoc#… and blanks it.
+  document.addEventListener('click', function(e){
+    var t = e.target;
+    var a = t && t.closest ? t.closest('a[href^="#"]') : null;
+    if (!a) return;
+    var hash = a.getAttribute('href');
+    if (!hash || hash === '#') return;
+    var el = null;
+    try { el = document.getElementById(decodeURIComponent(hash.slice(1))); } catch (err) {}
+    if (!el) return;
+    e.preventDefault();
+    try { el.scrollIntoView({ block: 'start' }); } catch (err) { try { el.scrollIntoView(); } catch (e2) {} }
+    try { if (window.history && history.replaceState) history.replaceState(null, '', hash); } catch (err) {}
+  }, false);
   var storageApi = {
     get: function(k){ return call('storage.list', null).then(function(all){ return all[String(k)]; }); },
     set: function(k, v){ return call('storage.set', { key: String(k), value: v }); },
