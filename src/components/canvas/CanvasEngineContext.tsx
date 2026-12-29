@@ -20,6 +20,11 @@ function useCanvasIdOrThrow(): string {
   return canvasId;
 }
 
+/** The canvas entity id of the nearest canvas page (for sibling contexts like the editor store). */
+export function useCanvasId(): string {
+  return useCanvasIdOrThrow();
+}
+
 /** Subscribe to a slice of the active canvas engine state. */
 export function useCanvasStore<T>(selector: (state: CanvasEngineState) => T): T {
   const canvasId = useCanvasIdOrThrow();

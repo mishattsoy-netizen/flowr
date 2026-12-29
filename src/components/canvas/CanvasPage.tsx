@@ -39,6 +39,9 @@ import { exportCanvasToPng, copyCanvasToClipboard } from '@/lib/canvasExport';
 import { getCanvasEngine } from '@/lib/canvas/engine/registry';
 import { useCanvasEngine } from '@/data/canvasEngine';
 import { CanvasEngineContext } from './CanvasEngineContext';
+import { getCanvasEditorStore } from '@/lib/canvas/editor/registry';
+import { useStore as useZustandStore } from 'zustand';
+import { CanvasShell, canvasTopbarBtn } from './CanvasShell';
 // Cloud sharing / canvas sync / Supabase were removed in the fork; local stubs
 // keep the legacy custom canvas page compiling until it is replaced (Slice 3.3).
 import { resolvePoints } from '@/lib/geometry/resolvePoints';
@@ -60,8 +63,16 @@ import { GEO_DEFAULT_SIZE, STICKY_DEFAULT_SIZE, STICKY_FONT_SIZE, STICKY_STYLE, 
 
 export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: boolean }) {
   const [activeTool, setActiveTool] = useState<CanvasTool>('select');
-  const [showLayers, setShowLayers] = useState(true);
-  const [showStylePanel, setShowStylePanel] = useState(true);
+  // S2: rails, collapse and focus live in the per-canvas editor store. The style-panel toggle
+  // the context bar uses is derived from the Inspector rail's collapsed flag.
+  const editorApi = useMemo(() => getCanvasEditorStore(entity.id), [entity.id]);
+  const inspectorCollapsed = useZustandStore(editorApi, (s) => s.inspectorCollapsed);
+  const showStylePanel = !inspectorCollapsed;
+  const setShowStylePanel = useCallback((v: boolean | ((prev: boolean) => boolean)) => {
+    const cur = !editorApi.getState().inspectorCollapsed;
+    const next = typeof v === 'function' ? v(cur) : v;
+    editorApi.getState().toggleInspectorCollapsed(!next);
+  }, [editorApi]);
   const [snapEnabled, setSnapEnabled] = useState(true);
   const [editingBlockId, setEditingBlockId] = useState<string | null>(null);
   const [editingTextId, setEditingTextId] = useState<string | null>(null);
@@ -82,7 +93,15 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
   toolLockRef.current = toolLock;
   const textDragStartRef = useRef<{ sx: number; sy: number; x: number; y: number } | null>(null);
   const [selectedPointIndex, setSelectedPointIndex] = useState<number | null>(null);
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  // S1b/S2: selection lives in the editor store (reconciled on undo / agent edits / page switches);
+  // the Set adapter below keeps every existing call site unchanged.
+  const selectionList = useZustandStore(editorApi, (s) => s.selection);
+  const selectedIds = useMemo(() => new Set(selectionList), [selectionList]);
+  const setSelectedIds = useCallback((next: Set<string> | ((prev: Set<string>) => Set<string>)) => {
+    const prev = new Set(editorApi.getState().selection);
+    const resolved = typeof next === 'function' ? next(prev) : next;
+    editorApi.getState().setSelection([...resolved]);
+  }, [editorApi]);
   const [hoveredFrameId, setHoveredFrameId] = useState<string | null>(null);
   const hoveredFrameRef = useRef<string | null>(null);
   const updateEntityMeta = useStore(s => s.updateEntityMeta);
@@ -2254,32 +2273,62 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
     />
   ), [activeTool, viewport, snapWithObjects, snapForResize, selectedIds, handleDragCommit, handleBlockContextMenu, hoveredFrameId, handleDragMove, hoverBindTargetId, hoverBindDotSide, editingTextId, commitFlowConnection, eraserMarkedIds]);
 
+  const handleExportPng = useCallback(async () => {
+    if (exportSuccess) return;
+    const el = document.getElementById('canvas-viewport-export');
+    if (!el) return;
+    const bg = resolvedBgColor.startsWith('var(')
+      ? getComputedStyle(document.documentElement).getPropertyValue('--app-background').trim()
+      : resolvedBgColor;
+    await exportCanvasToPng(el as HTMLElement, entity.title, {
+      pixelRatio: 2,
+      backgroundColor: bg,
+      format: 'png',
+      ratio: 'screen',
+      orientation: 'horizontal',
+    });
+    setExportSuccess(true);
+    setTimeout(() => setExportSuccess(false), 1500);
+  }, [exportSuccess, resolvedBgColor, entity.title]);
+
+  const handleCopyBoard = useCallback(async () => {
+    if (copySuccess) return;
+    const el = document.getElementById('canvas-viewport-export');
+    if (!el) return;
+    const bg = resolvedBgColor.startsWith('var(')
+      ? getComputedStyle(document.documentElement).getPropertyValue('--app-background').trim()
+      : resolvedBgColor;
+    await copyCanvasToClipboard(el as HTMLElement, {
+      pixelRatio: 2,
+      backgroundColor: bg,
+      format: 'png',
+      ratio: 'screen',
+      orientation: 'horizontal',
+    });
+    setCopySuccess(true);
+    setTimeout(() => setCopySuccess(false), 1500);
+  }, [copySuccess, resolvedBgColor]);
+
   return (
     <CanvasEngineContext.Provider value={entity.id}>
     <div className="flex-1 relative overflow-hidden flex flex-col bg-[var(--app-background)]" onContextMenu={handleCanvasContextMenu}>
-      {/* S7: page switcher chip (top-left) + find bar (top-centre) */}
-      {remoteDirty && (
-        <div
-          data-canvas-remote-notice
-          role="status"
-          className="absolute left-1/2 top-3 -translate-x-1/2 z-[1700] flex items-center gap-2.5 rounded-[10px] border border-[var(--bone-12)] bg-[#242423] px-3 py-1.5 text-[12px] text-[var(--bone-100)] shadow-[0_8px_24px_rgba(0,0,0,0.35)]"
-        >
-          <span>This board changed on disk — your unsaved edits were kept.</span>
-          <button
-            type="button"
-            onClick={async () => {
-              const ok = await reloadCanvasFromVault(entity.id);
-              if (ok) setRemoteDirty(false);
-            }}
-            className="rounded-[6px] px-2 py-0.5 text-[12px] font-medium text-[var(--brand-blue)] hover:bg-[var(--hover-bg)] cursor-pointer"
-          >
-            Reload board
-          </button>
-        </div>
-      )}
-
-      <div className="absolute left-[280px] top-3 z-[1600]">
-        <CanvasPagesMenu
+      <CanvasShell
+        banner={remoteDirty ? (
+          <div data-canvas-remote-notice role="status" className="flex shrink-0 items-center justify-center gap-2.5 border-b border-[var(--rule-10)] bg-[#242423] px-3 py-1.5 text-[12px] text-[var(--bone-100)]">
+            <span>This board changed on disk — your unsaved edits were kept.</span>
+            <button
+              type="button"
+              onClick={async () => {
+                const ok = await reloadCanvasFromVault(entity.id);
+                if (ok) setRemoteDirty(false);
+              }}
+              className="rounded-[6px] px-2 py-0.5 text-[12px] font-medium text-[var(--brand-blue)] hover:bg-[var(--hover-bg)] cursor-pointer"
+            >
+              Reload board
+            </button>
+          </div>
+        ) : null}
+        topLeft={<CanvasPagesMenu
           pages={pageInfos}
           activePageId={engineActivePageId}
           onSwitch={handleSwitchPage}
@@ -2287,77 +2336,91 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
           onRename={handleRenamePage}
           onDuplicate={handleDuplicatePage}
           onRemove={handleRemovePage}
-        />
-      </div>
-      {findOpen && !viewOnly && (
-        <div className="absolute left-1/2 top-3 z-[1700] -translate-x-1/2">
-          <CanvasFindBar
-            query={findQuery}
-            onQueryChange={(q) => { setFindQuery(q); setFindIndex(-1); }}
-            count={findMatches.length}
-            index={findMatches.length > 0 ? (findIndex >= 0 ? findIndex : 0) : -1}
-            onPrev={() => focusFindMatch((findIndex < 0 ? 0 : findIndex) - 1)}
-            onNext={() => focusFindMatch((findIndex < 0 ? -1 : findIndex) + 1)}
-            onClose={handleCloseFind}
-          />
-        </div>
-      )}
-      <CanvasShortcutsSheet open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
-      {bgMenu && <CanvasBgMenu x={bgMenu.x} y={bgMenu.y} items={bgMenuItems} onClose={() => setBgMenu(null)} />}
-      {viewOnly && (
-        <>
-          <div className="absolute inset-0 z-[1900] cursor-default" aria-hidden data-view-only-overlay />
-          <div className="pointer-events-none absolute left-1/2 top-3 z-[1950] -translate-x-1/2 rounded-[9px] border border-[var(--bone-12)] bg-panel px-3 py-1.5 text-[11px] font-medium text-[var(--bone-80)] shadow-[0_4px_12px_rgba(0,0,0,0.2)]" role="status">
-            View only — press Esc to exit
-          </div>
-        </>
-      )}
-      <CanvasToolbar
-        activeTool={activeTool}
-        setActiveTool={setActiveTool}
-        shapeTool={shapeTool}
-        strokeWidth={activeStyle.strokeWidth ?? 2}
-        strokeColor={activeStyle.stroke}
-        onStrokeWidthChange={applyStrokeWidth}
-        viewportScale={viewport.scale}
-        onZoomIn={() => setViewport(p => ({ ...p, scale: Math.min(MAX_ZOOM, p.scale + ZOOM_STEP) }))}
-        onZoomOut={() => setViewport(p => ({ ...p, scale: Math.max(MIN_ZOOM, p.scale - ZOOM_STEP) }))}
-        onZoomReset={() => {
-          const rect = canvasContainerRef.current?.getBoundingClientRect();
-          const w = rect?.width || window.innerWidth;
-          const h = rect?.height || window.innerHeight;
-          const centered = computeCenteredViewport(pageBlocks, pageBlocks, w, h, 1.0);
-          if (centered) setViewport(centered);
-          else setViewport({ x: 0, y: 0, scale: 1.0 });
-        }}
-        onUndo={handleUndo}
-        onRedo={handleRedo}
-        canUndo={history.canUndo}
-        canRedo={history.canRedo}
-        onAskAi={() => {
-          // S8.3: keep the board as the agent's view context after switching to the chat.
-          setAskCanvasContext({ id: entity.id, title: entity.title, path: entity.filePath });
-          useStore.getState().setActiveEntityId('chat');
-        }}
-        toolLock={toolLock}
-        onToggleToolLock={() => setToolLock(v => !v)}
-      />
-
-      <div className="flex-1 relative overflow-hidden">
-        {showLayers && (
-          <div
-            className="absolute left-4 top-3 z-[1500] flex flex-col select-none"
-            onPointerDown={(e) => e.stopPropagation()}
-            onMouseDown={(e) => e.stopPropagation()}
-          >
-            <CanvasLayersPanel
-              canvasId={entity.id}
-              selectedIds={selectedIds}
-              onSelect={selectBlock}
-            />
-          </div>
+        />}
+        topRight={(
+          <>
+            {/* Save state dot — blue while a vault write is pending, green once the file is written */}
+            <Tooltip content={saved ? 'All changes saved' : 'Saving…'} position="bottom" delay={300}>
+              <span
+                role="status"
+                aria-label={saved ? 'All changes saved' : 'Saving changes'}
+                data-save-state={saved ? 'saved' : 'saving'}
+                className="flex h-7 w-5 flex-shrink-0 items-center justify-center"
+              >
+                <span className={cn('h-[7px] w-[7px] rounded-full transition-colors duration-200', saved ? 'bg-[var(--tone-green)]' : 'bg-[var(--brand-blue)]')} />
+              </span>
+            </Tooltip>
+            <Tooltip content={snapEnabled ? 'Snapping is ON (aligns to other shapes)' : 'Snapping is OFF (smooth movement)'} position="bottom" delay={300}>
+              <button aria-label="Snap to objects" aria-pressed={snapEnabled} onClick={() => setSnapEnabled(!snapEnabled)} className={canvasTopbarBtn(snapEnabled)}>
+                <Magnet className="w-3.5 h-3.5" />
+              </button>
+            </Tooltip>
+            <Tooltip content={exportSuccess ? 'Exported!' : 'Export PNG (2x)'} position="bottom" delay={300}>
+              <button aria-label="Export PNG" onClick={handleExportPng} className={canvasTopbarBtn(exportSuccess, exportSuccess ? 'text-[#22c55e]' : undefined)}>
+                {exportSuccess ? <Check className="w-3.5 h-3.5 text-[#22c55e]" /> : <Download className="w-3.5 h-3.5" />}
+              </button>
+            </Tooltip>
+            <Tooltip content={copySuccess ? 'Copied!' : 'Copy to clipboard (2x)'} position="bottom" delay={300}>
+              <button aria-label="Copy board as image" onClick={handleCopyBoard} className={canvasTopbarBtn(copySuccess, copySuccess ? 'text-[#22c55e]' : undefined)}>
+                {copySuccess ? <Check className="w-3.5 h-3.5 text-[#22c55e]" /> : <Copy className="w-3.5 h-3.5" />}
+              </button>
+            </Tooltip>
+          </>
         )}
-
+        layers={
+          <CanvasLayersPanel
+            embedded
+            canvasId={entity.id}
+            selectedIds={selectedIds}
+            onSelect={selectBlock}
+          />
+        }
+        inspector={(
+          <CanvasStylePanel
+            embedded
+              selectedIds={selectedIds}
+              canvasId={entity.id}
+              activeStyle={activeStyle}
+              onChangeActiveStyle={setActiveStyle}
+              onAlignLeft={() => alignBlocks('left')}
+              onAlignCenterH={() => alignBlocks('centerH')}
+              onAlignRight={() => alignBlocks('right')}
+              onAlignTop={() => alignBlocks('top')}
+              onAlignCenterV={() => alignBlocks('centerV')}
+              onAlignBottom={() => alignBlocks('bottom')}
+              onDistributeH={() => distributeBlocks('horizontal')}
+              onDistributeV={() => distributeBlocks('vertical')}
+              onDuplicateSelection={handleDuplicateSelection}
+              onDeleteSelection={handleDeleteSelection}
+              canvasBgColor={canvasBgColor}
+              onCanvasBgColorChange={handleCanvasBgColorChange}
+              canvasBgOpacity={canvasBgOpacity}
+              onCanvasBgOpacityChange={handleCanvasBgOpacityChange}
+              canvasPattern={canvasPattern}
+              onCanvasPatternChange={handleCanvasPatternChange}
+              canvasPatternOpacity={canvasPatternOpacity}
+              onCanvasPatternOpacityChange={handleCanvasPatternOpacityChange}
+              canvasPatternColor={canvasPatternColor}
+              onCanvasPatternColorChange={handleCanvasPatternColorChange}
+              activeTool={activeTool}
+              selectedPointIndex={selectedPointIndex}
+              captureBg={captureBg}
+              onCaptureBgChange={setCaptureBg}
+              captureRatio={captureRatio}
+              onCaptureRatioChange={setCaptureRatio}
+              captureOrientation={captureOrientation}
+              onCaptureOrientationChange={setCaptureOrientation}
+              captureScale={captureScale}
+              onCaptureScaleChange={setCaptureScale}
+              exportFormat={exportFormat}
+              onExportFormatChange={setExportFormat}
+              fileName={exportFileName}
+              onFileNameChange={setExportFileName}
+              onCenterContent={centerViewOnContent}
+          />
+        )}
+      >
+        <>
         <div
           ref={canvasContainerRef}
           className="absolute inset-0 overflow-hidden"
@@ -2697,198 +2760,62 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
 
         </div>
 
-        {/* Floating Toolbar above the Right Sidebar */}
-        <div
-          className="absolute right-4 top-3 z-[1500] w-[250px] h-[40px] flex items-center bg-panel border border-[var(--bone-12)] shadow-[0_4px_12px_rgba(0,0,0,0.12)] rounded-[11px] p-[5px] gap-[4px] select-none canvas-floating-panel"
-          onPointerDown={(e) => e.stopPropagation()}
-          onMouseDown={(e) => e.stopPropagation()}
-        >
-          <div className="flex items-center gap-[4px] flex-1">
-            {/* Save state dot — blue while a vault write is pending, green once the file is written */}
-            <Tooltip content={saved ? 'All changes saved' : 'Saving…'} position="bottom" delay={300}>
-              <span
-                role="status"
-                aria-label={saved ? 'All changes saved' : 'Saving changes'}
-                data-save-state={saved ? 'saved' : 'saving'}
-                className="flex h-[30px] w-[18px] flex-shrink-0 items-center justify-center"
-              >
-                <span className={cn(
-                  'h-[7px] w-[7px] rounded-full transition-colors duration-200',
-                  saved ? 'bg-[var(--tone-green)]' : 'bg-[var(--brand-blue)]',
-                )} />
-              </span>
-            </Tooltip>
+      <CanvasToolbar
+        activeTool={activeTool}
+        setActiveTool={setActiveTool}
+        shapeTool={shapeTool}
+        strokeWidth={activeStyle.strokeWidth ?? 2}
+        strokeColor={activeStyle.stroke}
+        onStrokeWidthChange={applyStrokeWidth}
+        viewportScale={viewport.scale}
+        onZoomIn={() => setViewport(p => ({ ...p, scale: Math.min(MAX_ZOOM, p.scale + ZOOM_STEP) }))}
+        onZoomOut={() => setViewport(p => ({ ...p, scale: Math.max(MIN_ZOOM, p.scale - ZOOM_STEP) }))}
+        onZoomReset={() => {
+          const rect = canvasContainerRef.current?.getBoundingClientRect();
+          const w = rect?.width || window.innerWidth;
+          const h = rect?.height || window.innerHeight;
+          const centered = computeCenteredViewport(pageBlocks, pageBlocks, w, h, 1.0);
+          if (centered) setViewport(centered);
+          else setViewport({ x: 0, y: 0, scale: 1.0 });
+        }}
+        onUndo={handleUndo}
+        onRedo={handleRedo}
+        canUndo={history.canUndo}
+        canRedo={history.canRedo}
+        onAskAi={() => {
+          // S8.3: keep the board as the agent's view context after switching to the chat.
+          setAskCanvasContext({ id: entity.id, title: entity.title, path: entity.filePath });
+          useStore.getState().setActiveEntityId('chat');
+        }}
+        toolLock={toolLock}
+        onToggleToolLock={() => setToolLock(v => !v)}
+      />
+        </>
+      </CanvasShell>
 
-            {/* Toggle Right Sidebar */}
-            <Tooltip content="Toggle style sidebar" position="bottom" delay={300}>
-              <button
-                aria-label="Style panel"
-                aria-pressed={showStylePanel}
-                onClick={() => setShowStylePanel(!showStylePanel)}
-                className={cn(
-                  "group w-[32px] h-[30px] rounded-[var(--radius-small)] flex items-center justify-center transition-all duration-150 ease-in-out cursor-pointer",
-                  showStylePanel
-                    ? "bg-[var(--bone-6)] text-[var(--bone-100)] font-semibold"
-                    : "bg-transparent text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
-                )}
-              >
-                <span className={showStylePanel ? "" : "opacity-60 group-hover:opacity-100"}><PanelRight className="w-4 h-4 text-[var(--bone-100)]" /></span>
-              </button>
-            </Tooltip>
-
-            {/* Toggle Left Sidebar (Layers) */}
-            <Tooltip content="Layers panel" position="bottom" delay={300}>
-              <button
-                aria-label="Layers panel"
-                aria-pressed={showLayers}
-                onClick={() => setShowLayers(!showLayers)}
-                className={cn(
-                  "group w-[32px] h-[30px] rounded-[var(--radius-small)] flex items-center justify-center transition-all duration-150 ease-in-out cursor-pointer",
-                  showLayers
-                    ? "bg-[var(--bone-6)] text-[var(--bone-100)] font-semibold"
-                    : "bg-transparent text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
-                )}
-              >
-                <span className={showLayers ? "" : "opacity-60 group-hover:opacity-100"}><Layers className="w-4 h-4 text-[var(--bone-100)]" /></span>
-              </button>
-            </Tooltip>
-
-            {/* Toggle Snapping */}
-            <Tooltip content={snapEnabled ? "Snapping is ON (aligns blocks to each other)" : "Snapping is OFF (smooth movement)"} position="bottom" delay={300}>
-              <button
-                aria-label="Snap to objects"
-                aria-pressed={snapEnabled}
-                onClick={() => setSnapEnabled(!snapEnabled)}
-                className={cn(
-                  "group w-[32px] h-[30px] rounded-[var(--radius-small)] flex items-center justify-center transition-all duration-150 ease-in-out cursor-pointer",
-                  snapEnabled
-                    ? "bg-[var(--bone-6)] text-[var(--bone-100)] font-semibold"
-                    : "bg-transparent text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
-                )}
-              >
-                <span className={snapEnabled ? "" : "opacity-60 group-hover:opacity-100"}><Magnet className="w-4 h-4 text-[var(--bone-100)]" /></span>
-              </button>
-            </Tooltip>
-
-            {/* Export PNG */}
-            <Tooltip content={exportSuccess ? "Exported!" : "Export PNG (2x)"} position="bottom" delay={300}>
-              <button
-                aria-label="Export PNG"
-                onClick={async () => {
-                  if (exportSuccess) return;
-                  const el = document.getElementById('canvas-viewport-export');
-                  if (el) {
-                    const bg = resolvedBgColor.startsWith('var(')
-                      ? getComputedStyle(document.documentElement).getPropertyValue('--app-background').trim()
-                      : resolvedBgColor;
-                    await exportCanvasToPng(el as HTMLElement, entity.title, {
-                      pixelRatio: 2,
-                      backgroundColor: bg,
-                      format: 'png',
-                      ratio: 'screen',
-                      orientation: 'horizontal',
-                    });
-                    setExportSuccess(true);
-                    setTimeout(() => setExportSuccess(false), 1500);
-                  }
-                }}
-                className={cn(
-                  "group w-[32px] h-[30px] rounded-[var(--radius-small)] flex items-center justify-center transition-all duration-150 ease-in-out cursor-pointer",
-                  exportSuccess
-                    ? "bg-[#22c55e1a] text-[#22c55e]"
-                    : "bg-transparent text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
-                )}
-              >
-                <span>{exportSuccess ? <Check className="w-4 h-4 text-[#22c55e]" /> : <Download className="w-4 h-4 text-[var(--bone-100)]" />}</span>
-              </button>
-            </Tooltip>
-
-            {/* Copy to Clipboard */}
-            <Tooltip content={copySuccess ? "Copied!" : "Copy to clipboard (2x)"} position="bottom" delay={300}>
-              <button
-                aria-label="Copy board as image"
-                onClick={async () => {
-                  if (copySuccess) return;
-                  const el = document.getElementById('canvas-viewport-export');
-                  if (el) {
-                    const bg = resolvedBgColor.startsWith('var(')
-                      ? getComputedStyle(document.documentElement).getPropertyValue('--app-background').trim()
-                      : resolvedBgColor;
-                    await copyCanvasToClipboard(el as HTMLElement, {
-                      pixelRatio: 2,
-                      backgroundColor: bg,
-                      format: 'png',
-                      ratio: 'screen',
-                      orientation: 'horizontal',
-                    });
-                    setCopySuccess(true);
-                    setTimeout(() => setCopySuccess(false), 1500);
-                  }
-                }}
-                className={cn(
-                  "group w-[32px] h-[30px] rounded-[var(--radius-small)] flex items-center justify-center transition-all duration-150 ease-in-out cursor-pointer",
-                  copySuccess
-                    ? "bg-[#22c55e1a] text-[#22c55e]"
-                    : "bg-transparent text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
-                )}
-              >
-                <span>{copySuccess ? <Check className="w-4 h-4 text-[#22c55e]" /> : <Copy className="w-4 h-4 text-[var(--bone-100)]" />}</span>
-              </button>
-            </Tooltip>
-          </div>
-
+      {findOpen && !viewOnly && (
+        <div className="absolute left-1/2 top-3 z-[1700] -translate-x-1/2">
+          <CanvasFindBar
+            query={findQuery}
+            onQueryChange={(q) => { setFindQuery(q); setFindIndex(-1); }}
+            count={findMatches.length}
+            index={findMatches.length > 0 ? (findIndex >= 0 ? findIndex : 0) : -1}
+            onPrev={() => focusFindMatch((findIndex < 0 ? 0 : findIndex) - 1)}
+            onNext={() => focusFindMatch((findIndex < 0 ? -1 : findIndex) + 1)}
+            onClose={handleCloseFind}
+          />
         </div>
-
-        {showStylePanel && (
-          <div
-            className="absolute right-4 top-[64px] z-[1500] flex flex-col select-none"
-            onPointerDown={(e) => e.stopPropagation()}
-            onMouseDown={(e) => e.stopPropagation()}
-          >
-            <CanvasStylePanel
-              selectedIds={selectedIds}
-              canvasId={entity.id}
-              activeStyle={activeStyle}
-              onChangeActiveStyle={setActiveStyle}
-              onAlignLeft={() => alignBlocks('left')}
-              onAlignCenterH={() => alignBlocks('centerH')}
-              onAlignRight={() => alignBlocks('right')}
-              onAlignTop={() => alignBlocks('top')}
-              onAlignCenterV={() => alignBlocks('centerV')}
-              onAlignBottom={() => alignBlocks('bottom')}
-              onDistributeH={() => distributeBlocks('horizontal')}
-              onDistributeV={() => distributeBlocks('vertical')}
-              onDuplicateSelection={handleDuplicateSelection}
-              onDeleteSelection={handleDeleteSelection}
-              canvasBgColor={canvasBgColor}
-              onCanvasBgColorChange={handleCanvasBgColorChange}
-              canvasBgOpacity={canvasBgOpacity}
-              onCanvasBgOpacityChange={handleCanvasBgOpacityChange}
-              canvasPattern={canvasPattern}
-              onCanvasPatternChange={handleCanvasPatternChange}
-              canvasPatternOpacity={canvasPatternOpacity}
-              onCanvasPatternOpacityChange={handleCanvasPatternOpacityChange}
-              canvasPatternColor={canvasPatternColor}
-              onCanvasPatternColorChange={handleCanvasPatternColorChange}
-              activeTool={activeTool}
-              selectedPointIndex={selectedPointIndex}
-              captureBg={captureBg}
-              onCaptureBgChange={setCaptureBg}
-              captureRatio={captureRatio}
-              onCaptureRatioChange={setCaptureRatio}
-              captureOrientation={captureOrientation}
-              onCaptureOrientationChange={setCaptureOrientation}
-              captureScale={captureScale}
-              onCaptureScaleChange={setCaptureScale}
-              exportFormat={exportFormat}
-              onExportFormatChange={setExportFormat}
-              fileName={exportFileName}
-              onFileNameChange={setExportFileName}
-              onCenterContent={centerViewOnContent}
-            />
+      )}
+      <CanvasShortcutsSheet open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+      {bgMenu && <CanvasBgMenu x={bgMenu.x} y={bgMenu.y} items={bgMenuItems} onClose={() => setBgMenu(null)} />}
+      {viewOnly && (
+        <>
+          <div className="absolute inset-0 z-[1900] cursor-default" aria-hidden data-view-only-overlay />
+          <div className="pointer-events-none absolute left-1/2 top-3 z-[1950] -translate-x-1/2 rounded-[9px] border border-[var(--bone-12)] bg-panel px-3 py-1.5 text-[11px] font-medium text-[var(--bone-80)] shadow-[0_4px_12px_rgba(0,0,0,0.2)]" role="status">
+            View only — press Esc to exit
           </div>
-        )}
-      </div>
+        </>
+      )}
     </div>
     </CanvasEngineContext.Provider>
   );

@@ -44,6 +44,8 @@ interface Props {
   canvasId: string;
   selectedIds: Set<string>;
   onSelect: (id: string, addToSelection: boolean) => void;
+  /** Embedded in the docked shell rail: fills the rail, no floating-card chrome, no internal header. */
+  embedded?: boolean;
 }
 
 interface ContextMenuState {
@@ -161,7 +163,7 @@ if (typeof window !== 'undefined') {
   }, { passive: true });
 }
 
-export function CanvasLayersPanel({ canvasId, selectedIds, onSelect }: Props) {
+export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, embedded = false }: Props) {
   const blocks = useCanvasStore(s => s.blocks);
   const updateCanvasBlock = useCanvasStore(s => s.updateCanvasBlock);
   const updateCanvasBlocks = useCanvasStore(s => s.updateCanvasBlocks);
@@ -1036,22 +1038,26 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect }: Props) {
 
   return (
     <div
-      className="w-[240px] flex flex-col overflow-hidden select-none shadow-[0_4px_12px_rgba(0,0,0,0.12)] canvas-floating-panel"
-      style={{
+      className={embedded
+        ? 'flex h-full w-full flex-col overflow-hidden select-none'
+        : 'w-[240px] flex flex-col overflow-hidden select-none shadow-[0_4px_12px_rgba(0,0,0,0.12)] canvas-floating-panel'}
+      style={embedded ? undefined : {
         background: 'var(--app-panel)',
         border: '1px solid var(--bone-12)',
         borderRadius: 12,
       }}
     >
-      {/* Header — Layers only (Assets tab removed with the Design pages direction) */}
-      <div className="h-10 flex items-center gap-1.5 px-3 border-b border-[var(--bone-10)] flex-shrink-0 text-[10px] font-semibold text-[var(--bone-100)]">
-        <Layers className="w-3 h-3 opacity-80" />
-        Layers
-      </div>
+      {/* Header — Layers only (Assets tab removed with the Design pages direction); the shell rail has its own header when embedded */}
+      {!embedded && (
+        <div className="h-10 flex items-center gap-1.5 px-3 border-b border-[var(--bone-10)] flex-shrink-0 text-[10px] font-semibold text-[var(--bone-100)]">
+          <Layers className="w-3 h-3 opacity-80" />
+          Layers
+        </div>
+      )}
 
       {/* Main Panel Content */}
       <div 
-        className="flex-1 overflow-y-auto py-1 scrollbar-thin scrollbar-thumb-[rgba(233,233,226,0.1)] max-h-[460px] flex flex-col gap-[1px]"
+        className={`flex-1 min-h-0 overflow-y-auto py-1 scrollbar-thin scrollbar-thumb-[rgba(233,233,226,0.1)] flex flex-col gap-[1px] ${embedded ? '' : 'max-h-[460px]'}`}
         onDragOver={(e) => {
           e.preventDefault();
           e.dataTransfer.dropEffect = 'move';

@@ -22,6 +22,8 @@ import { Tooltip } from '@/components/layout/Tooltip';
 import { STROKE_WIDTH_PRESETS, strokeWidthToPreset } from '@/lib/canvas/strokePresets';
 
 interface Props {
+  /** Embedded in the docked Inspector rail (S2): fills the rail, scrolls inside it, no floating-card chrome. */
+  embedded?: boolean;
   selectedIds: Set<string>;
   canvasId: string;
   onAlignLeft: () => void;
@@ -712,6 +714,7 @@ export function CanvasStylePanel({
   captureScale, onCaptureScaleChange,
   exportFormat, onExportFormatChange,
   fileName, onFileNameChange,
+  embedded = false,
 }: Props) {
   const blocks = useCanvasStore(s => s.blocks);
   const updateCanvasBlock = useCanvasStore(s => s.updateCanvasBlock);
@@ -1172,8 +1175,8 @@ export function CanvasStylePanel({
 
   return (
     <>
-      <div ref={outerRef} className="relative">
-      <div className="w-[250px] flex flex-col overflow-y-auto canvas-floating-panel" style={{ background: 'var(--app-panel)', border: '1px solid var(--bone-12)', borderRadius: 12, boxShadow: '0 4px 12px rgba(0,0,0,0.12)', maxHeight: 'calc(100vh - 100px)' }}>
+      <div ref={outerRef} className={embedded ? 'relative flex min-h-0 flex-1 flex-col' : 'relative'}>
+      <div className={embedded ? 'flex min-h-0 w-full flex-1 flex-col overflow-y-auto' : 'w-[250px] flex flex-col overflow-y-auto canvas-floating-panel'} style={embedded ? undefined : { background: 'var(--app-panel)', border: '1px solid var(--bone-12)', borderRadius: 12, boxShadow: '0 4px 12px rgba(0,0,0,0.12)', maxHeight: 'calc(100vh - 100px)' }}>
 
       {showShapeCustomization ? (
         <>
