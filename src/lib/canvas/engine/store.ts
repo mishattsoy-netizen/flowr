@@ -40,6 +40,9 @@ export interface CanvasEngineState {
   savedRevision: number;
   canUndo: boolean;
   canRedo: boolean;
+  /** Label of the history entry undo() / redo() would act on (S1) — e.g. "Move", "Add shapes". */
+  undoLabel: string | null;
+  redoLabel: string | null;
 
   // document lifecycle
   hydrate(doc: CanvasDocument): void;
@@ -142,7 +145,12 @@ export function createCanvasEngine(initial?: Partial<CanvasDocument> & { id: str
       revision: state.revision + 1,
     });
 
-    const historyFlags = () => ({ canUndo: history.canUndo, canRedo: history.canRedo });
+    const historyFlags = () => ({
+      canUndo: history.canUndo,
+      canRedo: history.canRedo,
+      undoLabel: history.peekUndo()?.label ?? null,
+      redoLabel: history.peekRedo()?.label ?? null,
+    });
 
     /** Push a page-structure op (S7: add/rename/remove/duplicate) so undo/redo restores pages. */
     const pushPageOp = (
@@ -225,6 +233,8 @@ export function createCanvasEngine(initial?: Partial<CanvasDocument> & { id: str
       savedRevision: 0,
       canUndo: false,
       canRedo: false,
+      undoLabel: null,
+      redoLabel: null,
 
       // ── document lifecycle ────────────────────────────────────────────
 
@@ -254,6 +264,8 @@ export function createCanvasEngine(initial?: Partial<CanvasDocument> & { id: str
           savedRevision: nextRevision,
           canUndo: false,
           canRedo: false,
+          undoLabel: null,
+          redoLabel: null,
         });
       },
 
@@ -357,6 +369,8 @@ export function createCanvasEngine(initial?: Partial<CanvasDocument> & { id: str
           ...withBlocks(s, incoming),
           canUndo: false,
           canRedo: false,
+          undoLabel: null,
+          redoLabel: null,
         });
         baseline = snapshotPages(get().pages);
       },

@@ -101,6 +101,16 @@ export class CanvasHistory {
     return this.entries.length;
   }
 
+  /** Entry `undo()` would revert (null when there is nothing to undo) — drives "Undo <label>" UI. */
+  peekUndo(): CanvasHistoryEntry | null {
+    return this.index > 0 ? this.entries[this.index - 1] : null;
+  }
+
+  /** Entry `redo()` would re-apply (null when there is nothing to redo). */
+  peekRedo(): CanvasHistoryEntry | null {
+    return this.index < this.entries.length ? this.entries[this.index] : null;
+  }
+
   push(entry: Omit<CanvasHistoryEntry, 'at'> & { at?: number }, opts?: PushOptions): void {
     const at = opts?.now ?? entry.at ?? Date.now();
     // Drop the redo tail — a new action invalidates anything undone.

@@ -280,3 +280,28 @@ describe('engine: hydrate & security of document shape', () => {
     expect(doc.camera.scale).toBe(2);
   });
 });
+
+describe('engine: history labels (S1)', () => {
+  it('exposes the label undo()/redo() would act on and updates it as history moves', () => {
+    const engine = engineWith([shape('a')]);
+    expect(engine.getState().undoLabel).toBeNull();
+    engine.getState().run('Move', () => { engine.getState().updateCanvasBlock('a', { x: 10 }); });
+    expect(engine.getState().undoLabel).toBe('Move');
+    expect(engine.getState().redoLabel).toBeNull();
+    engine.getState().undo();
+    expect(engine.getState().undoLabel).toBeNull();
+    expect(engine.getState().redoLabel).toBe('Move');
+    engine.getState().redo();
+    expect(engine.getState().undoLabel).toBe('Move');
+    expect(engine.getState().redoLabel).toBeNull();
+  });
+
+  it('hydrate clears labels along with the history flags', () => {
+    const engine = engineWith([shape('a')]);
+    engine.getState().run('Move', () => { engine.getState().updateCanvasBlock('a', { x: 10 }); });
+    engine.getState().hydrate(docWith([shape('b')]));
+    expect(engine.getState().canUndo).toBe(false);
+    expect(engine.getState().undoLabel).toBeNull();
+    expect(engine.getState().redoLabel).toBeNull();
+  });
+});
