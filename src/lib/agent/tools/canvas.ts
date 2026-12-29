@@ -1,6 +1,6 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
-import type { ApprovalRequest, ToolDef, ToolContext } from '../engine'
+import type { AgentEvent, ApprovalRequest, ToolDef, ToolContext, UiAction } from '../engine'
 import type { VaultRepo } from '@/lib/vault/repo'
 import { defaultRoots, resolveWriteTarget } from '@/lib/files/access'
 import { renderPageSvg, svgHtmlDocument } from '@/lib/canvas/export/renderPageSvg'
@@ -167,6 +167,28 @@ function canvasPill(title: string, id: string): string {
   return `[${title}](flowr:canvas/${id})`
 }
 
+/** UI action that focuses this board in the side pane (same channel open_in_split uses). */
+function openBoardAction(t: { id: string; title?: string; path?: string }): UiAction {
+  return {
+    kind: 'open_in_split',
+    target: { kind: 'canvas', ...(t.path ? { path: t.path } : {}), ...(t.title ? { title: t.title } : {}) },
+    keep: true,
+  }
+}
+
+function emitBoard(ctx: { emit?: (e: AgentEvent) => void }, t: { id: string; title?: string; path?: string }): void {
+  try {
+    ctx.emit?.({ type: 'ui', action: openBoardAction(t) })
+  } catch {
+    /* the UI channel is optional (unit tests call execute directly) */
+  }
+}
+
+/** Export results lead with the editable board, never with the exported file. */
+function exportLines(head: string, display: string, target: { id: string; title: string }): string {
+  return `${head}\nBoard (editable deliverable — opened in the side pane): ${canvasPill(target.title, target.id)}\nFile (secondary export copy): ${pill(display)}`
+}
+
 function clip(s: string, max: number): string {
   return s.length > max ? `${s.slice(0, max - 1)}…` : s
 }
@@ -325,7 +347,7 @@ export function canvasTools(deps: CanvasToolDeps): ToolDef[] {
     },
     capability: 'app',
     parallelSafe: false,
-    async execute(args) {
+    async execute(args, ctx) {
       const title = (str(args, 'title') ?? '').trim()
       if (!title) return errorResult('title is required.')
       const w = Math.max(64, asNumber(args.width) ?? 1200)
@@ -341,7 +363,8 @@ export function canvasTools(deps: CanvasToolDeps): ToolDef[] {
           pages: [{ id: p0.id, name: p0.name || 'Page 1', shapes: [frame] as never, bindings: [] }],
           activePageId: p0.id,
         })
-        return `Created design page "${title}" [${created.id}] at ${created.path} — page "${p0.name || 'Page 1'}", frame ${w}×${h} at (0,0).\nAdd to it with add_shapes. Pill: ${canvasPill(title, created.id)}`
+        emitBoard(ctx, { id: created.id, title, path: created.path })
+        return `Created design page "${title}" [${created.id}] at ${created.path} — page "${p0.name || 'Page 1'}", frame ${w}×${h} at (0,0).\nThe board is opening in the side pane — add to it with add_shapes. Pill: ${canvasPill(title, created.id)}`
       } catch (err) {
         return errorResult(err instanceof Error ? err.message : String(err))
       }
@@ -843,7 +866,7 @@ export function canvasTools(deps: CanvasToolDeps): ToolDef[] {
     capability: 'app',
     parallelSafe: false,
     approvalGated: true,
-    timeoutMs: 75_000,
+    timeoutMs: 120_000,
     async execute(args, ctx) {
       const vaultDir = ctx.vaultDir || repo.vaultDir
       if (!vaultDir) return errorResult('No vault is open — export_design_page cannot start.')
@@ -897,20 +920,30 @@ export function canvasTools(deps: CanvasToolDeps): ToolDef[] {
       if (format === 'svg') {
         fs.mkdirSync(path.dirname(outAbs), { recursive: true })
         fs.writeFileSync(outAbs, rendered.svg, 'utf8')
-        return `Exported SVG ${rendered.width}×${rendered.height} of page "${page.name}" → ${display}\n${pill(display)}`
+        emitBoard(ctx, loaded.target)
+        return exportLines(`Exported SVG ${rendered.width}×${rendered.height} of page "${page.name}" → ${display}`, display, loaded.target)
       }
 
       const scaleRaw = typeof args.scale === 'number' ? args.scale : Number(args.scale)
       const scale = Number.isFinite(scaleRaw) ? Math.min(3, Math.max(1, scaleRaw)) : (format === 'png' ? 2 : 1)
       const html = svgHtmlDocument(rendered.svg, rendered.width, rendered.height, rendered.background, format === 'pdf')
-      const res = format === 'png'
-        ? await htmlToPng({ html, outAbs, width: rendered.width, height: rendered.height, scale, browser: deps.browser })
+      let finalScale = scale
+      let res = format === 'png'
+        ? await htmlToPng({ html, outAbs, width: rendered.width, height: rendered.height, scale, browser: deps.browser, timeoutMs: 60_000 })
         : await htmlToPdf({ html, outAbs, browser: deps.browser })
-      if (!res.ok) return errorResult(res.error)
+      // One calmer retry at scale 1: a cold headless browser profile can stall the first capture.
+      if (!res.ok && format === 'png' && scale > 1) {
+        finalScale = 1
+        res = await htmlToPng({ html, outAbs, width: rendered.width, height: rendered.height, scale: 1, browser: deps.browser, timeoutMs: 45_000 })
+      }
+      emitBoard(ctx, loaded.target)
+      if (!res.ok) {
+        return `${format.toUpperCase()} export did not finish: ${res.error} The board is still the deliverable and is opening in the side pane — it stays fully editable; retry the export later or export "svg".\nBoard: ${canvasPill(loaded.target.title, loaded.target.id)}`
+      }
       const bytes = fs.statSync(outAbs).size
       const kb = bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`
-      const dims = format === 'png' ? `${Math.round(rendered.width * scale)}×${Math.round(rendered.height * scale)} px` : `${rendered.width}×${rendered.height}`
-      return `Exported ${format.toUpperCase()} (${dims}, ${kb}) of page "${page.name}" → ${display}\n${pill(display)}`
+      const dims = format === 'png' ? `${Math.round(rendered.width * finalScale)}×${Math.round(rendered.height * finalScale)} px` : `${rendered.width}×${rendered.height}`
+      return exportLines(`Exported ${format.toUpperCase()} (${dims}, ${kb}) of page "${page.name}" → ${display}`, display, loaded.target)
     },
   }
 

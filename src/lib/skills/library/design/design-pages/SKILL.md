@@ -3,7 +3,7 @@ name: design-pages
 description: Use when a design should live on an editable Flowr design page (board) — posters, flyers, app mockups, UI boards, wireframes, one-pagers; built from the vault design system tokens (default flowr = the Flowr app look) with the canvas tools, exportable as svg/png/pdf
 bundle: design
 source: bundled
-version: 7
+version: 8
 ---
 
 - **The design system is the style.** Call `design_tokens` FIRST (or `read_design_system`). The default system **flowr** is the look of the running Flowr app: dark `#141413` ground, bone ink `#eeeee8`, **Crimson Text for headings and titles only**, **DM Sans for every body, button, label and table cell**, DM Mono for code/meta, **blue `#2A78D6` action buttons**, neutral mono cards, orange `#e48921` only as a rare special accent. Every fill, stroke, text colour, font family, weight and radius comes from that sheet — never invent a palette.
@@ -32,7 +32,7 @@ A design page is a canvas (`notes/<title>.flowr.json`): a **frame** (the artboar
 6. Content with `add_shapes` using exact token values: titles `fontFamily: "serif"` weight 400 (600 only for emphasis); **everything else `fontFamily: "sans"`** (body 400, buttons/labels/table heads 500, strong 600); mono only for code, URLs and small meta. Give paragraphs a `width` (auto-wraps).
 7. Accent discipline: blue = actions/links/selected/toggles. Orange accent = at most ONE special moment on the page (a small highlight, a tiny label, an active sparkle). Cards flat: `surface` + `rule-10` hairline + radius 12, no shadow.
 8. `read_design_page` — verify every text present, paragraphs wrapped, nothing outside the frame, even margins, contrast (ink/bone-70 on ground/surface; white on blue; `on-accent` `#242423` text on orange).
-9. `export_design_page({ format: "png", scale: 2 })` (svg/pdf on request — button links stay clickable in svg/pdf) and return the file pill + `[title](flowr:canvas/<id>)`.
+9. `export_design_page({ format: "png", scale: 2 })` (svg/pdf on request — button links stay clickable in svg/pdf). Return the **board pill first** — `[title](flowr:canvas/<id>)`: the board is the deliverable and opens in the side pane by itself (create and export focus it). The exported file is a secondary link only. Never open an exported file in the pane (`open_in_split` kind `file` is refused for `assets/exports/`); if the pane is not showing the board, call `open_in_split({ kind: "canvas", title })`. If PNG export fails or times out, the board is still delivered — say so and offer svg.
 
 ## Artboard sizes
 

@@ -219,7 +219,7 @@ export async function htmlToPng(opts: HtmlToPngOptions): Promise<{ ok: true } | 
   const width = Math.max(1, Math.round(opts.width))
   const height = Math.max(1, Math.round(opts.height))
   const scale = Math.min(3, Math.max(1, opts.scale ?? 1))
-  const timeoutMs = Math.max(5_000, opts.timeoutMs ?? 45_000)
+  const timeoutMs = Math.max(5_000, opts.timeoutMs ?? 60_000)
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'flowr-png-'))
   const profile = path.join(tmp, 'profile')
   let htmlPath = opts.htmlPath ?? ''
@@ -250,6 +250,12 @@ export async function htmlToPng(opts: HtmlToPngOptions): Promise<{ ok: true } | 
     '--no-default-browser-check',
     '--disable-extensions',
     '--disable-background-networking',
+    '--disable-component-update',
+    '--disable-sync',
+    '--metrics-recording-only',
+    '--disable-background-timer-throttling',
+    '--disable-renderer-backgrounding',
+    '--disable-features=Translate,BackForwardCache,OptimizationHints',
     `--user-data-dir=${profile}`,
     '--hide-scrollbars',
     `--force-device-scale-factor=${scale}`,

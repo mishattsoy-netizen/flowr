@@ -93,6 +93,36 @@ describe('export_design_page (S8.1)', () => {
 })
 
 
+describe('design pages: the board is the deliverable (S0)', () => {
+  it('create and export emit an open_in_split ui action for the canvas and the board pill leads the result', async () => {
+    const actions: unknown[] = []
+    const ctx = { vaultDir, emit: (e: { type: string; action?: unknown }) => { if (e.type === 'ui') actions.push(e.action) } }
+    const created = await reg.get('create_design_page')!.execute({ title: 'Board X', width: 300, height: 200 }, ctx)
+    const id = /\[(c_[a-z0-9]+)\]/.exec(created)![1]
+    expect(actions[0]).toMatchObject({ kind: 'open_in_split', keep: true, target: { kind: 'canvas', title: 'Board X' } })
+    expect((actions[0] as { target: { path?: string } }).target.path).toContain('board-x.flowr.json')
+    const out = await reg.get('export_design_page')!.execute({ canvas: id, format: 'svg' }, ctx)
+    expect(actions).toHaveLength(2)
+    expect(actions[1]).toMatchObject({ kind: 'open_in_split', target: { kind: 'canvas', title: 'Board X' }, keep: true })
+    const lines = out.split('\n')
+    const boardLine = lines.findIndex((l) => l.includes(`flowr:canvas/${id}`))
+    const fileLine = lines.findIndex((l) => l.includes('flowr:file/'))
+    expect(boardLine).toBeGreaterThan(-1)
+    expect(boardLine).toBeLessThan(fileLine)
+  })
+
+  it('a failed raster export still points at the board (no dead end)', async () => {
+    const id = await seedPoster()
+    const reg2 = new ToolRegistry()
+    for (const t of canvasTools({ repo, browser: null })) reg2.register(t)
+    const actions: unknown[] = []
+    const out = await reg2.get('export_design_page')!.execute({ canvas: id, format: 'png' }, { vaultDir, emit: (e: { type: string; action?: unknown }) => { if (e.type === 'ui') actions.push(e.action) } })
+    expect(out).toMatch(/did not finish/)
+    expect(out).toContain(`flowr:canvas/${id}`)
+    expect(actions[0]).toMatchObject({ kind: 'open_in_split', target: { kind: 'canvas' } })
+  })
+})
+
 describe('design page agent tools (S8.2)', () => {
   async function callCtx(name: string, args: Record<string, unknown>, ctx: Record<string, unknown> = {}) {
     const tool = reg.get(name)!

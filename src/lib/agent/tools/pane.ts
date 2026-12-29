@@ -123,6 +123,14 @@ export function createPaneTools(deps: PaneToolsDeps): ToolDef[] {
             return errorResult(`"${rawPath}" is an Interactive Page — open it with kind: page (pass its vault path or title), or create it with create_page. Never open .page.html as a plain file.`)
           }
         } else {
+          // Exported design copies are never the deliverable — the editable board is. Refuse them
+          // here so an agent cannot steal the pane with assets/exports/poster.svg.
+          const normExport = rawPath.replace(/\\/g, '/').replace(/^\.?\/+/, '')
+          if (/^assets\/exports\//i.test(normExport)) {
+            return errorResult(
+              `"${rawPath}" is an exported design file — the editable board is the deliverable. Open the board with open_in_split({ kind: "canvas", path | title }); the exported file stays a flowr:file link in the answer.`,
+            )
+          }
           const res = resolveFileTarget(vaultDir, rawPath, { roots: await allowedRoots(deps.repo, vaultDir) })
           if (!res.ok) return errorResult(res.error)
           if (kind === 'vault_file' && !res.file.inVault) {

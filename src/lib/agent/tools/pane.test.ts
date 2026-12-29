@@ -175,3 +175,11 @@ describe('close_split / set_split', () => {
   })
 
 })
+
+describe('open_in_split — exported design files', () => {
+  it('refuses to open assets/exports/* (the editable board is the deliverable)', async () => {
+    const out = await call('open_in_split', { kind: 'file', path: 'assets/exports/poster.svg' })
+    expect(out).toMatch(/exported design file/)
+    expect(uiEvents()).toHaveLength(0)
+  })
+})
