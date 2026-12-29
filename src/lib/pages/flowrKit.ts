@@ -117,7 +117,8 @@ em { font-style: italic; }
   transition: background 140ms ease;
 }
 .chip:hover { background: var(--f-fill-strong); }
-.chip[aria-pressed="true"], .chip.active { background: var(--f-blue-soft); color: var(--f-ink); box-shadow: inset 0 0 0 1px var(--f-blue); }
+.chip[aria-pressed="true"], .chip.active { background: var(--f-blue); color: #FFFFFF; border-color: transparent; box-shadow: none; }
+.chip[aria-pressed="true"]:hover, .chip.active:hover { background: color-mix(in srgb, var(--f-blue) 88%, #000); }
 .checklist { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
 .check {
   display: flex; align-items: flex-start; gap: 10px; padding: 9px 2px; border: 0; background: transparent;
@@ -172,7 +173,7 @@ em { font-style: italic; }
 .day .foot { font-family: var(--f-mono); font-size: 11px; letter-spacing: 0.06em; color: var(--f-mute); border-top: 1px solid var(--f-line); padding-top: 6px; }
 .seg { display: flex; gap: 3px; background: var(--f-fill); border-radius: 10px; padding: 3px; width: fit-content; }
 .seg button { border: 0; background: transparent; color: var(--f-mute); font-family: var(--f-sans); font-size: 12px; font-weight: 500; letter-spacing: 0; padding: 6px 11px; border-radius: 8px; cursor: pointer; }
-.seg button[aria-pressed="true"] { background: var(--f-fill-strong); color: var(--f-ink); }
+.seg button[aria-pressed="true"] { background: var(--f-blue); color: #FFFFFF; }
 .form-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 .input {
   flex: 1; min-width: 180px; height: 36px; padding: 0 12px; border-radius: var(--f-radius-sm); border: 1px solid var(--f-line-strong);
@@ -239,67 +240,64 @@ const FLOWR_STARTER_BODY = `
   <section class="hero">
     <div>
       <h1 class="display">A page with room to <em>think.</em></h1>
-      <p class="deck">The Flowr page system: Crimson Text headings, DM Sans reading text, DM Mono meta labels, hairline rules and quiet surfaces. Replace this copy with the real subject, data and actions.</p>
-      <div class="meta-row"><span>Updated <b>today</b></span><span>Reading time <b>4 min</b></span><span>Saved in <b>your vault</b></span></div>
+      <p class="deck">One short line saying what this page is for.</p>
+      <div class="meta-row"><span>Updated <b>today</b></span><span>Saved <b>locally</b></span></div>
     </div>
     <aside class="hero-aside">
-      <div class="big" id="heroPct">64%</div>
-      <p>of this week's plan done — ticks below persist between visits.</p>
+      <div class="big" id="heroPct">0%</div>
+      <p>plan complete</p>
     </aside>
   </section>
 
   <section class="section" id="overview">
-    <div class="section-head"><h2>At a glance</h2><span class="label">01 / Overview</span></div>
+    <div class="section-head"><h2>Overview</h2></div>
     <div class="kpis">
-      <div class="kpi"><span class="label">Primary metric</span><div class="val">42<small> / week</small></div><span class="delta up">▲ +12% vs last week</span></div>
+      <div class="kpi"><span class="label">Primary metric</span><div class="val">42<small> / week</small></div><span class="delta up">+12%</span></div>
       <div class="kpi"><span class="label">Second metric</span><div class="val">18h<small> 30m</small></div><span class="delta">steady</span></div>
-      <div class="kpi"><span class="label">Progress</span><div class="val">72<small>%</small></div><span class="delta">4 of 6 closed</span></div>
-      <div class="kpi"><span class="label">Streak</span><div class="val">9<small> days</small></div><span class="delta up">▲ personal best</span></div>
+      <div class="kpi"><span class="label">Progress</span><div class="val">72<small>%</small></div><span class="delta">4 / 6</span></div>
+      <div class="kpi"><span class="label">Streak</span><div class="val">9<small> days</small></div><span class="delta up">best</span></div>
     </div>
   </section>
 
   <section class="section grid" id="details">
     <article class="card span-8">
-      <span class="label">Signal</span>
-      <h3>Trend over the last seven days</h3>
-      <p>Replace this SVG with a real chart, diagram or visual for the subject.</p>
+      <span class="label">Trend</span>
+      <h3>Last seven days</h3>
       <svg class="chart" viewBox="0 0 520 150" role="img" aria-label="Trend line">
         <g stroke="var(--f-line)" stroke-width="1"><line x1="0" y1="36" x2="520" y2="36"/><line x1="0" y1="86" x2="520" y2="86"/><line x1="0" y1="136" x2="520" y2="136"/></g>
         <path d="M0,118 C60,104 95,112 140,96 C195,78 230,92 280,74 C335,54 380,68 430,40 C470,22 495,30 520,16" fill="none" stroke="var(--f-ink)" stroke-width="2.2" stroke-linecap="round"/>
         <circle cx="520" cy="16" r="4" fill="var(--f-ink)"/>
       </svg>
-      <div class="meta-row"><span><b>DM Mono</b> labels</span><span><b>Crimson Text</b> headings</span><span><b>DM Sans</b> body</span></div>
     </article>
     <article class="card span-4">
-      <span class="label">Progress</span>
-      <h3>Weekly goal</h3>
-      <div class="stat-big" style="margin-top:8px">64%</div>
-      <div class="progress"><i id="goalBar" style="width:64%"></i></div>
-      <p style="margin-top:10px">Tap items below — state saves through <code class="note">await window.page.storage</code>.</p>
+      <span class="label">Goal</span>
+      <h3>Weekly progress</h3>
+      <div class="stat-big" style="margin-top:8px" id="goalPct">0%</div>
+      <div class="progress"><i id="goalBar" style="width:0%"></i></div>
     </article>
     <article class="card span-7">
       <span class="label">Plan</span>
       <h3>Checklist</h3>
       <div class="checklist" id="checklist">
-        <button class="check" data-k="one" aria-pressed="false"><span class="box">${CHECK_SVG}</span><span class="txt">Adapt the hero to your subject</span></button>
-        <button class="check" data-k="two" aria-pressed="false"><span class="box">${CHECK_SVG}</span><span class="txt">Add the sections the user asked for</span></button>
-        <button class="check" data-k="three" aria-pressed="false"><span class="box">${CHECK_SVG}</span><span class="txt">Wire real data and interactions</span></button>
-        <button class="check" data-k="four" aria-pressed="false"><span class="box">${CHECK_SVG}</span><span class="txt">Keep Flowr type and palette everywhere</span></button>
+        <button class="check" data-k="one" aria-pressed="false"><span class="box">${CHECK_SVG}</span><span class="txt">First step</span></button>
+        <button class="check" data-k="two" aria-pressed="false"><span class="box">${CHECK_SVG}</span><span class="txt">Second step</span></button>
+        <button class="check" data-k="three" aria-pressed="false"><span class="box">${CHECK_SVG}</span><span class="txt">Third step</span></button>
+        <button class="check" data-k="four" aria-pressed="false"><span class="box">${CHECK_SVG}</span><span class="txt">Fourth step</span></button>
       </div>
     </article>
     <article class="card span-5">
-      <span class="label">Details</span>
-      <h3>Key notes</h3>
+      <span class="label">Notes</span>
+      <h3>Details</h3>
       <ul class="list">
-        <li><span class="t">01</span><span class="title">One idea per card, one accent per page.</span><span class="tag">Rule</span></li>
-        <li><span class="t">02</span><span class="title">Numbers aligned right in DM Sans, labels in DM Mono.</span><span class="tag">Type</span></li>
-        <li><span class="t">03</span><span class="title">Hairlines instead of heavy cards.</span><span class="tag">Layout</span></li>
+        <li><span class="t">01</span><span class="title">Short entry</span><span class="tag">Tag</span></li>
+        <li><span class="t">02</span><span class="title">Second entry</span><span class="tag">Tag</span></li>
+        <li><span class="t">03</span><span class="title">Third entry</span><span class="tag">Tag</span></li>
       </ul>
     </article>
   </section>
 
   <section class="section" id="plan">
-    <div class="section-head"><h2>Reference table</h2><span class="label">02 / Details</span></div>
+    <div class="section-head"><h2>Reference</h2></div>
     <div class="card">
       <table class="table">
         <thead><tr><th>Item</th><th>Owner</th><th class="num">Value</th></tr></thead>
@@ -312,8 +310,7 @@ const FLOWR_STARTER_BODY = `
     </div>
   </section>
 
-  <blockquote class="quote"><p>“Clarity is not emptiness — it is every element earning its place.”</p><footer>Flowr page system</footer></blockquote>
-  <footer class="footer"><span>Flowr · Interactive page</span><span>Replace the content and keep the system</span></footer>
+  <footer class="footer"><span>Flowr · Interactive page</span><span>Saved locally</span></footer>
 </div>`
 
 const FLOWR_STARTER_SCRIPT = `
@@ -323,6 +320,7 @@ function paint(){
   var done = checks.filter(function(b){ return b.getAttribute('aria-pressed') === 'true'; }).length;
   var pct = checks.length ? Math.round(done * 100 / checks.length) : 0;
   var p = document.getElementById('heroPct'); if (p) p.textContent = pct + '%';
+  var gp = document.getElementById('goalPct'); if (gp) gp.textContent = pct + '%';
   var bar = document.getElementById('goalBar'); if (bar) bar.style.width = pct + '%';
 }
 if (store) {

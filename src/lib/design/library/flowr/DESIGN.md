@@ -18,7 +18,7 @@ This is the visual language of the running Flowr app, read off the live UI (note
 - **panel** `#2A2A28` — popups, menus, dialog chrome; **app-dark** `#121212`; **card** `#363633` (raised chips on cards)
 - **ink** `#eeeee8` — primary text; **bone-90** `rgba(233,233,226,.9)` strong labels/table heads; **bone-70** `.7` secondary text; **bone-60** `.6` captions/meta — the lightest tone allowed for text; **bone-30** `.3` placeholders/icons/checkbox borders only — never text
 - **rule-15 / 12 / 10 / 06 / 05 / 03 / 02** `rgba(233,233,226,α)` — hairlines and fills (never text); **header-fill** `rgba(233,233,226,.06)`; **hover-fill** `rgba(233,233,226,.09)`
-- **brand-blue** `#2A78D6` — **action buttons, links, selected state, toggles, focus**; `blue-soft rgba(42,120,214,.22)` for selected pills; on-blue `#ffffff`
+- **brand-blue** `#2A78D6` — **action buttons, links, selected state, toggles, focus**; selected pills/chips/tabs are a **solid brand-blue fill with white text** (never a translucent blue tint or outline-only active state); on-blue `#ffffff`
 - **accent** `#e48921` — **rare special accent only** (one moment: a highlight, a tiny label, an active sparkle); on-accent `#242423`
 - **success** `#22C55E` · **warning** `#D9A441` · **danger** `#CC3925` (red = danger only) · tones purple `#8B5CF6` cyan `#06B6D4` pink `#EC4899` orange `#F97316` gray `#7C8597` (status dots/tags only)
 - Page-kind dots: note `#7ea6ff`, canvas `#b18cff`, interactive `#ffc46b`
@@ -37,7 +37,7 @@ This is the visual language of the running Flowr app, read off the live UI (note
 - **Ghost** — transparent, text `bone-70`, hover `bone-05`. **Outline** (`1px bone-15`) only when it sits on a surface where a fill is not readable.
 - **Danger** — fill `#CC3925`, text white (destructive confirms only). Hover states use `danger-soft`.
 - **Accent button** — fill `accent`, text `on-accent`, radius 8, small (12px / 600). Rare: a single highlighted action.
-- **Pills / chips / tabs** — rounded **squares**: radius **6** (chips, status pills, tags; height 22–26, DM Sans 12 / 500, fill `rule-06`, text `bone-90`) or radius **8–10** (tabs, sidebar pills, segmented controls: track `rule-06` radius 10 with 3px padding, active pill `rule-12` radius 8, text `ink`; inactive `bone-60`). Never fully round (avatars are the only circles). Selected choice pill: `blue-soft` fill + text `ink` + 1px brand-blue inset hint.
+- **Pills / chips / tabs** — rounded **squares**: radius **6** (chips, status pills, tags; height 22–26, DM Sans 12 / 500, fill `rule-06`, text `bone-90`) or radius **8–10** (tabs, sidebar pills, segmented controls: track `rule-06` radius 10 with 3px padding, active pill **solid brand-blue fill + white text** radius 8; inactive `bone-60`). Never fully round (avatars are the only circles). Selected choice pill/filter button: **solid `#2A78D6` fill, white text, no translucent blue and no blue outline-only state**.
 - **Inputs** — height 36, radius 8, `1px rule-15` stroke, transparent fill, DM Sans 14, placeholder `bone-30`; focus ring `1px bone-30`. Search fields: fill `rule-02`, stroke `rule-10`, focus ring `brand-blue`.
 - **Toggle** — 38×22 pill-shaped track (radius 34 is fine for the switch), off `rule-15`, on `brand-blue`, white 16px knob at 2px inset.
 

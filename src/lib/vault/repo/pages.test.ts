@@ -4,7 +4,7 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 import { createRepo, initVault, type VaultRepo } from '@/lib/vault/repo'
 import { docFromFile, kindForPath } from '@/lib/vault/index'
-import { pageTools, MAX_WIDGET_CHARS, validatePageDesign, checkScriptSyntax } from '@/lib/agent/tools/pages'
+import { pageTools, MAX_WIDGET_CHARS, validatePageDesign, checkScriptSyntax, validateWidgetFrame } from '@/lib/agent/tools/pages'
 import { pageKitDocument, PAGE_KITS, getPageKit } from '@/lib/pages/pageKit'
 
 describe('interactive pages repo + tools (5g)', () => {
@@ -78,11 +78,11 @@ describe('interactive pages repo + tools (5g)', () => {
     const id = /id: (p_[0-9a-f]{8})/.exec(created)?.[1] ?? ''
     expect((await tool('list_pages').execute({}, {})).toString()).toContain('Habit Grid')
     const read = (await tool('read_page').execute({ id }, {})) as string
-    expect(read).toContain('Adapt the hero to your subject')
+    expect(read).toContain('First step')
     const version = /Version: ([0-9a-f]+)/.exec(read)?.[1] ?? ''
-    const updated = (await tool('update_page').execute({ id, edits: [{ find: 'Adapt the hero to your subject', replace: 'Adapt the hero to your subject ✓' }] }, {})) as string
+    const updated = (await tool('update_page').execute({ id, edits: [{ find: 'First step', replace: 'First step ✓' }] }, {})) as string
     expect(updated).toContain('Updated page')
-    expect((await tool('read_page').execute({ id }, {})).toString()).toContain('Adapt the hero to your subject ✓')
+    expect((await tool('read_page').execute({ id }, {})).toString()).toContain('First step ✓')
     // Edits must pass the same design gate as create_page/full rewrites — a follow-up cannot slip off-brand CSS in.
     const offBrand = (await tool('update_page').execute({ id, edits: [{ find: 'h1.display {', replace: 'h1.display { text-transform: uppercase;' }] }, {})) as string
     expect(offBrand).toMatch(/ALL-CAPS/)
@@ -111,6 +111,15 @@ describe('interactive pages repo + tools (5g)', () => {
     }
     const flowrStarter = pageKitDocument('flowr') as string
     expect(validatePageDesign(flowrStarter)).toBeNull()
+    const translucentPill = flowrStarter.replace(
+      /\.chip\[aria-pressed="true"\][^{]*\{[^}]*\}/,
+      '.chip[aria-pressed="true"] { background: var(--f-blue-soft); color: var(--f-ink); box-shadow: inset 0 0 0 1px var(--f-blue); }',
+    )
+    expect(validatePageDesign(translucentPill)).toMatch(/solid Flowr brand-blue fill/)
+    // Framed widgets sit in the host card; a root card inside them creates a double frame.
+    expect(validateWidgetFrame('<div class="card">x</div><style>.card{background:var(--fr-surface);border:1px solid var(--fr-rule-10);border-radius:12px;padding:12px}</style>', 'framed')).toMatch(/second outer card/)
+    expect(validateWidgetFrame('<div class="w">x</div><style>.w{display:grid;gap:8px}</style>', 'framed')).toBeNull()
+    expect(validateWidgetFrame('<div class="card">x</div><style>.card{background:var(--fr-surface);border:1px solid var(--fr-rule-10);border-radius:12px;padding:12px}</style>', 'bare')).toBeNull()
     expect(validatePageDesign(flowrStarter.replace('h1.display {', 'h1.display { font-style: italic;'))).toMatch(/Headings must not be italic/)
     expect(validatePageDesign(flowrStarter.replace('#2A78D6', '#6aa4ff'))).toMatch(/non-Flowr blue/)
     expect(validatePageDesign(flowrStarter.replace('--f-blue: #2A78D6;', '--f-blue: #3a7bff;'))).toMatch(/non-Flowr blue/)

@@ -27,6 +27,48 @@ export function checkScriptSyntax(html: string): string | null {
 }
 
 /**
+ * Framed widgets already sit inside the app's own card (border + 12px padding). If the widget root also
+ * draws a full card (background + border), the chat shows a double frame / outer strip. Reject that early
+ * so follow-ups keep the same fresh, single-frame look as the original widget.
+ */
+export function validateWidgetFrame(code: string, surface: string): string | null {
+  if (surface !== 'framed') return null
+  const css = [...code.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1]).join('\n')
+  if (!css) return null
+  // The sandbox body must stay transparent; the host supplies the framed background.
+  const bodyRule = /(?:^|\})\s*body\s*\{([^}]*)\}/i.exec(css)
+  if (bodyRule) {
+    const bg = /background(?:-color)?\s*:\s*([^;]+)/i.exec(bodyRule[1])?.[1] ?? ''
+    if (bg && !/transparent|none|inherit|initial|unset/i.test(bg) && !/var\(--fr-ground\)|var\(--bg\)/i.test(bg)) {
+      return 'Framed widgets already sit in the app card — keep body background transparent and do not paint an outer card inside the widget.'
+    }
+  }
+  // Find the first real element after style/script blocks and inspect its own class/id rule.
+  const withoutBlocks = code.replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '').replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '')
+  const rootTag = /<([a-z][\w-]*)([^>]*)>/i.exec(withoutBlocks)
+  if (!rootTag) return null
+  const attrs = rootTag[2]
+  const cls = /class\s*=\s*["']([^"']+)["']/i.exec(attrs)?.[1]?.split(/\s+/).filter(Boolean) ?? []
+  const id = /id\s*=\s*["']([^"']+)["']/i.exec(attrs)?.[1]
+  const targets = [...cls.map((c) => `.${c}`), ...(id ? [`#${id}`] : [])]
+  if (!targets.length) return null
+  for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const selectors = m[1].split(',').map((s) => s.trim())
+    const decls = m[2]
+    const isRootRule = selectors.some((sel) => targets.some((t) => sel === t || sel === `div${t}`))
+    if (!isRootRule) continue
+    if (/:hover|:focus|:active|::/i.test(m[1])) continue
+    const hasCardBg = /background(?:-color)?\s*:\s*(?!transparent|none|inherit|initial|unset)/i.test(decls) && !/background\s*:\s*transparent/i.test(decls)
+    const hasBorder = /(?:^|;)\s*border(?:-width|-style)?\s*:\s*(?!0\b|none\b|0px\b)[^;]+/i.test(decls)
+    const hasRadiusOrPad = /border-radius\s*:|(?:^|;)\s*padding\s*:\s*[^;]*\d/i.test(decls)
+    if (hasCardBg && hasBorder && hasRadiusOrPad) {
+      return 'Framed widgets already sit in the app card — do not add a second outer card, border or background on the widget root. Start directly with the controls (like the first version) and keep the original surface/width on follow-ups.'
+    }
+  }
+  return null
+}
+
+/**
  * Server-side design gate for Interactive Pages: rejects thin/unstyled/hardcoded-light pages so the
  * model retries with the Page Kit instead of shipping generic white boxes. Returns an actionable error.
  */
@@ -69,6 +111,25 @@ export function validatePageDesign(code: string): string | null {
   }
   if (italicHeading) {
     return 'Headings must not be italic — Flowr headings are upright Crimson Text (font-style: normal). Remove font-style: italic from h1/h2/h3/.display rules or heading tags; only body <em> copy may be italic.'
+  }
+  // Selected pills/filters/toggles are one consistent state: solid #2A78D6 fill, white text.
+  if (isFlowrPage) {
+    for (const m of code.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const selector = m[1]
+      const decls = m[2]
+      if (/:hover|:focus|:active|::/i.test(selector)) continue
+      if (!/(?:aria-pressed\s*=\s*["']true["']|\.active\b)/i.test(selector)) continue
+      if (!/(?:\.chip\b|\.pill\b|\.seg\s+button\b|\.filter\b)/i.test(selector)) continue
+      if (/(?:\.check\b|\.day\b)/i.test(selector)) continue
+      if (/--f-blue-soft|rgba\(\s*42\s*,\s*120\s*,\s*214/i.test(decls) || /box-shadow\s*:[^;]*inset[^;]*(?:f-blue|#2a78d6)|border(?:-color)?\s*:[^;]*(?:f-blue|#2a78d6)|color\s*:\s*var\(--f-blue\)/i.test(decls)) {
+        return 'Selected pills/filters/toggles must be a solid Flowr brand-blue fill (#2A78D6) with white text — never a translucent blue tint or blue outline-only active state. Use `.chip[aria-pressed="true"] { background: var(--f-blue); color: #FFFFFF; }` (see page_kit flowr).'
+      }
+      const bgBlue = /background(?:-color)?\s*:[^;]*(?:var\(--f-blue\)|#2a78d6)/i.test(decls)
+      const whiteText = /(?:^|;)\s*color\s*:\s*(?:#fff(?:fff)?\b|white\b)/i.test(decls)
+      if (!bgBlue || !whiteText) {
+        return 'Selected pills/filters/toggles must be a solid Flowr brand-blue fill (#2A78D6) with white text — no neutral fill, translucent tint or outline-only active state. Use `.chip[aria-pressed="true"] { background: var(--f-blue); color: #FFFFFF; }` (see page_kit flowr).'
+      }
+    }
   }
   // Palette guard: Flowr blue is #2A78D6 only (links, primary buttons, focus) — no invented blues.
   const KNOWN_WRONG_BLUES = /#(?:7fb2f0|6aa4ff|2563eb|3b82f6|60a5fa|4a90e2|1d4ed8|4d7cff|5b8def|3b71ff)\b/i
@@ -136,16 +197,16 @@ export function pageTools(repo: VaultRepo): ToolDef[] {
     {
       name: 'render_widget',
       description:
-        'Insert a visual block into the chat: a diagram, chart, mockup, interactive tool, calculator, tracker, quiz, game or simulation. Use it proactively when a visual explains or confirms something better than text (structure diagram, research chart, timeline, comparison, plan) and whenever the user asks to see/draw/visualise something; do NOT use it for simple text answers. No header, title bar or outer card: Flowr adds only a hover ⋯ menu (copy image, PNG, HTML, save as page) and the title you pass is used there. Choose the surface: "bare" = transparent floating visual (SVG diagram, chart, mockup, artwork, no padding), "framed" = compact app widget container (trackers, quizzes, calculators, small dashboards; 12px padding), "canvas" = fixed-height stage for games/simulations (set height 240–560). width: compact (≤380) | wide (≤680, default) | full. Keep it compact (≤ ~520px tall, no nested scrollbars), 13px body / 11px+ labels / headings ≤ 15px, flat Flowr tokens only (--text-primary, --text-secondary, --text-muted, --surface, --surface-2, --border, --accent, --danger, --success, --warning, --radius, --font-display, --font-sans, --font-mono — the sandbox also exposes --fr-* from tokens.css; no hex/rgb/named colors, no gradients/shadows/emoji), CSS grid/flex, no fixed positioning, no network, no inner <h1>/page chrome; widget_code is SVG (starts with <svg) or an HTML fragment without <html>/<body>. window.sendPrompt(text) sends a chat message on a user click (must be inside click/keypress handler — calls on load or timers are ignored); window.widget.storage.get/set/delete/list persists the widget state across reloads (≤60 KB, try/catch; always await the calls — they return Promises, never compare a Promise to a string); window.openLink(url) opens links. Read the interactive-pages skill first (design-dashboard / design-web add general layout guidance only) so it matches Flowr. Never paste the code or the JSON arguments in your answer — if you catch yourself writing widget_code as text, stop and call render_widget instead; one short sentence before the call, never stack widgets back to back.',
+        "Insert an inline Flowr visual in chat: diagram, chart, mockup, calculator, tracker, quiz, game or simulation. Don't use for plain text. No header/title/outer card inside — the host adds only a hover menu. surface: \"bare\" = transparent floating SVG/diagram (no padding); \"framed\" = host app card with 12px padding (never draw another outer card, border or body background); \"canvas\" = fixed-height stage 240–560. width: compact ≤380 | wide ≤680 | full. Keep ≤520px tall, 13px body, flat Flowr tokens only (--fr-* / legacy vars; no hex/rgb/named colors, gradients, shadows or emoji), no fixed positioning, no network, no inner <h1>. widget_code: SVG starting with <svg> or HTML fragment without html/head/body. window.widget.storage.get/set/delete/list persists state (≤60 KB, await); window.sendPrompt(text) on real user clicks only; window.openLink(url). Read the interactive-pages skill first. When revising a widget in this chat, keep its surface, width and root structure unless the user asks to change them; do NOT call read_skill or any other tool first on a widget follow-up — call render_widget directly. Never paste code or args in the reply.",
       parameters: {
         type: 'object',
         required: ['title', 'widget_code'],
         properties: {
-          title: { type: 'string', description: 'Short snake_case id, e.g. "budget_chart". Used in the hover menu and as the page title when saved.' },
+          title: { type: 'string', description: 'Short snake_case id for the menu.' },
           widget_code: { type: 'string', description: 'SVG (starts with <svg) or an HTML fragment (no doctype/html/head/body).' },
-          surface: { type: 'string', enum: ['auto', 'framed', 'bare', 'canvas'], description: 'Visual presentation: auto (inferred), framed app widget, bare transparent floating visual, canvas fixed stage.' },
-          width: { type: 'string', enum: ['compact', 'wide', 'full'], description: 'Layout width inside the chat: compact ≤380px, wide ≤680px (default), full column.' },
-          height: { type: 'number', description: 'Fixed height in px for canvas surfaces (240–560).' },
+          surface: { type: 'string', enum: ['auto', 'framed', 'bare', 'canvas'], description: 'auto | framed (app card) | bare (transparent floating) | canvas (fixed stage).' },
+          width: { type: 'string', enum: ['compact', 'wide', 'full'], description: 'compact ≤380 | wide ≤680 (default) | full.' },
+          height: { type: 'number', description: 'Canvas height px (240–560).' },
         },
       },
       parallelSafe: false,
@@ -164,6 +225,8 @@ export function pageTools(repo: VaultRepo): ToolDef[] {
           return errorResult(`Widget JavaScript syntax error: ${syntaxErr}. Fix the script (escape quotes carefully, no stray backslashes) and call render_widget again.`)
         }
         const display = normalizeWidgetDisplay({ surface: args.surface, width: args.width, height: args.height, code })
+        const frameErr = validateWidgetFrame(code, display.surface)
+        if (frameErr) return errorResult(`${frameErr} (Widget not rendered — fix it and call render_widget again.)`)
         const shown = display.surface === 'canvas' ? `${display.surface} ${display.height}px tall` : display.surface
         return `Widget "${title}" rendered as ${shown} (${display.width}, ${code.length} chars). It is now visible in the chat — do not repeat its code in your answer; continue with a short explanation.`
       },
@@ -171,13 +234,13 @@ export function pageTools(repo: VaultRepo): ToolDef[] {
     {
       name: 'page_kit',
       description:
-        'Get the Flowr Page Kit: the design system starter for Interactive Pages. Call this BEFORE create_page or a full page rewrite. DEFAULT AND USUAL CHOICE: page_kit({style:"flowr"}) — the Flowr design system v7 palette (Crimson Text 500 headings, DM Sans body/controls, DM Mono code/meta, dark mono app tokens, accent #e48921 at most once per page); clicked presets (dashboard/calendar/landing/study) are built from it. The other kits are alternate looks — use one ONLY when the user explicitly asks for that style. Use the returned starter as your foundation: keep its CSS variables, typography, layout rhythm and interactive patterns, replace the demo copy with real content for the user, add the sections they asked for, and persist state with await window.page.storage.*. Call with no style to list the catalog. Styles: ' +
-        PAGE_KITS.map((k) => `${k.id}${k.id === 'flowr' ? ' (DEFAULT)' : ''} (${k.bestFor.slice(0, 3).join(', ')})`).join(' · ') +
+        "Return the Page Kit starter (CSS + HTML). Call before create_page or a full page rewrite. Default style: \"flowr\". Other kits only for an explicit style request. Read the interactive-pages skill first. Styles: " +
+        PAGE_KITS.map((k) => `${k.id}${k.id === 'flowr' ? ' (DEFAULT)' : ''}`).join(' · ') +
         '.',
       parameters: {
         type: 'object',
         properties: {
-          style: { type: 'string', description: 'Kit id: flowr (DEFAULT — Flowr design system) | aurora | editorial | brutal | terminal | paper | candy | swiss. Omit to list all kits.' },
+          style: { type: 'string', description: 'flowr (DEFAULT) | aurora | editorial | brutal | terminal | paper | candy | swiss; omit to list.' },
         },
         additionalProperties: false,
       },
@@ -239,7 +302,7 @@ export function pageTools(repo: VaultRepo): ToolDef[] {
     {
       name: 'create_page',
       description:
-        'Create a saved interactive page in the vault (HTML/CSS/JS, same capabilities as a chat widget plus window.page.storage and read-only window.vault notes/tasks/search). It appears in the sidebar and can be opened any time. BEFORE calling: call page_kit({style}) for an art-directed starter system (aurora/editorial/brutal/terminal/paper/candy/swiss), read design-web or design-dashboard, and build a distinctive designed page — theme-aware palette (:root + :root[data-theme="dark"]), display typography, atmosphere, real content, interactive state via await window.page.storage, responsive @media breakpoints. No hardcoded white page background, no plain unstyled card grids; no network requests. Validation rejects thin/unstyled pages.',
+        "Create a saved interactive page (.page.html) in the vault. First read_skill(\"interactive-pages\") and get page_kit({style:\"flowr\"}) (or the explicitly requested kit); build a distinctive, sparse designed page from it. Validation rejects thin or off-design pages.",
       parameters: {
         type: 'object',
         required: ['title', 'code'],
@@ -268,7 +331,7 @@ export function pageTools(repo: VaultRepo): ToolDef[] {
     {
       name: 'update_page',
       description:
-        'Update an interactive page. Prefer edits: [{find, replace}] (exact text find/replace, each find must exist). A full code rewrite requires base_version from read_page. title renames the page.',
+        "Update an interactive page. Prefer edits:[{find,replace}] (exact find; the full edited result is design-validated). A full code rewrite needs base_version from read_page. title renames. On a small follow-up do not call read_skill or page_kit again — read_page once, update_page, then stop; do not list_pages or re-read after success.",
       parameters: {
         type: 'object',
         required: ['id'],
