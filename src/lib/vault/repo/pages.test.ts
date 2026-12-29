@@ -83,6 +83,15 @@ describe('interactive pages repo + tools (5g)', () => {
     const updated = (await tool('update_page').execute({ id, edits: [{ find: 'Adapt the hero to your subject', replace: 'Adapt the hero to your subject ✓' }] }, {})) as string
     expect(updated).toContain('Updated page')
     expect((await tool('read_page').execute({ id }, {})).toString()).toContain('Adapt the hero to your subject ✓')
+    // Edits must pass the same design gate as create_page/full rewrites — a follow-up cannot slip off-brand CSS in.
+    const offBrand = (await tool('update_page').execute({ id, edits: [{ find: 'h1.display {', replace: 'h1.display { text-transform: uppercase;' }] }, {})) as string
+    expect(offBrand).toMatch(/ALL-CAPS/)
+    expect(await tool('read_page').execute({ id }, {})).not.toContain('text-transform: uppercase')
+    const swappedFont = (await tool('update_page').execute({ id, edits: [{ find: '--f-serif:', replace: '--f-serif: Inter, system-ui; --old-serif:' }] }, {})) as string
+    expect(swappedFont).toMatch(/Crimson Text headings for --f-serif/)
+    const purpleBlue = (await tool('update_page').execute({ id, edits: [{ find: '--f-blue: #2A78D6;', replace: '--f-blue: #7C3AED;' }] }, {})) as string
+    expect(purpleBlue).toMatch(/--f-blue: #2A78D6/)
+    expect(await tool('read_page').execute({ id }, {})).toContain('--f-blue: #2A78D6;')
     const rewriteCode = (pageKitDocument('flowr', { title: 'Habit Grid' }) as string).replace('A page with room to', 'A page with space to')
     const rewrite = (await tool('update_page').execute({ id, code: rewriteCode, base_version: version }, {})) as string
     expect(rewrite).toMatch(/changed since|Updated page/)

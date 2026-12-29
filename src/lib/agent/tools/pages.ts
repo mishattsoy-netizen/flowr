@@ -77,6 +77,28 @@ export function validatePageDesign(code: string): string | null {
     return `Page uses a non-Flowr blue (${knownBlue[0]}). Flowr brand blue is #2A78D6 and is reserved for links, primary action buttons, selected pills/toggles and focus rings only — use #2A78D6 or monochrome ink/bone hairlines/dots (call page_kit({style:"flowr"}) and keep its palette).`
   }
   if (isFlowrPage) {
+    // The kit's own variables are the source of truth — checking only that the font name appears somewhere
+    // lets an edit swap --f-serif / --f-blue and still pass. Enforce the actual Flowr token values.
+    const serifVars = [...code.matchAll(/--f-serif\s*:\s*([^;]+);/gi)].map((m) => m[1])
+    if (serifVars.some((v) => !/Crimson Text/i.test(v))) {
+      return 'Flowr pages must use Crimson Text headings for --f-serif (weight 500, upright). Do not swap the display face (e.g. Inter) on a Flowr page; use an alternate page kit with an explicit style marker if the user asks for a different look.'
+    }
+    const sansVars = [...code.matchAll(/--f-sans\s*:\s*([^;]+);/gi)].map((m) => m[1])
+    if (sansVars.some((v) => !/DM Sans/i.test(v))) {
+      return 'Flowr pages must keep DM Sans in --f-sans (body and controls). Restore the Flowr v7 font variables.'
+    }
+    const monoVars = [...code.matchAll(/--f-mono\s*:\s*([^;]+);/gi)].map((m) => m[1])
+    if (monoVars.some((v) => !/DM Mono/i.test(v))) {
+      return 'Flowr pages must keep DM Mono in --f-mono (code and meta labels). Restore the Flowr v7 font variables.'
+    }
+    const blueVars = [...code.matchAll(/--f-blue\s*:\s*([^;]+);/gi)].map((m) => m[1])
+    if (blueVars.some((v) => !/#2A78D6\b/i.test(v))) {
+      return 'Page uses a non-Flowr blue (--f-blue). Flowr pages must keep --f-blue: #2A78D6 (brand blue, reserved for links/primary actions/selected pills/focus). Do not recolor the variable to purple or another blue.'
+    }
+    const warmVars = [...code.matchAll(/--f-warm\s*:\s*([^;]+);/gi)].map((m) => m[1])
+    if (warmVars.some((v) => !/#(?:e48921|fa6a2b)\b/i.test(v))) {
+      return 'Flowr pages must keep --f-warm on the warm accent (#e48921 dark / #FA6A2B light). Use an alternate page kit for a different accent colour.'
+    }
     if (/text-transform\s*:\s*uppercase/i.test(code)) {
       return 'Flowr pages never use ALL-CAPS small headers — section labels and table headers are sentence case DM Sans 500/600 (Flowr design system v7). Remove text-transform: uppercase and keep sentence case.'
     }
@@ -202,7 +224,7 @@ export function pageTools(repo: VaultRepo): ToolDef[] {
         properties: { id: { type: 'string', description: 'Page id (p_…) or vault path ending in .page.html.' } },
       },
       parallelSafe: true,
-      resultCapChars: 60_000,
+      resultCapChars: 120_000,
       async execute(args) {
         const id = str(args, 'id')?.trim()
         if (!id) return errorResult('id is required.')
@@ -275,6 +297,22 @@ export function pageTools(repo: VaultRepo): ToolDef[] {
         if (code !== undefined) {
           const designErr = validatePageDesign(code)
           if (designErr) return errorResult(`${designErr} (Page not updated — fix it and call update_page again.)`)
+        } else if (edits?.length) {
+          // Edits are the preferred path, so they must go through the same design gate as a full rewrite.
+          // Otherwise a follow-up can silently replace Crimson Text / palette tokens and bypass every rule.
+          try {
+            const cur = await repo.readPage(id)
+            let preview = cur.code
+            for (const edit of edits) {
+              if (!edit.find) return errorResult('each edit needs a non-empty find string')
+              if (!preview.includes(edit.find)) break // let repo.updatePage report the stale find
+              preview = preview.replace(edit.find, edit.replace)
+            }
+            const designErr = validatePageDesign(preview)
+            if (designErr) return errorResult(`${designErr} (Page not updated — fix the edit and call update_page again.)`)
+          } catch (e) {
+            return errorResult(e instanceof Error ? e.message : String(e))
+          }
         }
         try {
           const page = await repo.updatePage(id, {
