@@ -8,6 +8,7 @@ import type { ArrowBinding, EditorBlock, CanvasStyleExt } from '@/data/store.typ
 import type { CanvasBackground } from '@/lib/canvas/engine/records';
 import { geoOverlayPaths, geoPathData, isGeoShapeKind } from '@/lib/canvas/geoShapes';
 import { getCornerRadius } from '@/lib/geometry/outline';
+import { roundedRectPath, type CornerRadii } from '@/lib/canvas/roundedRect';
 import { resolvePoints } from '@/lib/geometry/resolvePoints';
 import { buildArrowPaths, computeRenderPoints } from '@/lib/geometry/arrowPath';
 import { resolveArrowStroke, arrowDashArray, DEFAULT_ARROW_STROKE } from '@/lib/canvas/arrowDraw';
@@ -283,7 +284,28 @@ export function renderPageSvg(input: RenderPageInput, opts: RenderPageOptions = 
     const common = `fill="${esc(fill)}" fill-opacity="${n2(fillOpacity)}" stroke="${esc(stroke)}" stroke-width="${n2(sw)}" stroke-opacity="${n2(style.strokeOpacity ?? 1)}"${dash ? ` stroke-dasharray="${dash}"` : ''} stroke-linejoin="round" stroke-linecap="round" opacity="${n2(opacity)}"${filterAttr}`;
 
     const parts: string[] = [];
-    if (kind === 'rect') {
+    // S1 / schema v3: inside stroke = fill shape + stroke-only shape inset by sw/2 (keeps hairlines crisp).
+    const insideStroke = style.strokeAlign === 'inside' && sw > 0;
+    const fillOnly = `fill="${esc(fill)}" fill-opacity="${n2(fillOpacity)}" opacity="${n2(opacity)}"${filterAttr}`;
+    const strokeAttrs = `fill="none" stroke="${esc(stroke)}" stroke-width="${n2(sw)}" stroke-opacity="${n2(style.strokeOpacity ?? 1)}"${dash ? ` stroke-dasharray="${dash}"` : ''} stroke-linejoin="round" stroke-linecap="round" opacity="${n2(opacity)}"`;
+    if (kind === 'rect' && style.cornerRadii) {
+      if (insideStroke) {
+        const inset: CornerRadii = [
+          Math.max(0, style.cornerRadii[0] - sw / 2),
+          Math.max(0, style.cornerRadii[1] - sw / 2),
+          Math.max(0, style.cornerRadii[2] - sw / 2),
+          Math.max(0, style.cornerRadii[3] - sw / 2),
+        ];
+        parts.push(`<path d="${roundedRectPath(x, y, w, h, style.cornerRadii)}" ${fillOnly}/>`);
+        parts.push(`<path d="${roundedRectPath(x + sw / 2, y + sw / 2, Math.max(0, w - sw), Math.max(0, h - sw), inset)}" ${strokeAttrs}/>`);
+      } else {
+        parts.push(`<path d="${roundedRectPath(x, y, w, h, style.cornerRadii)}" ${common}/>`);
+      }
+    } else if (kind === 'rect' && insideStroke) {
+      parts.push(`<rect x="${n2(x)}" y="${n2(y)}" width="${n2(w)}" height="${n2(h)}" rx="${n2(r)}" ry="${n2(r)}" ${fillOnly}/>`);
+      const ir = Math.max(0, r - sw / 2);
+      parts.push(`<rect x="${n2(x + sw / 2)}" y="${n2(y + sw / 2)}" width="${n2(Math.max(0, w - sw))}" height="${n2(Math.max(0, h - sw))}" rx="${n2(ir)}" ry="${n2(ir)}" ${strokeAttrs}/>`);
+    } else if (kind === 'rect') {
       parts.push(`<rect x="${n2(x)}" y="${n2(y)}" width="${n2(w)}" height="${n2(h)}" rx="${n2(r)}" ry="${n2(r)}" ${common}/>`);
     } else if (kind === 'ellipse') {
       parts.push(`<ellipse cx="${n2(x + w / 2)}" cy="${n2(y + h / 2)}" rx="${n2(w / 2)}" ry="${n2(h / 2)}" ${common}/>`);

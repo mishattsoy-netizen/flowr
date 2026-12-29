@@ -6,6 +6,7 @@ import { useMemo, useRef, useEffect } from 'react';
 import { useDrag } from '@/hooks/useDrag';
 import { activeDragOffsets } from '@/lib/canvasDragState';
 import { getCornerRadius } from '@/lib/geometry/outline';
+import { roundedRectPath, type CornerRadii } from '@/lib/canvas/roundedRect';
 import { geoOverlayPaths, geoPathData, isGeoShapeKind } from '@/lib/canvas/geoShapes';
 import { iconPaths } from '@/lib/canvas/icons';
 import { gradientVector, shadowCss } from '@/lib/canvas/effects';
@@ -98,7 +99,27 @@ function ShapeEl({ block, isSelected, activeTool, gradientId, onPointerDown, onC
     );
   }
   if (kind === 'rect') {
-    return <rect x={x} y={y} width={w} height={h} rx={r} ry={r} {...sharedProps} />;
+    // S1 / schema v3: per-corner radii and inside strokes (same geometry rules as the SVG export).
+    const insideStroke = style.strokeAlign === 'inside' && sw > 0;
+    if (!style.cornerRadii && !insideStroke) {
+      return <rect x={x} y={y} width={w} height={h} rx={r} ry={r} {...sharedProps} />;
+    }
+    const radii: CornerRadii = style.cornerRadii ?? [r, r, r, r];
+    const d = roundedRectPath(x, y, w, h, radii);
+    if (!insideStroke) return <path d={d} {...sharedProps} />;
+    const inset: CornerRadii = [
+      Math.max(0, radii[0] - sw / 2),
+      Math.max(0, radii[1] - sw / 2),
+      Math.max(0, radii[2] - sw / 2),
+      Math.max(0, radii[3] - sw / 2),
+    ];
+    const dIn = roundedRectPath(x + sw / 2, y + sw / 2, Math.max(0, w - sw), Math.max(0, h - sw), inset);
+    return (
+      <g opacity={opacity} style={sharedProps.style} onPointerDown={onPointerDown} onContextMenu={onContextMenu}>
+        <path d={d} fill={fill} {...(fillOpacity !== undefined ? { fillOpacity } : {})} />
+        <path d={dIn} fill="none" stroke={stroke} strokeWidth={sw} strokeDasharray={da} strokeOpacity={style.strokeOpacity ?? 1} strokeLinejoin="round" strokeLinecap="round" style={{ pointerEvents: 'none' }} />
+      </g>
+    );
   }
   if (kind === 'ellipse') {
     return <ellipse cx={x + w/2} cy={y + h/2} rx={w/2} ry={h/2} {...sharedProps} />;

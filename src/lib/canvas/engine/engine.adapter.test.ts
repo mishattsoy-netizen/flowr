@@ -61,7 +61,7 @@ describe('document ⇄ canvas file', () => {
 
   it('canvasFileFromDocument writes v2 with pages, bindings as records and no canvasId', () => {
     const file = canvasFileFromDocument(doc, { title: 'Board' });
-    expect(file).toMatchObject({ formatVersion: 2, id: 'c_1', title: 'Board', background: { pattern: 'dots' } });
+    expect(file).toMatchObject({ formatVersion: 3, id: 'c_1', title: 'Board', background: { pattern: 'dots' } });
     expect(file.scene.activePageId).toBe('pg2');
     expect(file.scene.camera).toEqual({ x: 5, y: -3, scale: 1.5 });
     expect(file.scene.pages.map((p) => p.name)).toEqual(['Page 1', 'Page 2']);

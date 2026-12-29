@@ -61,8 +61,14 @@ const Page = z.object({
 
 export type CanvasPage = z.infer<typeof Page>;
 
+/** Current canvas file format (S1, schema v3 — strictly additive over v2). */
+export const CANVAS_FORMAT_VERSION = 3 as const;
+
+/** v2 files stay readable forever; `canonical()` always writes v3. */
+export type CanvasFormatVersion = 2 | 3;
+
 const CanvasFileSchema = z.object({
-  formatVersion: z.literal(2),
+  formatVersion: z.union([z.literal(2), z.literal(3)]),
   id: z.string(),
   title: z.string(),
   background: Background.default({}),
@@ -75,8 +81,15 @@ const CanvasFileSchema = z.object({
     .default({ pages: [], camera: { x: 0, y: 0, scale: 1 } }),
 });
 
-export type CanvasFile = z.infer<typeof CanvasFileSchema>;
-export type CanvasScene = CanvasFile['scene'];
+type CanvasFileInput = z.infer<typeof CanvasFileSchema>;
+export type CanvasScene = CanvasFileInput['scene'];
+export interface CanvasFile {
+  formatVersion: typeof CANVAS_FORMAT_VERSION;
+  id: string;
+  title: string;
+  background: CanvasBackground;
+  scene: CanvasScene;
+}
 
 /** Body of `PATCH /api/vault/canvases/:id` — content and/or metadata updates. */
 export interface CanvasUpdatePatch {
@@ -118,7 +131,16 @@ export function legacyPageId(fileId: string): string {
   return `${fileId}:page-1`;
 }
 
-/** Upgrade a legacy v1 (Excalidraw-element) file to the v2 document shape. */
+/**
+ * v2 → v3 shape migration (S1): text shapes gain an explicit `resizeMode` derived from the legacy
+ * `fixedWidth` flag. Every other v3 field is additive and optional, so old boards render identically.
+ */
+export function migrateShapeToV3(shape: Record<string, unknown>): Record<string, unknown> {
+  if (shape.type !== 'text' || shape.resizeMode !== undefined) return shape;
+  return { ...shape, resizeMode: shape.fixedWidth === true ? 'fixed-width' : 'auto-width' };
+}
+
+/** Upgrade a legacy v1 (Excalidraw-element) file to the current document shape. */
 export function upgradeLegacyCanvas(file: z.infer<typeof LegacyV1Schema>): CanvasFile {
   const pageId = legacyPageId(file.id);
   const shapes = file.scene.elements.map((el, i) => {
@@ -127,8 +149,8 @@ export function upgradeLegacyCanvas(file: z.infer<typeof LegacyV1Schema>): Canva
     const { canvasId: _cid, ...rest } = shape as unknown as Record<string, unknown>;
     return rest as Record<string, unknown>;
   });
-  return {
-    formatVersion: 2,
+  return canonical({
+    formatVersion: CANVAS_FORMAT_VERSION,
     id: file.id,
     title: file.title,
     background: pickBackground(file.background),
@@ -137,15 +159,15 @@ export function upgradeLegacyCanvas(file: z.infer<typeof LegacyV1Schema>): Canva
       activePageId: pageId,
       camera: { x: 0, y: 0, scale: 1 },
     },
-  };
+  });
 }
 
 /** Rewrite to the canonical envelope: whitelisted keys, a page always present, valid activePageId/camera. */
-function canonical(file: CanvasFile): CanvasFile {
+function canonical(file: CanvasFileInput): CanvasFile {
   const background = pickBackground(file.background);
   const rawPages = file.scene?.pages ?? [];
   const pages: CanvasPage[] = rawPages.length > 0
-    ? rawPages.map((p) => ({ id: p.id, name: p.name, shapes: p.shapes ?? [], bindings: p.bindings ?? [] }))
+    ? rawPages.map((p) => ({ id: p.id, name: p.name, shapes: (p.shapes ?? []).map(migrateShapeToV3), bindings: p.bindings ?? [] }))
     : [{ id: legacyPageId(file.id), name: 'Page 1', shapes: [], bindings: [] }];
   const activePageId = pages.some((p) => p.id === file.scene?.activePageId) ? file.scene.activePageId : pages[0].id;
   const cam = file.scene?.camera;
@@ -155,7 +177,7 @@ function canonical(file: CanvasFile): CanvasFile {
     scale: Number.isFinite(cam?.scale) && (cam!.scale as number) > 0 ? (cam!.scale as number) : 1,
   };
   return {
-    formatVersion: 2,
+    formatVersion: CANVAS_FORMAT_VERSION,
     id: file.id,
     title: file.title,
     background,

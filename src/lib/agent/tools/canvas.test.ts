@@ -82,13 +82,13 @@ describe('export_design_page (S8.1)', () => {
     expect(out).toMatch(/No Chromium-based browser/)
   })
 
-  it('the file it writes stays a valid v2 canvas (export never mutates the board)', async () => {
+  it('the file it writes stays a valid v3 canvas (export never mutates the board)', async () => {
     const id = await seedPoster()
     const before = await fs.readFile(path.join(vaultDir, 'notes', 'poster.flowr.json'), 'utf8')
     await call('export_design_page', { canvas: id, format: 'svg' })
     const after = await fs.readFile(path.join(vaultDir, 'notes', 'poster.flowr.json'), 'utf8')
     expect(after).toBe(before)
-    expect(parseCanvas(after).formatVersion).toBe(2)
+    expect(parseCanvas(after).formatVersion).toBe(3)
   })
 })
 
@@ -129,7 +129,7 @@ describe('design page agent tools (S8.2)', () => {
     return tool.execute(args, { vaultDir, ...ctx })
   }
 
-  it('create_design_page → add_shapes → read_design_page → connect → arrange → edit pages → delete, round-tripping through the v2 file', async () => {
+  it('create_design_page → add_shapes → read_design_page → connect → arrange → edit pages → delete, round-tripping through the v3 file', async () => {
     const created = await callCtx('create_design_page', { title: 'Launch poster', width: 1080, height: 1350 })
     expect(created).toContain('Created design page "Launch poster"')
     const id = /\[(c_[a-z0-9]+)\]/.exec(created)![1]
@@ -189,12 +189,12 @@ describe('design page agent tools (S8.2)', () => {
     const dp = JSON.parse(await callCtx('edit_design_pages', { canvas: id, op: 'delete', page: 'Back' }, allow))
     expect(dp.pages).toHaveLength(2)
 
-    // the file on disk is still a valid v2 canvas with the surviving changes
+    // the file on disk is still a valid v3 canvas with the surviving changes
     const ent = await repo.getEntity(id)
     const p1 = (ent as { scene: { pages: { name: string; shapes: unknown[] }[] } }).scene.pages.find((pg) => pg.name === 'Page 1')!
     const raw = await fs.readFile(path.join(vaultDir, 'notes', 'launch-poster.flowr.json'), 'utf8')
     const doc = parseCanvas(raw)
-    expect(doc.formatVersion).toBe(2)
+    expect(doc.formatVersion).toBe(3)
     expect(p1.shapes.length).toBeGreaterThan(4)
     expect(JSON.stringify(doc)).toContain('Doors 7pm — free entry')
 

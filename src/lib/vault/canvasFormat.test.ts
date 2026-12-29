@@ -5,7 +5,7 @@ import { VaultParseError } from './frontmatter';
 const PAGE = 'c_1a2b3c4d:page-1';
 
 const full: CanvasFile = {
-  formatVersion: 2,
+  formatVersion: 3,
   id: 'c_1a2b3c4d',
   title: 'System map',
   background: {
@@ -23,7 +23,7 @@ const full: CanvasFile = {
         shapes: [
           { id: 'rect-1', type: 'shape', shapeKind: 'rect', x: 120, y: 80, width: 240, height: 120, custom: { a: 1, b: [true, 'x'] } },
           { id: 'arrow-1', type: 'shape', shapeKind: 'arrow', points: [[0, 0], [180, 60]] },
-          { id: 'text-1', type: 'text', content: 'Note title', containerId: 'rect-1' },
+          { id: 'text-1', type: 'text', content: 'Note title', containerId: 'rect-1', resizeMode: 'auto-width' },
         ],
         bindings: [
           { id: 'b_arrow-1_end', shapeId: 'arrow-1', end: 'end', targetId: 'rect-1', focus: 0.5, gap: 4, side: 'right' },
@@ -38,7 +38,7 @@ const full: CanvasFile = {
 describe('serializeCanvas (format v2)', () => {
   it('writes pretty JSON and round-trips through parseCanvas', () => {
     const raw = serializeCanvas(full);
-    expect(raw.startsWith('{\n  "formatVersion": 2,')).toBe(true);
+    expect(raw.startsWith('{\n  "formatVersion": 3,')).toBe(true);
     expect(raw).toContain('\n    "pages": [');
     expect(parseCanvas(raw)).toEqual(full);
     expect(serializeCanvas(parseCanvas(raw))).toBe(raw);
@@ -102,7 +102,82 @@ describe('parseCanvas (format v2)', () => {
   });
 
   it('throws VaultParseError on an unknown formatVersion', () => {
-    expect(() => parseCanvas(JSON.stringify({ formatVersion: 3, id: 'c_1', title: 'T' }))).toThrow(VaultParseError);
+    expect(() => parseCanvas(JSON.stringify({ formatVersion: 4, id: 'c_1', title: 'T' }))).toThrow(VaultParseError);
+  });
+
+  it('reads a v2 file and writes it back as v3 with text resizeMode derived from fixedWidth', () => {
+    const v2 = {
+      formatVersion: 2,
+      id: 'c_old',
+      title: 'Old board',
+      scene: {
+        pages: [{
+          id: 'p1',
+          name: 'Page 1',
+          shapes: [
+            { id: 't-free', type: 'text', content: 'free', x: 0, y: 0 },
+            { id: 't-fixed', type: 'text', content: 'wrapped', x: 0, y: 40, fixedWidth: true, width: 240 },
+            { id: 'r1', type: 'shape', shapeKind: 'rect', x: 0, y: 80, width: 100, height: 50 },
+            { id: 't-new', type: 'text', content: 'already', resizeMode: 'auto-height' },
+          ],
+          bindings: [],
+        }],
+        activePageId: 'p1',
+        camera: { x: 0, y: 0, scale: 1 },
+      },
+    };
+    const parsed = parseCanvas(JSON.stringify(v2));
+    expect(parsed.formatVersion).toBe(3);
+    const shapes = parsed.scene.pages[0].shapes as Record<string, unknown>[];
+    expect(shapes[0].resizeMode).toBe('auto-width');
+    expect(shapes[1].resizeMode).toBe('fixed-width');
+    expect(shapes[1].fixedWidth).toBe(true);
+    expect(shapes[2].resizeMode).toBeUndefined();
+    expect(shapes[3].resizeMode).toBe('auto-height');
+    // every other v2 field survives untouched
+    expect(shapes[1]).toMatchObject({ width: 240, content: 'wrapped' });
+  });
+
+  it('round-trips v3 design fields: token bindings, per-corner radii, stroke alignment', () => {
+    const v3 = {
+      formatVersion: 3,
+      id: 'c_v3',
+      title: 'Tokens',
+      scene: {
+        pages: [{
+          id: 'p1',
+          name: 'Page 1',
+          shapes: [{
+            id: 'card',
+            type: 'shape',
+            shapeKind: 'rect',
+            x: 0, y: 0, width: 400, height: 170,
+            canvasStyleExt: {
+              fill: '#181817',
+              fillToken: 'surface',
+              stroke: 'rgba(233,233,226,0.10)',
+              strokeToken: 'rule-10',
+              strokeAlign: 'inside',
+              cornerRadii: [12, 12, 0, 0],
+              textToken: 'ink',
+              fontRole: 'sans',
+              shadowToken: 'shadow-menu',
+            },
+          }],
+          bindings: [],
+        }],
+        activePageId: 'p1',
+        camera: { x: 0, y: 0, scale: 1 },
+      },
+    };
+    const parsed = parseCanvas(serializeCanvas(parseCanvas(JSON.stringify(v3))));
+    const ext = (parsed.scene.pages[0].shapes[0] as { canvasStyleExt: Record<string, unknown> }).canvasStyleExt;
+    expect(ext.fillToken).toBe('surface');
+    expect(ext.strokeToken).toBe('rule-10');
+    expect(ext.strokeAlign).toBe('inside');
+    expect(ext.cornerRadii).toEqual([12, 12, 0, 0]);
+    expect(ext.fontRole).toBe('sans');
+    expect(parsed.formatVersion).toBe(3);
   });
 
   it('throws VaultParseError when id or title is missing and names the field', () => {
@@ -150,9 +225,9 @@ describe('legacy v1 files (Excalidraw-shaped scene) are upgraded on read', () =>
     },
   };
 
-  it('returns a v2 file with one page of Flowr shapes (no canvasId, no elements/appState)', () => {
+  it('returns a v3 file with one page of Flowr shapes (no canvasId, no elements/appState)', () => {
     const c = parseCanvas(JSON.stringify(legacy));
-    expect(c.formatVersion).toBe(2);
+    expect(c.formatVersion).toBe(3);
     expect(c.id).toBe('c_legacy1');
     expect(c.background).toEqual({ pattern: 'grid' });
     expect(c.scene.pages).toHaveLength(1);
@@ -181,14 +256,14 @@ describe('legacy v1 files (Excalidraw-shaped scene) are upgraded on read', () =>
   it('a legacy file without formatVersion but with scene.elements is upgraded too', () => {
     const { formatVersion: _fv, ...noVersion } = legacy;
     const c = parseCanvas(JSON.stringify(noVersion));
-    expect(c.formatVersion).toBe(2);
+    expect(c.formatVersion).toBe(3);
     expect(c.scene.pages[0].shapes).toHaveLength(5);
   });
 
-  it('an upgraded file serializes back as v2', () => {
+  it('an upgraded file serializes back as v3', () => {
     const c = parseCanvas(JSON.stringify(legacy));
     const raw = serializeCanvas(c);
-    expect(raw).toContain('"formatVersion": 2');
+    expect(raw).toContain('"formatVersion": 3');
     expect(raw).not.toContain('"elements"');
     expect(parseCanvas(raw)).toEqual(c);
   });

@@ -101,7 +101,7 @@ export function notesOps(ctx: RepoContext) {
     const id = input.id ?? newId('c');
     const pageId = legacyPageId(id);
     const file: CanvasFile = {
-      formatVersion: 2,
+      formatVersion: 3,
       id,
       title: input.title,
       background: {},

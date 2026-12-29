@@ -44,7 +44,7 @@ export function pagesFromDocument(doc: CanvasDocument): CanvasFilePage[] {
 /** Full v2 file for a document. `meta.title` comes from the vault entity. */
 export function canvasFileFromDocument(doc: CanvasDocument, meta: { title: string }): CanvasFile {
   return {
-    formatVersion: 2,
+    formatVersion: 3,
     id: doc.id,
     title: meta.title,
     background: doc.background,

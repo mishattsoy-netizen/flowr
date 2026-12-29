@@ -153,7 +153,7 @@ describe('rebuildFromVault', () => {
     await write(
       'notes/ws/Canvas.flowr.json',
       serializeCanvas({
-        formatVersion: 2,
+        formatVersion: 3,
         id: 'c_canvas1',
         title: 'System Map',
         background: {},

@@ -9,7 +9,7 @@ import type { ArrowBinding, EditorBlock } from '@/data/store.types';
  * them into binding records for the vault file and `attachBindings` puts them back.
  */
 
-export const CANVAS_DOCUMENT_VERSION = 2 as const;
+export const CANVAS_DOCUMENT_VERSION = 3 as const;
 
 export interface CanvasBackground {
   color?: string;

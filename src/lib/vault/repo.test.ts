@@ -201,7 +201,7 @@ describe('notes and canvases', () => {
     expect(canvas.path).toBe('notes/Flowr/map.flowr.json');
     const initial = parseCanvas(await read(canvas.path));
     expect(initial).toMatchObject({
-      formatVersion: 2,
+      formatVersion: 3,
       id: canvas.id,
       title: 'Map',
       scene: {

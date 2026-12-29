@@ -119,6 +119,17 @@ export interface CanvasStyleExt {
   link?: string;
   /** Stroke-icon name for `shapeKind: 'icon'` blocks (see lib/canvas/icons.ts). */
   icon?: string;
+  /** S1 / schema v3 — design-token bindings: the token key in the canvas's design system (e.g. `ink`, `surface`, `rule-10`). The resolved value stays in `fill`/`stroke`/`shadow` so renderers never need the token sheet; the inspector keeps the binding in sync when the system changes. */
+  fillToken?: string;
+  strokeToken?: string;
+  textToken?: string;
+  shadowToken?: string;
+  /** S1 / schema v3 — typography role bound to the design system (serif display / DM Sans / DM Mono). */
+  fontRole?: 'display' | 'sans' | 'mono';
+  /** S1 / schema v3 — per-corner radius [top-left, top-right, bottom-right, bottom-left] px. Wins over `cornerRadius` / `roundCorners` when set. */
+  cornerRadii?: [number, number, number, number];
+  /** S1 / schema v3 — stroke placement. Default (undefined) = centre, as SVG paints it; `inside` keeps hairlines crisp. */
+  strokeAlign?: 'center' | 'inside';
 }
 
 export interface EditorBlock {
@@ -166,6 +177,8 @@ export interface EditorBlock {
   fontFamily?: 'sans' | 'serif' | 'mono';
   /** Text blocks: fixed-width box — wraps at `width`, grows only taller (S5). */
   fixedWidth?: boolean;
+  /** S1 / schema v3: explicit text sizing mode (mirrors `fixedWidth`; new code reads this). */
+  resizeMode?: 'auto-width' | 'fixed-width' | 'auto-height';
   /** Text blocks + bound labels: 400..800 weight and letter spacing in px (design polish). */
   fontWeight?: number;
   letterSpacing?: number;
