@@ -293,13 +293,16 @@ export const vaultClient = {
   // brain / memory nodes
   removeBrainNode: (id: string) =>
     api<{ ok: true }>('/api/vault/brain', json('POST', { action: 'remove_node', node_id: id })),
-  createChat: (input: { title?: string; model?: string; provider?: string; modelId?: string } = {}) =>
+  createChat: (input: { title?: string; model?: string; provider?: string; modelId?: string; sessionMode?: 'chat' | 'code'; projectRoot?: string; projectName?: string } = {}) =>
     api<ChatEntity>('/api/vault/chats', json('POST', input)),
   getChat: (id: string) => api<ChatEntity>(`/api/vault/chats/${enc(id)}`),
   appendTurn: (id: string, turn: { role: 'user' | 'assistant'; content: string; toolLog?: string }) =>
     api<ChatEntity>(`/api/vault/chats/${enc(id)}`, json('POST', turn)),
   renameChat: (id: string, title: string) => api<ChatEntity>(`/api/vault/chats/${enc(id)}`, json('PATCH', { title })),
   setChatFavorite: (id: string, favorite: boolean) => api<ChatEntity>(`/api/vault/chats/${enc(id)}`, json('PATCH', { favorite })),
+  /** Assign/move a Code session to a project folder; root:null returns it to Unsorted. */
+  setChatProject: (id: string, project: { root: string | null; name?: string | null }) =>
+    api<ChatEntity>(`/api/vault/chats/${enc(id)}`, json('PATCH', { projectRoot: project.root, ...(project.name !== undefined ? { projectName: project.name } : {}) })),
   setChatModel: (id: string, model: { provider: string; model: string; label: string }) =>
     api<ChatEntity>(`/api/vault/chats/${enc(id)}`, json('PATCH', { model })),
   /** Slice 5k.7: create a branch chat from a turn (user edit) or an older reply (retry branch). */

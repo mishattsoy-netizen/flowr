@@ -345,6 +345,33 @@ describe('chats', () => {
     expect(await repo.listChats()).toEqual([]);
     expect(await exists(renamed.path)).toBe(false);
   });
+
+  it('stores Code session mode + project folder and lets the project change anytime', async () => {
+    const proj = await repo.createChat({
+      title: 'Fix parser',
+      sessionMode: 'code',
+      projectRoot: 'C:/Users/misha/Documents/Dev/flowr',
+    });
+    expect(proj.session_mode).toBe('code');
+    expect(proj.project_root).toBe('C:/Users/misha/Documents/Dev/flowr');
+    expect(proj.project_name).toBe('flowr');
+
+    const unsorted = await repo.createChat({ title: 'Brainstorm', sessionMode: 'code' });
+    expect(unsorted.session_mode).toBe('code');
+    expect(unsorted.project_root).toBeUndefined();
+
+    const moved = await repo.setChatProject(unsorted.id, { root: 'C:/work/other-repo', name: 'Other Repo' });
+    expect(moved.project_root).toBe('C:/work/other-repo');
+    expect(moved.project_name).toBe('Other Repo');
+
+    const back = await repo.setChatProject(unsorted.id, { root: null });
+    expect(back.project_root).toBeUndefined();
+    expect(back.project_name).toBeUndefined();
+    expect(await read(back.path)).not.toContain('project_root:');
+
+    const plain = await repo.createChat({ title: 'Regular chat' });
+    expect(plain.session_mode).toBe('chat');
+  });
 });
 
 describe('config and env', () => {

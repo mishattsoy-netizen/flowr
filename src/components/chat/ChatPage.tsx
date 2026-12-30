@@ -15,6 +15,10 @@ import {
   Search,
   Check,
   ChevronRight,
+  Code2,
+  Cpu,
+  Folder,
+  FolderInput,
   Pencil,
   RotateCcw,
   Copy,
@@ -65,6 +69,8 @@ import { useComposerDraft } from '@/data/composerDraft'
 import { useStore } from '@/data/store'
 import { DEFAULT_CONTEXT_WINDOW, formatTokens, freshTokensOf } from '@/lib/chat/meter'
 import { StepsBlock } from './StepsBlock'
+import { CodeBackdrop } from './CodeBackdrop'
+import { ProjectPickerModal, projectNameFor } from './ProjectPicker'
 import { WidgetBlock } from './WidgetBlock'
 import { ChangedFilesStrip } from './ChangedFilesStrip'
 import { CodeSteps } from './CodeSteps'
@@ -304,6 +310,13 @@ const NEW_CHAT_STARTERS: ChatStarter[] = [
   },
 ]
 
+const CODE_STARTERS: ChatStarter[] = [
+  { icon: Code2, label: 'Explore the codebase', prompt: 'Explore this project and explain how it is structured.' },
+  { icon: AlertCircle, label: 'Find and fix a bug', prompt: 'Find and fix a bug in this project. Inspect the code first and tell me what you find.' },
+  { icon: GitBranch, label: 'Review my changes', prompt: 'Review my current uncommitted changes and point out risks.' },
+  { icon: PenLine, label: 'Add a feature', prompt: 'Help me add a feature to this project.' },
+]
+
 const TEMP_CHAT_STARTERS: ChatStarter[] = [
   {
     icon: MessageCircle,
@@ -342,6 +355,27 @@ function StarterSuggestions({
             className="inline-flex items-center gap-3 rounded-[10px] px-3 py-2 text-left text-[14px] font-normal tracking-wide text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
           >
             <Icon className="h-[17px] w-[17px] shrink-0 opacity-75" strokeWidth={1.8} />
+            <span>{s.label}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+function CodeStarterSuggestions({ onPick }: { onPick: (prompt: string) => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Suggested code prompts">
+      {CODE_STARTERS.map((s) => {
+        const Icon = s.icon
+        return (
+          <button
+            key={s.label}
+            type="button"
+            onClick={() => onPick(s.prompt)}
+            className="inline-flex h-8 items-center gap-2 rounded-[8px] border border-[var(--bone-10)] bg-[color-mix(in_srgb,var(--surface-card)_55%,transparent)] px-2.5 text-[12.5px] font-medium tracking-wide text-[var(--bone-60)] transition-colors hover:border-[var(--bone-20)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+          >
+            <Icon className="h-[14px] w-[14px] shrink-0 opacity-70" strokeWidth={1.9} />
             <span>{s.label}</span>
           </button>
         )
@@ -439,7 +473,7 @@ function MessageActions({
   const now = useNowMinute()
   const isUser = message.role === 'user'
   // Token count is a Code-mode readout only — Chat mode keeps the action bar clean.
-  const codeSkin = useChatStore((s) => s.chatSettings.mode === 'code')
+  const codeSkin = useChatStore((s) => s.chatSettings.mode === 'code' || s.surface === 'code')
   const fresh = isUser || message.streaming || !codeSkin ? 0 : freshTokensOf(message)
   const cachedTokens = !isUser && !message.streaming ? (message.turnTokens?.cached ?? 0) : 0
   const variants = !isUser && !message.streaming && message.variants && message.variants.length > 1 ? message.variants : null
@@ -737,6 +771,7 @@ function UserEditBubble({ m, onDone }: { m: UiMessage; onDone: () => void }) {
 const MessageRow = memo(function MessageRow({
   m,
   settings,
+  codeSurface,
   isLast,
   isLatest,
   agentPreset,
@@ -747,6 +782,8 @@ const MessageRow = memo(function MessageRow({
 }: {
   m: UiMessage
   settings: ChatDisplaySettings
+  /** Top-level Code surface forces the technical rendering even when the display style is Chat. */
+  codeSurface?: boolean
   /** Latest settled reply (delete confirmation + capability switch cards). */
   isLast: boolean
   /** Latest message of any kind — approval cards must render while the reply is still streaming. */
@@ -788,7 +825,7 @@ const MessageRow = memo(function MessageRow({
   }
   const visibleTools = m.tools.filter((t) => t.name !== 'render_widget')
   const hasSteps = !!m.reasoning || visibleTools.length > 0
-  const codeSkin = settings.mode === 'code'
+  const codeSkin = settings.mode === 'code' || codeSurface === true
   const hideProcess = !m.streaming && !codeSkin && settings.processAfter === 'hide'
   const showProcess = !hideProcess && !m.quiet && (!!m.streaming || hasSteps || !!m.finalStatus)
   let deletePayload: ReturnType<typeof parseDeletePayload> = null
@@ -1000,6 +1037,14 @@ export default function ChatPage() {
   const notice = useChatStore((s) => s.notice)
   const deletedChat = useChatStore((s) => s.deletedChat)
   const chatSettings = useChatStore((s) => s.chatSettings)
+  const surface = useChatStore((s) => s.surface)
+  const draftProjectRoot = useChatStore((s) => s.draftProjectRoot)
+  const draftProjectName = useChatStore((s) => s.draftProjectName)
+  const modelLabel = useChatStore((s) => s.modelLabel)
+  const modelSelection = useChatStore((s) => s.modelSelection)
+  const setActiveProject = useChatStore((s) => s.setActiveProject)
+  const [projectPickerOpen, setProjectPickerOpen] = useState(false)
+  const isCodeSurface = surface === 'code' && mode !== 'temp'
   const contextWindow = useChatStore((s) => s.contextWindow)
   const lastUsage = useChatStore((s) => s.lastUsage)
   const loadConversations = useChatStore((s) => s.loadConversations)
@@ -1610,6 +1655,14 @@ export default function ChatPage() {
   }, [activeChatId, isStreaming, mode, messages.length, loadPendingMine, memoryReviewQueued])
 
   const activeConv = conversations.find((c) => c.id === activeChatId) ?? null
+  const activeProjectRoot = mode === 'chat' ? (activeConv?.project_root ?? null) : draftProjectRoot
+  const activeProjectName = mode === 'chat'
+    ? (activeConv?.project_root ? (projectNameFor(activeConv.project_root, activeConv.project_name) ?? 'Project') : null)
+    : (draftProjectRoot ? (projectNameFor(draftProjectRoot, draftProjectName) ?? 'Project') : null)
+  const codeSessionCount = conversations.filter((c) => c.session_mode === 'code').length
+  const codeProjectCount = new Set(conversations.filter((c) => c.session_mode === 'code' && c.project_root).map((c) => c.project_root)).size
+  const codeTurnCount = messages.filter((m) => m.role === 'user' && !m.hidden).length
+  const codeStepCount = messages.reduce((n, m) => n + (m.tools?.length ?? 0), 0)
   const branchedFrom = activeConv?.branched_from ?? null
   const [editingId, setEditingId] = useState<string | null>(null)
   const startEdit = useCallback((id: string) => setEditingId(id), [])
@@ -2049,6 +2102,7 @@ export default function ChatPage() {
         void onFiles(e.dataTransfer.files)
       }}
     >
+      {isCodeSurface ? <CodeBackdrop hero={empty} /> : null}
       {dragActive ? (
         <div className="pointer-events-none absolute inset-0 z-[60] flex items-center justify-center bg-black/55 p-6">
           <div className="rounded-[14px] border border-dashed border-[var(--bone-30)] bg-[var(--surface-card)] px-5 py-3 text-[13.5px] font-medium text-[var(--bone-90)]">
@@ -2107,6 +2161,19 @@ export default function ChatPage() {
               anchorRef={historyBtnRef}
               onClose={() => setHistoryOpen(false)}
             />
+          ) : null}
+          {isCodeSurface && !searchOpen ? (
+            <Tooltip content={activeProjectRoot || 'Assign a project folder'} delay={400}>
+              <button
+                type="button"
+                onClick={() => setProjectPickerOpen(true)}
+                className="inline-flex h-8 max-w-[240px] items-center gap-1.5 rounded-[8px] border border-[var(--bone-10)] bg-[color-mix(in_srgb,var(--surface-card)_55%,transparent)] px-2.5 font-mono text-[12px] text-[var(--bone-75)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+              >
+                <Folder className="h-3.5 w-3.5 shrink-0 text-[var(--brand-blue)]" strokeWidth={2} />
+                <span className="truncate">{activeProjectName || 'Unsorted'}</span>
+                <ChevronDown className="h-3 w-3 shrink-0 opacity-50" strokeWidth={2} />
+              </button>
+            </Tooltip>
           ) : null}
           {branchedFrom && !searchOpen && !splitViewActive ? (
             <Tooltip content={`Branch of “${branchedFrom.title}” — open the original chat`} delay={400} ignoreSuppression>
@@ -2214,7 +2281,64 @@ export default function ChatPage() {
             },
           }}
         >
-        {empty ? (
+        {empty ? isCodeSurface ? (
+          <div className="relative z-[1] mx-auto flex min-h-full w-full max-w-[900px] flex-col justify-center px-7 pb-16 pt-24">
+            <div className="mx-auto w-full max-w-[780px]">
+              <div className="mb-5 flex items-center justify-between gap-3 font-mono text-[10.5px] uppercase tracking-[0.18em] text-[var(--bone-40)]">
+                <span className="inline-flex items-center gap-2">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--brand-blue)] shadow-[0_0_0_3px_color-mix(in_srgb,var(--brand-blue)_16%,transparent)]" />
+                  Code session
+                </span>
+                <span>flowr://code/new</span>
+              </div>
+              <h1 className="font-display text-[40px] font-normal leading-tight tracking-tight text-[var(--bone-100)]">
+                What are we building?
+              </h1>
+              <div className="mt-5 flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setProjectPickerOpen(true)}
+                  className="inline-flex h-9 max-w-[260px] items-center gap-2 rounded-[9px] border border-[var(--bone-12)] bg-[color-mix(in_srgb,var(--surface-card)_62%,transparent)] px-3 font-mono text-[12.5px] text-[var(--bone-85)] transition-colors hover:border-[var(--bone-20)] hover:bg-[var(--hover-bg)]"
+                >
+                  <Folder className="h-4 w-4 shrink-0 text-[var(--brand-blue)]" strokeWidth={2} />
+                  <span className="truncate">{activeProjectName || 'Unsorted'}</span>
+                  <ChevronDown className="h-3 w-3 shrink-0 opacity-50" strokeWidth={2} />
+                </button>
+                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[var(--bone-35)]">
+                  <FolderInput className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
+                  {activeProjectRoot || 'No project yet — stays in Unsorted until assigned'}
+                </span>
+              </div>
+              <div className="mt-4 grid w-full grid-cols-2 overflow-hidden rounded-[12px] border border-[var(--bone-10)] bg-[color-mix(in_srgb,var(--surface-card)_58%,transparent)] backdrop-blur-[2px] sm:grid-cols-4">
+                {[
+                  ['Model', modelLabel || '—'],
+                  ['Effort', modelSelection?.effort ? modelSelection.effort : 'auto'],
+                  ['Sessions', String(codeSessionCount)],
+                  ['Projects', String(codeProjectCount)],
+                ].map(([label, value], i) => (
+                  <div
+                    key={label}
+                    className={cn(
+                      'min-w-0 px-3.5 py-3',
+                      i > 0 && 'border-[var(--bone-8)] max-sm:border-l sm:border-l',
+                      i >= 2 && 'max-sm:border-t sm:border-t-0',
+                    )}
+                  >
+                    <div className="flex items-center gap-1.5 font-mono text-[9.5px] uppercase tracking-[0.16em] text-[var(--bone-35)]">
+                      {i === 0 ? <Cpu className="h-3 w-3 shrink-0" strokeWidth={1.8} /> : null}
+                      {label}
+                    </div>
+                    <div className="mt-1 truncate font-mono text-[12px] text-[var(--bone-85)]">{value}</div>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-4 w-full">{composer}</div>
+              <div className="mt-3">
+                <CodeStarterSuggestions onPick={pickStarter} />
+              </div>
+            </div>
+          </div>
+        ) : (
           <div className="relative flex min-h-full flex-col items-center justify-center px-0 pb-14 pt-6">
             <div className="flex w-full flex-col items-center">
               <div className="flex flex-col items-center px-7 text-center">
@@ -2267,6 +2391,7 @@ export default function ChatPage() {
                   <MessageRow
                     m={m}
                     settings={chatSettings}
+                    codeSurface={isCodeSurface}
                     isLast={i === messages.length - 1 && !isStreaming && !isCompressing}
                     isLatest={i === messages.length - 1}
                     agentPreset={effectiveAgentPreset}
@@ -2330,7 +2455,25 @@ export default function ChatPage() {
       </div>
 
       {/* Composer — on the empty landing it sits inside the centered hero above */}
+      {!empty && isCodeSurface ? (
+        <div className="relative z-10 mx-auto flex w-full max-w-[740px] items-center justify-between gap-3 px-7 pb-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--bone-35)]">
+          <span className="inline-flex min-w-0 items-center gap-2">
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--brand-blue)]" />
+            <span className="truncate">code · {activeProjectName || 'unsorted'}</span>
+          </span>
+          <span className="shrink-0">{codeTurnCount} turns · {codeStepCount} steps</span>
+        </div>
+      ) : null}
       {!empty ? composer : null}
+      <ProjectPickerModal
+        open={projectPickerOpen && isCodeSurface}
+        currentRoot={activeProjectRoot}
+        currentName={activeProjectName}
+        onClose={() => setProjectPickerOpen(false)}
+        onApply={(p) => {
+          void setActiveProject(p)
+        }}
+      />
       {previewAttachment ? (
         <AttachmentViewerModal att={previewAttachment} onClose={() => setPreviewAttachment(null)} />
       ) : null}

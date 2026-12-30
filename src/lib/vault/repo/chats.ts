@@ -37,6 +37,9 @@ export function chatsOps(ctx: RepoContext) {
       ...(str(data.model_provider) ? { model_provider: str(data.model_provider) } : {}),
       ...(str(data.model_id) ? { model_id: str(data.model_id) } : {}),
       ...(str(data.channel) ? { channel: str(data.channel) } : {}),
+      session_mode: data.session_mode === 'code' ? 'code' : 'chat',
+      ...(str(data.project_root) ? { project_root: str(data.project_root) } : {}),
+      ...(str(data.project_name) ? { project_name: str(data.project_name) } : {}),
       ...(data.branched_from && typeof data.branched_from === 'object' && !Array.isArray(data.branched_from)
         ? { branched_from: data.branched_from as { chatId: string; title: string; turnIndex: number } }
         : {}),
@@ -103,6 +106,9 @@ export function chatsOps(ctx: RepoContext) {
       provider?: string;
       modelId?: string;
       channel?: string;
+      sessionMode?: 'chat' | 'code';
+      projectRoot?: string;
+      projectName?: string;
       branchedFrom?: { chatId: string; title: string; turnIndex: number };
     } = {},
   ): Promise<ChatEntity> {
@@ -116,6 +122,13 @@ export function chatsOps(ctx: RepoContext) {
       ...(input.provider ? { model_provider: input.provider } : {}),
       ...(input.modelId ? { model_id: input.modelId } : {}),
       ...(input.channel ? { channel: input.channel } : {}),
+      session_mode: input.sessionMode === 'code' ? 'code' : 'chat',
+      ...(input.sessionMode === 'code' && input.projectRoot?.trim()
+        ? {
+            project_root: input.projectRoot.trim(),
+            project_name: input.projectName?.trim() || input.projectRoot.trim().split(/[\\/]/).filter(Boolean).pop() || 'Project',
+          }
+        : {}),
       ...(input.branchedFrom ? { branched_from: input.branchedFrom } : {}),
       created: now,
       updated: now,
@@ -259,6 +272,30 @@ export function chatsOps(ctx: RepoContext) {
   }
 
   /** Star / unstar a chat (frontmatter `favorite: true|false`). */
+  /** Move a chat to a project folder (Code sessions) or back to Unsorted. Editable anytime. */
+  async function setChatProject(chatId: string, project: { root: string | null; name?: string | null }): Promise<ChatEntity> {
+    const path = await findChatPath(chatId);
+    if (!path) throw new Error(`chat not found: ${chatId}`);
+    const raw = (await readText(ctx, path))!;
+    const { data, body } = parseMd(raw, LooseFrontmatter, path);
+    const cur = data as Loose;
+    const { project_root: _oldRoot, project_name: _oldName, ...rest } = cur;
+    const root = project.root?.trim() || null;
+    const next: Loose =
+      root
+        ? {
+            ...rest,
+            project_root: root,
+            project_name: project.name?.trim() || root.split(/[\\/]/).filter(Boolean).pop() || 'Project',
+            updated: nowIso(),
+          }
+        : { ...rest, updated: nowIso() };
+    const content = serializeMd(next, body);
+    await ctx.writer.write(path, content);
+    indexChat(ctx, path, content);
+    return toSummary(next, path, body);
+  }
+
   async function setChatFavorite(chatId: string, favorite: boolean): Promise<ChatEntity> {
     const path = await findChatPath(chatId);
     if (!path) throw new Error(`chat not found: ${chatId}`);
@@ -372,7 +409,7 @@ export function chatsOps(ctx: RepoContext) {
     await cleanupOrphanAttachments(ctx.vaultDir).catch(() => []);
   }
 
-  return { listChats, getChat, createChat, appendTurn, appendChatCard, dismissLastError, setChatSummary, setChatModel, setChatFavorite, setChatChannel, renameChat, deleteChat, setTurnVariants };
+  return { listChats, getChat, createChat, appendTurn, appendChatCard, dismissLastError, setChatSummary, setChatModel, setChatProject, setChatFavorite, setChatChannel, renameChat, deleteChat, setTurnVariants };
 }
 
 export type ChatsOps = ReturnType<typeof chatsOps>;

@@ -745,6 +745,13 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
               model: model.label,
               provider: cfg.model.provider,
               modelId: cfg.model.model,
+              sessionMode: body.sessionMode === 'code' ? 'code' : 'chat',
+              ...(body.sessionMode === 'code' && typeof body.projectRoot === 'string' && body.projectRoot.trim()
+                ? {
+                    projectRoot: body.projectRoot.trim(),
+                    ...(typeof body.projectName === 'string' && body.projectName.trim() ? { projectName: body.projectName.trim() } : {}),
+                  }
+                : {}),
               ...(surface === 'telegram' ? { channel: 'telegram' } : {}),
             })
             if (viewContext && viewContext.kind !== 'chat') setChatViewContext(chat.id, viewContext)

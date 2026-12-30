@@ -17,7 +17,7 @@ import {
   ArrowLeft, ArrowRight, RotateCw, Home, MessageCircle, MessageCircleDashed, GitBranch,
   ListTodo, Menu, X, ChevronRight, ChevronLeft, ChevronDown, Plus, PanelLeftClose, PanelLeftOpen, Columns2, Shrink,
   File, FileText, Frame, Folder, Search, Plug,
-  MoreVertical, BookOpen, Pencil
+  MoreVertical, BookOpen, Pencil, Code2
 } from 'lucide-react';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { cn } from '@/lib/utils';
@@ -122,6 +122,7 @@ const StaticTabPill = ({ tabId, BAR_H, isDragOver }: any) => {
   const chatConversations = useStore(s => s.chatConversations);
   const activeChatId = useStore(s => s.activeChatId);
   const isTempChat = useChatStore(s => s.mode === 'temp');
+  const chatSurface = useChatStore(s => s.surface);
   const removeTab = useStore(s => s.removeTab);
   const readModeStates = useStore(s => s.readModeStates);
 
@@ -129,7 +130,12 @@ const StaticTabPill = ({ tabId, BAR_H, isDragOver }: any) => {
     if (id === 'dashboard') return { title: 'Home', Icon: resolveEntityTabIcon('dashboard'), entity: undefined as any };
     if (id === 'chat') {
       const ac = chatConversations.find(c => c.id === activeChatId);
-      return { title: isTempChat ? 'Temporary Chat' : (ac?.title || 'Chat'), Icon: resolveEntityTabIcon('chat'), entity: undefined as any };
+      const codeSurface = chatSurface === 'code';
+      return {
+        title: isTempChat ? 'Temporary Chat' : (ac?.title || (codeSurface ? 'Code' : 'Chat')),
+        Icon: codeSurface ? Code2 : resolveEntityTabIcon('chat'),
+        entity: undefined as any,
+      };
     }
     if (id === 'tracker') return { title: 'Tasks', Icon: resolveEntityTabIcon('tracker'), entity: undefined as any };
     if (id === 'plugins') return { title: 'Plugins', Icon: resolveEntityTabIcon('plugins'), entity: undefined as any };
@@ -418,6 +424,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
   const removeTab = useStore(s => s.removeTab);
   const addEntity = useStore(s => s.addEntity);
   const isTempChat = useChatStore(s => s.mode === 'temp');
+  const chatSurface = useChatStore(s => s.surface);
   const isSidebarCollapsed = useStore(s => s.isSidebarCollapsed);
   const toggleSplitView = useStore(s => s.toggleSplitView);
   const selectedSidebarIds = useStore(s => s.selectedSidebarIds);
@@ -846,7 +853,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
 
   const getPath = (id: string | null): any[] => {
     if (!id || id === 'dashboard') return [];
-    if (id === 'chat') return [{ id: 'chat', title: 'Chat', icon: 'MessageCircle' }];
+    if (id === 'chat') return [{ id: 'chat', title: chatSurface === 'code' ? 'Code' : 'Chat', icon: 'MessageCircle' }];
     if (id === 'tracker') return [{ id: 'tracker', title: 'Tasks', icon: 'ListTodo' }];
     if (id === 'plugins') return [{ id: 'plugins', title: 'Plugins', icon: 'Plug' }];
     if (id === 'routines') return [{ id: 'routines', title: 'Routines', icon: 'Clock' }];
@@ -1006,7 +1013,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
 
       {/* Mobile title */}
       <div className="flex md:hidden flex-1 items-center px-1 min-w-0 font-semibold text-sm text-[var(--bone-100)] truncate z-10">
-        {isDashboard ? 'Home' : effectiveHeaderEntityId === 'tracker' ? 'Tasks' : effectiveHeaderEntityId === 'chat' ? 'Chat' :
+        {isDashboard ? 'Home' : effectiveHeaderEntityId === 'tracker' ? 'Tasks' : effectiveHeaderEntityId === 'chat' ? (chatSurface === 'code' ? 'Code' : 'Chat') :
           stripHtml(entities.find(e => e.id === effectiveHeaderEntityId)?.title || '')}
       </div>
 

@@ -1,0 +1,235 @@
+'use client'
+
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Check, Folder, FolderInput, FolderOpen, Inbox, X } from 'lucide-react'
+import { useChatStore } from '@/data/chatStore'
+import { cn } from '@/lib/utils'
+
+export interface ProjectTarget {
+  root: string | null
+  name?: string | null
+}
+
+interface PickFolderResult {
+  canceled: boolean
+  path: string | null
+}
+type PickFolderFn = (opts?: { title?: string; defaultPath?: string }) => Promise<PickFolderResult>
+
+function getPickFolder(): PickFolderFn | undefined {
+  if (typeof window === 'undefined') return undefined
+  const desk = (window as unknown as { flowrDesktop?: { pickFolder?: PickFolderFn } }).flowrDesktop
+  return typeof desk?.pickFolder === 'function' ? desk.pickFolder.bind(desk) : undefined
+}
+
+function projectNameFromPath(root: string): string {
+  return root.trim().split(/[\\/]/).filter(Boolean).pop() || 'Project'
+}
+
+export function projectNameFor(root: string | null | undefined, name?: string | null): string | null {
+  if (!root?.trim()) return null
+  return name?.trim() || projectNameFromPath(root)
+}
+
+/** Flowr-styled project assignment dialog for Code sessions (draft or saved). */
+export function ProjectPickerModal({
+  open,
+  currentRoot,
+  currentName,
+  onClose,
+  onApply,
+}: {
+  open: boolean
+  currentRoot?: string | null
+  currentName?: string | null
+  onClose: () => void
+  onApply: (project: ProjectTarget) => void
+}) {
+  const conversations = useChatStore((s) => s.conversations)
+  const [pathValue, setPathValue] = useState('')
+  const [hasPicker, setHasPicker] = useState(false)
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  const recentProjects = useMemo(() => {
+    const seen = new Map<string, { root: string; name: string; updated: string }>()
+    for (const c of conversations) {
+      if (c.session_mode !== 'code' || !c.project_root) continue
+      const existing = seen.get(c.project_root)
+      if (!existing || (c.updated || '') > existing.updated) {
+        seen.set(c.project_root, {
+          root: c.project_root,
+          name: projectNameFor(c.project_root, c.project_name) || 'Project',
+          updated: c.updated || '',
+        })
+      }
+    }
+    return [...seen.values()].sort((a, b) => b.updated.localeCompare(a.updated))
+  }, [conversations])
+
+  useEffect(() => {
+    if (!open) return
+    setHasPicker(Boolean(getPickFolder()))
+    setPathValue(currentRoot || '')
+    const raf = requestAnimationFrame(() => {
+      inputRef.current?.focus()
+      inputRef.current?.select()
+    })
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      cancelAnimationFrame(raf)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [open, currentRoot, onClose])
+
+  if (!open) return null
+
+  const applyPath = () => {
+    const root = pathValue.trim()
+    if (!root) return
+    onApply({ root, name: projectNameFromPath(root) })
+    onClose()
+  }
+
+  const browse = async () => {
+    const pick = getPickFolder()
+    if (!pick) return
+    try {
+      const res = await pick({ title: 'Choose project folder', defaultPath: pathValue || currentRoot || undefined })
+      if (!res.canceled && res.path) {
+        setPathValue(res.path)
+        inputRef.current?.focus()
+      }
+    } catch {
+      /* picker unavailable — keep the path field editable */
+    }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-[650] flex items-center justify-center bg-black/45 p-5"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Assign project"
+        className="w-full max-w-[520px] overflow-hidden rounded-[16px] border border-[var(--bone-12)] bg-[var(--color-panel)] shadow-[0_24px_64px_rgba(0,0,0,0.45)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-3 border-b border-[var(--bone-8)] px-5 py-4">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 text-[15px] font-medium text-[var(--bone-100)]">
+              <FolderInput className="h-4 w-4 shrink-0 text-[var(--brand-blue)]" strokeWidth={2} />
+              Assign project
+            </div>
+            <p className="mt-1 text-[12.5px] leading-snug text-[var(--bone-60)]">
+              Sessions group under this project folder. Leave it in Unsorted until the project is decided — you can move it anytime.
+            </p>
+          </div>
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={onClose}
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+          >
+            <X className="h-4 w-4" strokeWidth={2} />
+          </button>
+        </div>
+
+        <div className="max-h-[min(58vh,420px)] overflow-y-auto p-3">
+          <button
+            type="button"
+            onClick={() => {
+              onApply({ root: null })
+              onClose()
+            }}
+            className={cn(
+              'flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-left transition-colors hover:bg-[var(--hover-bg)]',
+              !currentRoot && 'bg-[var(--bone-6)]',
+            )}
+          >
+            <Inbox className="h-4 w-4 shrink-0 text-[var(--bone-60)]" strokeWidth={2} />
+            <span className="flex-1 text-[13px] font-medium text-[var(--bone-90)]">Unsorted</span>
+            <span className="text-[11.5px] text-[var(--bone-45)]">No project yet</span>
+            {!currentRoot ? <Check className="h-3.5 w-3.5 shrink-0 text-[var(--brand-blue)]" strokeWidth={2.5} /> : null}
+          </button>
+
+          {recentProjects.length > 0 ? (
+            <div className="mt-2">
+              <div className="px-3 pb-1 pt-2 font-mono text-[10.5px] uppercase tracking-[0.12em] text-[var(--bone-40)]">
+                Projects
+              </div>
+              {recentProjects.map((p) => {
+                const active = currentRoot === p.root
+                return (
+                  <button
+                    key={p.root}
+                    type="button"
+                    onClick={() => {
+                      onApply({ root: p.root, name: p.name })
+                      onClose()
+                    }}
+                    className={cn(
+                      'flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-left transition-colors hover:bg-[var(--hover-bg)]',
+                      active && 'bg-[var(--bone-6)]',
+                    )}
+                  >
+                    <FolderOpen className="h-4 w-4 shrink-0 text-[var(--bone-60)]" strokeWidth={2} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13px] font-medium text-[var(--bone-90)]">{p.name}</span>
+                      <span className="block truncate font-mono text-[11px] text-[var(--bone-45)]">{p.root}</span>
+                    </span>
+                    {active ? <Check className="h-3.5 w-3.5 shrink-0 text-[var(--brand-blue)]" strokeWidth={2.5} /> : null}
+                  </button>
+                )
+              })}
+            </div>
+          ) : null}
+        </div>
+
+        <div className="border-t border-[var(--bone-8)] px-5 py-4">
+          <div className="flex items-center gap-2">
+            <Folder className="h-4 w-4 shrink-0 text-[var(--bone-50)]" strokeWidth={2} />
+            <input
+              ref={inputRef}
+              value={pathValue}
+              onChange={(e) => setPathValue(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  applyPath()
+                }
+              }}
+              placeholder="C:\\path\\to\\repo or /Users/you/project"
+              aria-label="Project folder path"
+              className="min-w-0 flex-1 rounded-[9px] border border-[var(--bone-12)] bg-[var(--bg-input,transparent)] px-3 py-2 font-mono text-[12.5px] text-[var(--bone-90)] outline-none placeholder:text-[var(--bone-35)] focus:border-[var(--brand-blue)]"
+            />
+            {hasPicker ? (
+              <button
+                type="button"
+                onClick={() => void browse()}
+                className="h-9 shrink-0 rounded-[9px] border border-[var(--bone-12)] px-3 text-[12.5px] font-medium text-[var(--bone-80)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+              >
+                Browse
+              </button>
+            ) : null}
+            <button
+              type="button"
+              disabled={!pathValue.trim()}
+              onClick={applyPath}
+              className="h-9 shrink-0 rounded-[9px] bg-[var(--brand-blue)] px-3.5 text-[12.5px] font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Use folder
+            </button>
+          </div>
+          {currentRoot ? (
+            <div className="mt-2 truncate font-mono text-[11px] text-[var(--bone-40)]">Current: {currentRoot}</div>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  )
+}

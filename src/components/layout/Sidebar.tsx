@@ -5,7 +5,9 @@ import { createEmptyInteractivePage } from '@/data/interactivePages';
 import { focusedEntityId } from '@/lib/splitLayout';
 import { requestDelete, requestDeleteChat } from '@/data/deleteActions';
 import { updateAppearance } from '@/data/appearanceSettings';
+import { vaultClient } from '@/data/vaultClient';
 import { useChatStore } from '@/data/chatStore';
+import { ProjectPickerModal, projectNameFor } from '@/components/chat/ProjectPicker';
 import {
   selectSidebarChat,
   openChatInNewTab,
@@ -20,7 +22,7 @@ import type { EntityType, Entity, SidebarSectionId, AppTask } from '@/data/store
 import { getDescendantIds } from '@/data/store.helpers';
 import { getEntityIcon } from '@/data/icons';
 
-import { Search, Home, LayoutDashboard, Star, ChevronRight, ChevronDown, Moon, Plus, ChevronLeft, Folder, Sun, X, FileText, Frame, MoreVertical, GitBranch, Settings, Columns, GripVertical, Activity, ListTodo, ChevronsUpDown, MessageCircle, Calendar, Clock, Trash2, RefreshCw, Pencil, ExternalLink, PanelLeftClose, PanelLeftOpen, Pen, CheckSquare, Settings2, Tag, Inbox, LibraryBig, AppWindow, Send, MousePointerClick, Sparkles } from 'lucide-react';
+import { Search, Home, LayoutDashboard, Star, ChevronRight, ChevronDown, Moon, Plus, ChevronLeft, Folder, Sun, X, FileText, Frame, MoreVertical, GitBranch, Settings, Columns, GripVertical, Activity, ListTodo, ChevronsUpDown, MessageCircle, Calendar, Clock, Trash2, RefreshCw, Pencil, ExternalLink, PanelLeftClose, PanelLeftOpen, Pen, CheckSquare, Settings2, Tag, Inbox, LibraryBig, AppWindow, Send, MousePointerClick, Sparkles, Code2, FolderInput, FolderOpen } from 'lucide-react';
 import { useTheme } from '@/components/ThemeProvider';
 import { Toggle } from '../ui/Toggle';
 import { cn } from '@/lib/utils';
@@ -444,13 +446,18 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
   const splitViewRightId = useStore(state => state.splitViewRightId);
   const splitActiveColumn = useStore(state => state.splitActiveColumn);
   const sidebarTab = useStore(state => state.sidebarTab);
+  const chatSurface = useChatStore(state => state.surface);
   const sidebarSplitLeftId = useStore(state => state.splitViewLeftId);
   const sidebarCtxId = splitViewActive
-    ? (((splitActiveColumn === 'right' ? splitViewRightId : splitViewLeftId) === 'chat') ? 'chat' : 'home')
-    : (sidebarTab === 'chat' ? 'chat' : 'dashboard');
+    ? (((splitActiveColumn === 'right' ? splitViewRightId : splitViewLeftId) === 'chat') ? (chatSurface === 'code' ? 'code' : 'chat') : 'home')
+    : (sidebarTab === 'chat' ? 'chat' : sidebarTab === 'code' ? 'code' : 'dashboard');
   /** The chat view itself is focused (not just the Chat sidebar section being open). */
-  const chatViewFocused = splitViewActive ? sidebarCtxId === 'chat' : activeEntityId === 'chat';
-  const chatSurfaceActive = sidebarCtxId === 'chat' && chatViewFocused;
+  const chatViewFocused = splitViewActive ? (sidebarCtxId === 'chat' || sidebarCtxId === 'code') : activeEntityId === 'chat';
+  const chatSurfaceActive =
+    (sidebarCtxId === 'chat' || sidebarCtxId === 'code') &&
+    chatViewFocused &&
+    chatSurface === (sidebarCtxId === 'code' ? 'code' : 'chat');
+  const isCodeSidebar = sidebarCtxId === 'code';
 
   const toggleSidebar = useStore(state => state.toggleSidebar);
   const toggleSidebarPinned = useStore(state => state.toggleSidebarPinned);
@@ -518,11 +525,44 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
         error_pending: c.error_pending === true,
         branched: !!c.branched_from,
         channel: c.channel,
+        session_mode: c.session_mode === 'code' ? ('code' as const) : ('chat' as const),
+        project_root: c.project_root,
+        project_name: c.project_name,
       })),
     [rawChatConversations],
   );
-  const pinnedChats = React.useMemo(() => chatConversations.filter((c) => c.is_favorite), [chatConversations]);
-  const unpinnedChats = React.useMemo(() => chatConversations.filter((c) => !c.is_favorite), [chatConversations]);
+  const chatConversationsOnly = React.useMemo(() => chatConversations.filter(c => c.session_mode !== 'code'), [chatConversations]);
+  const codeConversations = React.useMemo(() => chatConversations.filter(c => c.session_mode === 'code'), [chatConversations]);
+  const pinnedChats = React.useMemo(() => chatConversationsOnly.filter((c) => c.is_favorite), [chatConversationsOnly]);
+  const unpinnedChats = React.useMemo(() => chatConversationsOnly.filter((c) => !c.is_favorite), [chatConversationsOnly]);
+  const codeProjectGroups = React.useMemo(() => {
+    const map = new Map<string, { root: string; name: string; updated: string; convs: typeof codeConversations }>();
+    const unsorted: typeof codeConversations = [];
+    for (const c of codeConversations) {
+      if (!c.project_root) {
+        unsorted.push(c);
+        continue;
+      }
+      const existing = map.get(c.project_root);
+      const name = projectNameFor(c.project_root, c.project_name) || 'Project';
+      if (!existing) map.set(c.project_root, { root: c.project_root, name, updated: c.updated_at || '', convs: [c] });
+      else {
+        existing.convs.push(c);
+        if ((c.updated_at || '') > existing.updated) {
+          existing.updated = c.updated_at || '';
+          existing.name = name;
+        }
+      }
+    }
+    const projects = [...map.values()]
+      .map((g) => ({
+        ...g,
+        convs: [...g.convs].sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || '')),
+      }))
+      .sort((a, b) => b.updated.localeCompare(a.updated));
+    const sortedUnsorted = [...unsorted].sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''));
+    return { projects, unsorted: sortedUnsorted };
+  }, [codeConversations]);
   const loadChatConversations = useChatStore(state => state.loadConversations);
   const activeChatId = useChatStore(state => state.activeChatId);
   const chatMode = useChatStore(state => state.mode);
@@ -563,6 +603,19 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
   };
   const startNewChat = () => {
     selectSidebarNewChat('new');
+  };
+  const startNewCodeChat = () => {
+    clearSelectedSidebarIds();
+    selectSidebarNewChat('code');
+    useStore.getState().setSidebarTab('code');
+  };
+  const applyProjectFromPicker = (project: { root: string | null; name?: string | null }) => {
+    const id = projectPickerConvId;
+    if (!id) return;
+    void vaultClient
+      .setChatProject(id, { root: project.root, name: project.name })
+      .then(() => useChatStore.getState().loadConversations())
+      .catch(() => useChatStore.getState().loadConversations());
   };
   const deleteChatConversation = (id: string) => {
     void useChatStore.getState().removeChat(id);
@@ -637,6 +690,8 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
   useEscapeClose(chatMenuOpenId !== null, () => setChatMenuOpenId(null));
   useEscapeClose(profilePopupPos !== null, () => setProfilePopupPos(null));
   const [chatCollapsed, setChatCollapsed] = useState<Record<string, boolean>>({});
+  const [codeCollapsed, setCodeCollapsed] = useState<Record<string, boolean>>({});
+  const [projectPickerConvId, setProjectPickerConvId] = useState<string | null>(null);
   const chatEditInputRef = useRef<HTMLInputElement>(null);
   // These previously started false to match the server's render (the /app
   // interior used to be server-rendered, and a mismatch between server and
@@ -1189,7 +1244,10 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                   {/* 1. Main tabs */}
                   <RailButton label="Home" icon={Home} active={eff === 'dashboard'} onClick={() => { selectSidebarMainPage('dashboard'); clearSelectedSidebarIds(); }} />
                   {chatNavVisible && (
-                    <RailButton label="Chat" icon={MessageCircle} active={onChat} onClick={() => { setActiveEntityId('chat', { keepTabs: true }); clearSelectedSidebarIds(); }} />
+                    <RailButton label="Chat" icon={MessageCircle} active={onChat && chatSurface !== 'code'} onClick={() => { clearSelectedSidebarIds(); const st = useStore.getState(); const cs = useChatStore.getState(); st.setSidebarTab('chat'); if (!(st.activeEntityId === 'chat' && cs.surface === 'chat')) { cs.newChat('chat'); st.setActiveEntityId('chat', { keepTabs: true }); } }} />
+                  )}
+                  {chatNavVisible && (
+                    <RailButton label="Code" icon={Code2} active={onChat && chatSurface === 'code'} onClick={() => { clearSelectedSidebarIds(); const st = useStore.getState(); const cs = useChatStore.getState(); st.setSidebarTab('code'); if (!(st.activeEntityId === 'chat' && cs.surface === 'code')) { selectSidebarNewChat('code'); } }} />
                   )}
                   <RailDivider />
                   {/* 2. Main actions of the selected tab */}
@@ -1492,28 +1550,20 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
             data-sidebar-slider=""
             className={cn(
               "relative flex items-center p-[3px] rounded-[10px] no-drag w-full bg-[var(--bone-6)]",
-              chatNavVisible ? "sidebar-tabs-2" : "sidebar-tabs-1"
+              chatNavVisible ? "sidebar-tabs-3" : "sidebar-tabs-1"
             )}
           >
               {/* Sliding Pill — width is a pure % of the strip (no transition), the active pill
                   slides with transform only, so resizing never lags/shrinks the highlight. */}
               {(() => {
-                const mainTabs = chatNavVisible
-                  ? [
-                      { id: 'dashboard', label: 'Home', icon: Home },
-                      { id: 'chat', label: 'Chat', icon: MessageCircle },
-                    ]
-                  : [
-                      { id: 'dashboard', label: 'Home', icon: Home },
-                    ];
-                const numTabs = mainTabs.length;
-                // Pill index must mirror the tab rendering below: Home (index 0, Tasks lives
-                // inside it) and — when visible — Chat (index 1).
+                const numTabs = chatNavVisible ? 3 : 1;
+                // Pill index must mirror the tab rendering below: Home (0, Tasks lives
+                // inside it), Chat (1), and Code (2).
                 const getTabForId = (id: string | null) => {
+                  if (chatNavVisible && id === 'code') return 2;
                   if (chatNavVisible && (id === 'chat' || id === 'brain' || id === 'routines')) return 1;
                   return 0;
                 };
-                const effectiveEntityId = storeHydrated ? activeEntityId : inferredEntityId;
                 // Exactly one pill: mirror the tab render logic (main/left column wins, chat only as fallback).
                 const primaryIdx = getTabForId(sidebarCtxId);
                 const pillW = `calc((100% - 6px) / ${numTabs})`;
@@ -1532,16 +1582,18 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
               })()}
               {(chatNavVisible ? [
                 { id: 'dashboard', label: 'Home', icon: Home },
-                { id: 'chat', label: 'Chat', icon: MessageCircle }
+                { id: 'chat', label: 'Chat', icon: MessageCircle },
+                { id: 'code', label: 'Code', icon: Code2 },
               ] : [
                 { id: 'dashboard', label: 'Home', icon: Home },
               ]).map(tab => {
                 const isActive = (() => {
-                  const tabIndex = tab.id === 'chat' ? 1 : 0;
-                  // Split keeps the column-focus pill; fullscreen uses the independent sidebar
-                  // section tab so header tab focus and sidebar tab never drive each other.
-                  if (splitViewActive) return (sidebarCtxId === 'chat' ? 1 : 0) === tabIndex;
-                  return (sidebarTab === 'chat' ? 1 : 0) === tabIndex;
+                  if (splitViewActive) {
+                    if (tab.id === 'code') return sidebarCtxId === 'code';
+                    if (tab.id === 'chat') return sidebarCtxId === 'chat';
+                    return sidebarCtxId === 'dashboard';
+                  }
+                  return sidebarTab === (tab.id === 'code' ? 'code' : tab.id === 'chat' ? 'chat' : 'home');
                 })();
                 return (
                   <SidebarMainTab
@@ -1559,9 +1611,12 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                             : st.splitViewRightId === 'chat'
                               ? 'right'
                               : null;
-                        if (tab.id === 'chat') {
+                        if (tab.id === 'chat' || tab.id === 'code') {
                           const target = chatCol ?? (st.splitChatSide === 'left' ? 'left' : 'right');
                           useStore.getState().setSplitActiveColumn(target);
+                          if (tab.id === 'code' && useChatStore.getState().mode === 'new') {
+                            useChatStore.getState().setDraftSurface('code');
+                          }
                         } else {
                           const target =
                             chatCol === 'left' ? 'right' : chatCol === 'right' ? 'left' : st.splitActiveColumn;
@@ -1572,7 +1627,19 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                       }
                       // Fullscreen experiment: sidebar tabs only switch the sidebar section;
                       // they do not change the focused header tab (and vice versa).
-                      useStore.getState().setSidebarTab(tab.id === 'chat' ? 'chat' : 'home');
+                      const nextTab = tab.id === 'chat' ? 'chat' : tab.id === 'code' ? 'code' : 'home';
+                      useStore.getState().setSidebarTab(nextTab);
+                      // If the main view is already a chat surface, Chat/Code tabs switch the
+                      // visible surface (draft when the current session belongs to the other one).
+                      // From Home the slider only switches the sidebar section, as before.
+                      const stNow = useStore.getState();
+                      const csNow = useChatStore.getState();
+                      if (stNow.activeEntityId === 'chat' && (tab.id === 'chat' || tab.id === 'code')) {
+                        const want = tab.id === 'code' ? 'code' : 'chat';
+                        if (csNow.surface !== want) csNow.newChat(want);
+                      } else if (stNow.activeEntityId === 'chat' && csNow.mode === 'new') {
+                        csNow.setDraftSurface(tab.id === 'code' ? 'code' : 'chat');
+                      }
                       clearSelectedSidebarIds();
                     }}
                   />
@@ -1592,7 +1659,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
             <div className="flex-1 min-h-0" />
           ) : (
             <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-              {(sidebarCtxId === 'chat') ? (
+              {(sidebarCtxId === 'chat' || sidebarCtxId === 'code') ? (
                 <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
                   <div className="flex flex-col gap-[1px] px-[10px] pt-1.5 pb-0 shrink-0">
                     {(() => {
@@ -1605,7 +1672,8 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                     <button
                       onClick={() => {
                         clearSelectedSidebarIds();
-                        startNewChat();
+                        if (isCodeSidebar) startNewCodeChat();
+                        else startNewChat();
                       }}
                       className={cn(
                         "sidebar-item-row flex items-center w-full cursor-pointer select-none rounded-[8px] pl-[10px] pr-[4px] h-8 group border border-transparent",
@@ -1615,10 +1683,17 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                       )}
                     >
                       <div className="w-[16px] shrink-0 flex items-center justify-center">
-                        <Plus strokeWidth={2} className="w-[18px] h-[18px]" />
+                        {isCodeSidebar ? (
+                          <Code2 strokeWidth={2} className="w-[18px] h-[18px]" />
+                        ) : (
+                          <Plus strokeWidth={2} className="w-[18px] h-[18px]" />
+                        )}
                       </div>
-                      <span className="ml-[7px] flex-1 text-left text-[15px] tracking-wide">New Chat</span>
+                      <span className="ml-[7px] flex-1 text-left text-[15px] tracking-wide">
+                        {isCodeSidebar ? 'New Code Session' : 'New Chat'}
+                      </span>
                     </button>
+                    {!isCodeSidebar && (<>
                     <button
                       data-tour-id="brain-toggle"
                       onClick={() => {
@@ -1667,6 +1742,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                         Routines
                       </span>
                     </button>
+                    </>)}
                         </>
                       );
                     })()}
@@ -1727,7 +1803,92 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                         </svg>
                       </a>
                     </div>
-                  ) : (
+                  ) : isCodeSidebar ? (
+                      <ScrollArea innerRef={chatScrollRef} onScroll={onScroll} className="px-[10px] pt-2 pb-4 flex flex-col gap-[1px]">
+                        <div
+                          onClick={(e) => {
+                            if ((e.target as HTMLElement).closest('.sidebar-item-row') === null && selectedSidebarIds.length > 0) {
+                              clearSelectedSidebarIds();
+                            }
+                          }}
+                          className="flex-1 flex flex-col gap-[1px]"
+                        >
+                          {isChatHistoryLoading ? (
+                            <div className="space-y-2 mt-2">
+                              <Skeleton className="h-2 w-12 rounded-sm bg-[var(--bone-5)] mb-4 ml-3" />
+                              {[1, 2, 3, 4, 5].map(i => (
+                                <div key={i} className="flex items-center gap-3 py-1 px-2">
+                                  <Skeleton className="h-4 flex-1 rounded-md bg-[var(--bone-5)]" />
+                                  <Skeleton className="w-[18px] h-[18px] rounded-md bg-[var(--bone-5)] shrink-0" />
+                                </div>
+                              ))}
+                            </div>
+                          ) : codeProjectGroups.projects.length === 0 && codeProjectGroups.unsorted.length === 0 ? (
+                            <p className="text-xs text-muted-foreground/60 text-center pt-8">No code sessions yet</p>
+                          ) : null}
+                          {codeProjectGroups.projects.map((proj) => {
+                            const collapsed = codeCollapsed[proj.root] ?? false;
+                            return (
+                              <div key={proj.root} className="flex flex-col gap-[1px]">
+                                <div
+                                  onClick={() => setCodeCollapsed(prev => ({ ...prev, [proj.root]: !prev[proj.root] }))}
+                                  title={proj.root}
+                                  className="pl-[10px] pr-[4px] py-0 flex items-center justify-between group cursor-pointer select-none rounded-[8px] h-8 text-[var(--bone-30)]"
+                                >
+                                  <div className="flex items-center gap-[6px] min-w-0 group/header-label">
+                                    <FolderOpen strokeWidth={2} className="w-[14px] h-[14px] shrink-0 text-[var(--bone-35)]" />
+                                    <span className="truncate text-[12px] font-ui-label font-medium tracking-wide text-[var(--bone-45)] group-hover/header-label:text-[var(--bone-100)] transition-colors duration-75">{proj.name}</span>
+                                    <span className="shrink-0 font-mono text-[10.5px] leading-none text-[var(--bone-30)]">{proj.convs.length}</span>
+                                    <ChevronDown
+                                      strokeWidth={2}
+                                      className={cn(
+                                        "w-[16px] h-[16px] text-[var(--bone-30)] opacity-0 group-hover:opacity-100 transition-opacity duration-75",
+                                        collapsed ? "-rotate-90" : "rotate-0"
+                                      )}
+                                    />
+                                  </div>
+                                </div>
+                                <div className={cn("grid transition-all duration-100 ease-out", !collapsed ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0")}>
+                                  <div className="overflow-hidden flex flex-col gap-[1px]">
+                                    {proj.convs.map(conv => renderChatRow(conv))}
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                          {codeProjectGroups.unsorted.length > 0 && (() => {
+                            const key = '__unsorted__';
+                            const collapsed = codeCollapsed[key] ?? false;
+                            return (
+                              <div className="flex flex-col gap-[1px]">
+                                <div
+                                  onClick={() => setCodeCollapsed(prev => ({ ...prev, [key]: !prev[key] }))}
+                                  className="pl-[10px] pr-[4px] py-0 flex items-center justify-between group cursor-pointer select-none rounded-[8px] h-8 text-[var(--bone-30)]"
+                                >
+                                  <div className="flex items-center gap-[6px] min-w-0 group/header-label">
+                                    <Inbox strokeWidth={2} className="w-[14px] h-[14px] shrink-0 text-[var(--bone-35)]" />
+                                    <span className="text-[12px] font-ui-label font-medium tracking-wide text-[var(--bone-45)] group-hover/header-label:text-[var(--bone-100)] transition-colors duration-75">Unsorted</span>
+                                    <span className="shrink-0 font-mono text-[10.5px] leading-none text-[var(--bone-30)]">{codeProjectGroups.unsorted.length}</span>
+                                    <ChevronDown
+                                      strokeWidth={2}
+                                      className={cn(
+                                        "w-[16px] h-[16px] text-[var(--bone-30)] opacity-0 group-hover:opacity-100 transition-opacity duration-75",
+                                        collapsed ? "-rotate-90" : "rotate-0"
+                                      )}
+                                    />
+                                  </div>
+                                </div>
+                                <div className={cn("grid transition-all duration-100 ease-out", !collapsed ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0")}>
+                                  <div className="overflow-hidden flex flex-col gap-[1px]">
+                                    {codeProjectGroups.unsorted.map(conv => renderChatRow(conv))}
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })()}
+                        </div>
+                      </ScrollArea>
+                    ) : (
                     <ScrollArea innerRef={chatScrollRef} onScroll={onScroll} className="px-[10px] pt-2 pb-4 flex flex-col gap-[1px]">
                     <div
                       onClick={(e) => {
@@ -1804,7 +1965,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                             </div>
                           ))}
                         </div>
-                      ) : chatConversations.length === 0 && (
+                      ) : chatConversationsOnly.length === 0 && (
                         <p className="text-xs text-muted-foreground/60 text-center pt-8">No conversations yet</p>
                       )}
                     </div>
@@ -2432,6 +2593,18 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
               <Star strokeWidth={2} className="w-[18px] h-[18px] shrink-0" />
               {chatConversations.find(c => c.id === chatMenuOpenId)?.is_favorite ? 'Unpin' : 'Pin to sidebar'}
             </button>
+            {(chatConversations.find(c => c.id === chatMenuOpenId)?.session_mode === 'code') && (
+              <button
+                onClick={() => {
+                  if (chatMenuOpenId) setProjectPickerConvId(chatMenuOpenId);
+                  setChatMenuOpenId(null);
+                }}
+                className="popup-item"
+              >
+                <FolderInput strokeWidth={2} className="w-[18px] h-[18px] shrink-0" />
+                Move to project…
+              </button>
+            )}
             <button
               onClick={() => { if (chatMenuOpenId) { setChatEditingId(chatMenuOpenId); setChatEditTitle(chatConversations.find(c => c.id === chatMenuOpenId)?.title ?? ''); } setChatMenuOpenId(null); }}
               className="popup-item"
@@ -2463,6 +2636,13 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
           </div>
         </>
       )}
+      <ProjectPickerModal
+        open={!!projectPickerConvId}
+        currentRoot={chatConversations.find(c => c.id === projectPickerConvId)?.project_root ?? null}
+        currentName={chatConversations.find(c => c.id === projectPickerConvId)?.project_name ?? null}
+        onClose={() => setProjectPickerConvId(null)}
+        onApply={applyProjectFromPicker}
+      />
       {newPagePresence.mounted && newPagePresence.value && (
         <div
           className="fixed z-[300] flowr-menu min-w-[196px]"

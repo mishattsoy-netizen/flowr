@@ -432,7 +432,7 @@ export function selectSidebarMainPage(pageId: string): void {
 }
 
 /** Sidebar New chat / Temporary chat: replace the focused replaceable tab with a draft. */
-export function selectSidebarNewChat(kind: 'new' | 'temp'): void {
+export function selectSidebarNewChat(kind: 'new' | 'temp' | 'code'): void {
   const st = useStore.getState()
   const cs = useChatStore.getState()
   const draftKey = kind === 'temp' ? 'temp' : 'new'
@@ -451,10 +451,10 @@ export function selectSidebarNewChat(kind: 'new' | 'temp'): void {
       swapHeaderKey(chatHeaderKey(focused.id), chatHeaderKey(draftKey))
     }
     if (kind === 'temp') cs.startTempChat()
-    else cs.newChat()
+    else cs.newChat(kind === 'code' ? 'code' : 'chat')
     useStore.getState().setActiveEntityId('chat', { keepTabs: true })
     useStore.getState().setSplitActiveColumn(col)
-    return
+    return;
   }
 
   if (st.activeEntityId === 'chat') {
@@ -474,7 +474,7 @@ export function selectSidebarNewChat(kind: 'new' | 'temp'): void {
     swapHeaderKey(docHeaderKey(st.activeEntityId), chatHeaderKey(draftKey))
   }
   if (kind === 'temp') cs.startTempChat()
-  else cs.newChat()
+  else cs.newChat(kind === 'code' ? 'code' : 'chat')
   useStore.getState().setActiveEntityId('chat', { keepTabs: true })
   useStore.setState({ activeTabId: null })
 }

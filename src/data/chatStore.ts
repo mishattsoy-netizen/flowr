@@ -323,6 +323,7 @@ export function chatSettingsFromConfig(raw: unknown): ChatDisplaySettings {
 }
 
 export type ChatMode = 'new' | 'temp' | 'chat'
+export type ChatSurface = 'chat' | 'code'
 
 export interface ChatNotice {
   kind: 'error' | 'info'
@@ -370,6 +371,11 @@ export interface ChatState {
   conversationsLoading: boolean
   activeChatId: string | null
   mode: ChatMode
+  /** Top-level surface shown by ChatPage: ordinary vault Chat or the Code workspace. */
+  surface: ChatSurface
+  /** Draft project assignment for an unsaved Code session (editable until first message, then persisted). */
+  draftProjectRoot: string | null
+  draftProjectName: string | null
   messages: UiMessage[]
   isStreaming: boolean
   isCompressing: boolean
@@ -408,9 +414,13 @@ export interface ChatState {
   /** Apply an external vault SSE event for `chats/*.md` (deleted/renamed/edited on disk). */
   applyChatFileEvent: (e: ChatFileEvent) => void
   loadModelLabel: () => Promise<void>
-  newChat: () => void
+  newChat: (surface?: ChatSurface) => void
   startTempChat: () => void
   openChat: (id: string) => Promise<void>
+  /** Switch an empty draft between Chat and Code; saved chats keep their session_mode. */
+  setDraftSurface: (surface: ChatSurface) => void
+  /** Assign/move the draft or active Code session to a project folder; root:null = Unsorted. */
+  setActiveProject: (project: { root: string | null; name?: string | null }) => Promise<void>
   send: (prompt: string, opts?: SendOptions) => Promise<void>
   stop: () => void
   /** Stop a specific chat's turn even when it is not the open one (sidebar activity island). */
@@ -1168,6 +1178,9 @@ export const useChatStore = create<ChatState>()((set, get) => {
     conversationsLoading: false,
     activeChatId: null,
     mode: 'new',
+    surface: 'chat',
+    draftProjectRoot: null,
+    draftProjectName: null,
     messages: [],
     isStreaming: false,
     isCompressing: false,
@@ -1274,10 +1287,11 @@ export const useChatStore = create<ChatState>()((set, get) => {
       }
     },
 
-    newChat: () => {
+    newChat: (surface) => {
       openChatSeq += 1
       useChatSwitchStore.getState().setPendingActiveId(null)
       const st = get()
+      const nextSurface = surface ?? st.surface
       const oldKey = chatSessionKey(st)
       const oldSess = st.sessions[oldKey]
       // Keep a streaming background chat alive when you start/view another chat.
@@ -1285,6 +1299,9 @@ export const useChatStore = create<ChatState>()((set, get) => {
       set({
         mode: 'new',
         activeChatId: null,
+        surface: nextSurface,
+        draftProjectRoot: null,
+        draftProjectName: null,
         messages: [],
         isStreaming: false,
         notice: null,
@@ -1296,6 +1313,38 @@ export const useChatStore = create<ChatState>()((set, get) => {
         agentPreset: readStoredPreset(chatPresetStorageKey('new', null)),
         approvalOverride: null,
       })
+    },
+
+    setDraftSurface: (surface) => {
+      const st = get()
+      if (st.mode !== 'new' || st.surface === surface) return
+      set({
+        surface,
+        ...(surface === 'chat' ? { draftProjectRoot: null, draftProjectName: null } : {}),
+      })
+    },
+
+    setActiveProject: async (project) => {
+      const st = get()
+      const root = project.root?.trim() || null
+      const name = root ? (project.name?.trim() || root.split(/[\\/]/).filter(Boolean).pop() || 'Project') : null
+      if (st.mode !== 'chat' || !st.activeChatId) {
+        set({ draftProjectRoot: root, draftProjectName: name })
+        return
+      }
+      const id = st.activeChatId
+      const withProject = (c: ChatSummary): ChatSummary => {
+        const { project_root: _oldRoot, project_name: _oldName, ...rest } = c
+        return root ? { ...rest, project_root: root, project_name: name ?? 'Project' } : rest
+      }
+      const before = st.conversations
+      set({ conversations: before.map((c) => (c.id === id ? withProject(c) : c)) })
+      try {
+        const updated = await vaultClient.setChatProject(id, { root, name })
+        set((cur) => ({ conversations: cur.conversations.map((c) => (c.id === id ? updated : c)) }))
+      } catch (e) {
+        set({ conversations: before, notice: { kind: 'error', text: e instanceof Error ? e.message : String(e) } })
+      }
     },
 
     startTempChat: () => {
@@ -1316,6 +1365,9 @@ export const useChatStore = create<ChatState>()((set, get) => {
       set({
         mode: 'temp',
         activeChatId: null,
+        surface: 'chat',
+        draftProjectRoot: null,
+        draftProjectName: null,
         messages: [],
         isStreaming: false,
         notice: null,
@@ -1395,6 +1447,9 @@ export const useChatStore = create<ChatState>()((set, get) => {
         set({
           mode: 'chat',
           activeChatId: id,
+          surface: conv?.session_mode === 'code' ? 'code' : 'chat',
+          draftProjectRoot: null,
+          draftProjectName: null,
           messages: restored,
           isStreaming: liveSess.isStreaming,
           notice: null,
@@ -1431,6 +1486,9 @@ export const useChatStore = create<ChatState>()((set, get) => {
         set({
           mode: 'chat',
           activeChatId: id,
+          surface: chat.session_mode === 'code' ? 'code' : 'chat',
+          draftProjectRoot: null,
+          draftProjectName: null,
           messages: loadedMsgs,
           isStreaming: false,
           notice: null,
@@ -1589,6 +1647,14 @@ export const useChatStore = create<ChatState>()((set, get) => {
             ...(s.approvalOverride ? { approvalMode: s.approvalOverride } : {}),
             ...(opts?.attachments?.length ? { attachments: opts.attachments.map((a) => ({ id: a.id })) } : {}),
             ...(currentChatId ? { chatId: currentChatId } : {}),
+            ...(s.mode === 'new' && s.surface === 'code'
+              ? {
+                  sessionMode: 'code',
+                  ...(s.draftProjectRoot
+                    ? { projectRoot: s.draftProjectRoot, ...(s.draftProjectName ? { projectName: s.draftProjectName } : {}) }
+                    : {}),
+                }
+              : {}),
             ...(s.mode === 'temp' ? { isTempChat: true, history } : {}),
           }),
         })

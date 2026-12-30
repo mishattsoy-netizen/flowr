@@ -35,12 +35,25 @@ export async function PATCH(req: Request, ctx: IdContext): Promise<Response> {
   if (!svc) return noVault();
   const { id } = await ctx.params;
   try {
-    const body = await readJson<{ title?: string; favorite?: boolean; model?: { provider?: string; model?: string; label?: string } }>(req);
+    const body = await readJson<{
+      title?: string;
+      favorite?: boolean;
+      model?: { provider?: string; model?: string; label?: string };
+      projectRoot?: string | null;
+      projectName?: string | null;
+    }>(req);
     const hasFavorite = body.favorite !== undefined;
     const hasTitle = typeof body.title === 'string' && body.title.trim().length > 0;
     const hasModel = body.model !== undefined;
-    if (!hasFavorite && !hasTitle && !hasModel) return fail(400, 'title, favorite or model is required');
+    const hasProject = body.projectRoot !== undefined || body.projectName !== undefined;
+    if (!hasFavorite && !hasTitle && !hasModel && !hasProject) return fail(400, 'title, favorite, model or project is required');
     if (hasFavorite && typeof body.favorite !== 'boolean') return fail(400, 'favorite must be a boolean');
+    if (body.projectRoot !== undefined && body.projectRoot !== null && typeof body.projectRoot !== 'string') {
+      return fail(400, 'projectRoot must be a string or null');
+    }
+    if (body.projectName !== undefined && body.projectName !== null && typeof body.projectName !== 'string') {
+      return fail(400, 'projectName must be a string or null');
+    }
     if (hasModel) {
       const m = body.model;
       if (!m || typeof m.provider !== 'string' || typeof m.model !== 'string' || !m.provider.trim() || !m.model.trim()) {
@@ -58,6 +71,12 @@ export async function PATCH(req: Request, ctx: IdContext): Promise<Response> {
       });
     }
     if (hasFavorite) chat = await svc.repo.setChatFavorite(id, body.favorite as boolean);
+    if (hasProject) {
+      const root = typeof body.projectRoot === 'string' && body.projectRoot.trim() ? body.projectRoot.trim() : null;
+      chat = await svc.repo.setChatProject(id, root
+        ? { root, name: typeof body.projectName === 'string' && body.projectName.trim() ? body.projectName.trim() : undefined }
+        : { root: null });
+    }
     return ok(chat);
   } catch (err) {
     return fromError(err);

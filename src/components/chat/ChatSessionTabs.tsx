@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTabPreview } from '@/components/layout/TabPreview'
 import { usePopupLayer } from '@/components/ui/menu';
 import { createPortal } from 'react-dom'
-import { ChevronDown, GitBranch, MessageCircle, MessageCircleDashed, Plus, X, type LucideIcon } from 'lucide-react'
+import { ChevronDown, GitBranch, MessageCircle, MessageCircleDashed, Plus, X, Code2, type LucideIcon } from 'lucide-react'
 import { cn, stripHtml } from '@/lib/utils'
 import { useChatStore, type ChatSessionState } from '@/data/chatStore'
 import { useChatTabsStore } from '@/data/chatTabsStore'
@@ -31,6 +31,7 @@ export interface SessionTab {
   active: boolean
   dot: SessionDot | null
   branched?: boolean
+  sessionMode?: 'chat' | 'code'
 }
 
 
@@ -116,6 +117,7 @@ export function useChatSessionTabs(): { visible: boolean; tabs: SessionTab[] } {
   const pendingActiveId = useChatSwitchStore((s) => s.pendingActiveId)
   const shownActiveChatId = pendingActiveId ?? activeChatId
   const mode = useChatStore((s) => s.mode)
+  const surface = useChatStore((s) => s.surface)
   const sessions = useChatStore((s) => s.sessions)
   const openIds = useChatTabsStore((s) => s.openIds)
   const hydrated = useChatTabsStore((s) => s.hydrated)
@@ -158,6 +160,7 @@ export function useChatSessionTabs(): { visible: boolean; tabs: SessionTab[] } {
         active,
         dot: dotFor(conv, sessions[conv.id], interrupted.has(conv.id)),
         branched: !!conv.branched_from,
+        sessionMode: conv.session_mode === 'code' ? 'code' : 'chat',
       })
     }
     for (const id of openIds) {
@@ -177,6 +180,7 @@ export function useChatSessionTabs(): { visible: boolean; tabs: SessionTab[] } {
         active: true,
         dot: conv ? dotFor(conv, sessions[conv.id], interrupted.has(conv.id)) : null,
         branched: !!conv?.branched_from,
+        sessionMode: conv?.session_mode === 'code' ? 'code' : 'chat',
       })
     }
     // Sessions picked from the sidebar are viewed without becoming header tabs — only chats
@@ -186,9 +190,16 @@ export function useChatSessionTabs(): { visible: boolean; tabs: SessionTab[] } {
     // flashing and shifting the strip.
     if (!pendingActiveId) {
       if (mode === 'temp') {
-        list.push({ key: 'temp', kind: 'temp', title: 'Temporary chat', active: true, dot: dotFor(undefined, sessions['temp'], false) })
+        list.push({ key: 'temp', kind: 'temp', title: 'Temporary chat', active: true, dot: dotFor(undefined, sessions['temp'], false), sessionMode: 'chat' })
       } else if (mode === 'new') {
-        list.push({ key: 'new', kind: 'new', title: 'New chat', active: true, dot: dotFor(undefined, sessions['new'], false) })
+        list.push({
+          key: 'new',
+          kind: 'new',
+          title: surface === 'code' ? 'New code' : 'New chat',
+          active: true,
+          dot: dotFor(undefined, sessions['new'], false),
+          sessionMode: surface === 'code' ? 'code' : 'chat',
+        })
       }
     }
     // Follow the unified header order for chats too — including draft/temp tabs — so a dragged
@@ -199,7 +210,7 @@ export function useChatSessionTabs(): { visible: boolean; tabs: SessionTab[] } {
       .filter((id): id is string => !!id)
     const ordered = orderedKeys.map((k) => byKey.get(k)).filter((t): t is SessionTab => !!t)
     return ordered.length === list.length ? ordered : list
-  }, [openIds, conversations, shownActiveChatId, mode, sessions, interrupted, headerTabOrder, pendingActiveId])
+  }, [openIds, conversations, shownActiveChatId, mode, surface, sessions, interrupted, headerTabOrder, pendingActiveId])
 
   useEffect(() => {
     if (pendingActiveId && activeChatId === pendingActiveId) {
@@ -335,7 +346,7 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
     },
   })
 
-  const iconFor = (tab: SessionTab): LucideIcon => (tab.kind === 'temp' ? MessageCircleDashed : entityTypeIcon('chat'))
+  const iconFor = (tab: SessionTab): LucideIcon => (tab.kind === 'temp' ? MessageCircleDashed : tab.sessionMode === 'code' ? Code2 : entityTypeIcon('chat'))
 
   const openMenu = (e: React.MouseEvent) => {
     e.stopPropagation()
