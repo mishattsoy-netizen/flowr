@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { File as FileIcon, FileText, Frame, Folder, Globe, MessageCircle } from 'lucide-react'
+import { File as FileIcon, FileText, Frame, Folder, Globe, MessageCircle, MousePointerClick } from 'lucide-react'
 import { useStore } from '@/data/store'
 import { useCanvasEngine } from '@/data/canvasEngine'
 import { useChatStore, fetchChatPreview, type ChatPreviewData } from '@/data/chatStore'
 import { NoteBlockPreview, CanvasMiniPreview } from '@/components/preview/ContentPreview'
+import { vaultClient } from '@/data/vaultClient'
 
 /**
  * Hover preview for an unfocused tab (note, canvas, browser, file / preview).
@@ -211,10 +212,11 @@ function TabPreviewPortal({ target, left, top }: { target: TabPreviewTarget; lef
   } else if (target.kind === 'entity') {
     const entity = entities.find((e) => e.id === target.id)
     const isCanvas = entity?.type === 'canvas'
+    const isPage = entity?.type === 'page'
     const title = entity?.title || target.title || 'Untitled'
     const parent = entity?.parentId ? entities.find((e) => e.id === entity.parentId) : null
     const location = parent?.title || 'Unsorted'
-    const Icon = parent ? Folder : isCanvas ? Frame : FileText
+    const Icon = parent ? Folder : isCanvas ? Frame : isPage ? MousePointerClick : FileText
     if (entity) {
       card = (
         <StatCard
@@ -225,6 +227,8 @@ function TabPreviewPortal({ target, left, top }: { target: TabPreviewTarget; lef
         >
           {isCanvas ? (
             <CanvasTabPreview canvasId={entity.id} />
+          ) : isPage ? (
+            <PageTabPreview pageId={entity.id} />
           ) : (
             <NoteBlockPreview
               blocks={(Array.isArray(entity.content) ? entity.content : []).filter(
@@ -238,7 +242,7 @@ function TabPreviewPortal({ target, left, top }: { target: TabPreviewTarget; lef
       card = (
         <StatCard
           icon={<FileText className="h-3.5 w-3.5 shrink-0 text-[var(--bone-35)]" strokeWidth={2} />}
-          label={isCanvas ? 'Design page' : 'Note'}
+          label={isCanvas ? 'Design page' : isPage ? 'Interactive' : 'Note'}
           title={title}
         >
           <span className="text-[12px] italic text-[var(--bone-35)]">No preview available</span>
@@ -311,4 +315,77 @@ function TabPreviewPortal({ target, left, top }: { target: TabPreviewTarget; lef
 function CanvasTabPreview({ canvasId }: { canvasId: string }) {
   const blocks = useCanvasEngine(canvasId, (s) => s.blocks)
   return <CanvasMiniPreview canvasBlocks={blocks} />
+}
+
+// Interactive pages live as HTML documents in the vault; cache the fetched HTML per hover.
+const PAGE_PREVIEW_CACHE = new Map<string, string | null>()
+
+/** Tab preview for an interactive page — a scaled, non-interactive snapshot in a sandboxed iframe. */
+function PageTabPreview({ pageId }: { pageId: string }) {
+  const [code, setCode] = useState<string | null | undefined>(() =>
+    PAGE_PREVIEW_CACHE.has(pageId) ? PAGE_PREVIEW_CACHE.get(pageId) : undefined,
+  )
+  const wrapRef = useRef<HTMLDivElement>(null)
+  const [scale, setScale] = useState(0.32)
+
+  useEffect(() => {
+    if (PAGE_PREVIEW_CACHE.has(pageId)) {
+      setCode(PAGE_PREVIEW_CACHE.get(pageId) ?? null)
+      return
+    }
+    let alive = true
+    void vaultClient
+      .getPage(pageId)
+      .then((page) => {
+        const html = page?.code || null
+        PAGE_PREVIEW_CACHE.set(pageId, html)
+        if (alive) setCode(html)
+      })
+      .catch(() => {
+        PAGE_PREVIEW_CACHE.set(pageId, null)
+        if (alive) setCode(null)
+      })
+    return () => {
+      alive = false
+    }
+  }, [pageId])
+
+  useEffect(() => {
+    const el = wrapRef.current
+    if (!el) return
+    const update = () => setScale(Math.max(0.1, el.clientWidth / 780))
+    update()
+    const ro = new ResizeObserver(update)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [code])
+
+  if (code === undefined) {
+    return <div className="h-full w-full animate-pulse rounded-[8px] bg-[var(--bone-4)]" />
+  }
+  if (!code) {
+    return <span className="text-[12px] italic text-[var(--bone-35)]">No preview available</span>
+  }
+  return (
+    <div ref={wrapRef} className="relative h-full w-full overflow-hidden rounded-[8px] bg-white">
+      <iframe
+        title=""
+        aria-hidden="true"
+        tabIndex={-1}
+        srcDoc={code}
+        sandbox="allow-scripts"
+        loading="lazy"
+        scrolling="no"
+        style={{
+          width: 780,
+          height: 1200,
+          border: 0,
+          transform: `scale(${scale})`,
+          transformOrigin: '0 0',
+          pointerEvents: 'none',
+          background: '#fff',
+        }}
+      />
+    </div>
+  )
 }
