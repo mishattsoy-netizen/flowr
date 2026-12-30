@@ -100,6 +100,8 @@ interface ComposerProps {
   onCompress: () => void
   /** Bump to focus the textarea (e.g. after picking a starter prompt). */
   focusSignal?: number
+  /** Optional control under the message bar on the left (Code project location). */
+  underBarLeft?: React.ReactNode
 }
 
 const PROVIDER_LABEL: Record<string, string> = {
@@ -1126,9 +1128,14 @@ export function Composer(props: ComposerProps) {
         </div>
       </div>
 
-      {/* Under the bar: context ring + model · effort */}
-      <div className="mt-1.5 flex items-center justify-end gap-0.5">
-        <div className="flex min-w-0 items-center gap-0.5">
+      {/* Under the bar: project location on the left (Code), context ring + model · effort on the right */}
+      <div className="mt-1.5 flex items-center justify-between gap-2">
+        {props.underBarLeft ? (
+          <div className="flex min-w-0 items-center gap-1">{props.underBarLeft}</div>
+        ) : (
+          <div className="min-w-0 flex-1" />
+        )}
+        <div className="flex min-w-0 shrink-0 items-center gap-0.5">
         <ContextRing
           usage={props.usage}
           estimateTokens={props.estimateTokens}

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Check, Folder, FolderInput, FolderOpen, Inbox, X } from 'lucide-react'
+import { Check, ChevronDown, Folder, FolderInput, FolderOpen, Inbox, X } from 'lucide-react'
 import { useChatStore } from '@/data/chatStore'
 import { cn } from '@/lib/utils'
 
@@ -29,6 +29,30 @@ function projectNameFromPath(root: string): string {
 export function projectNameFor(root: string | null | undefined, name?: string | null): string | null {
   if (!root?.trim()) return null
   return name?.trim() || projectNameFromPath(root)
+}
+
+/** Composer-under-bar project/location trigger for Code sessions. Same footprint as the model picker,
+ * but with a quiet idle fill and a hover fill (never a bright outline). */
+export function ProjectPickerButton({
+  name,
+  onClick,
+}: {
+  name?: string | null
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={`Project location: ${name || 'Unsorted'}`}
+      data-code-project-picker
+      className="inline-flex h-8 max-w-[260px] items-center gap-1.5 rounded-[8px] bg-[var(--bone-6)] px-2 text-[14px] font-medium tracking-wide text-[var(--bone-80)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)] focus-visible:bg-[var(--bone-10)] focus-visible:text-[var(--bone-100)] focus-visible:outline-none"
+    >
+      <Folder className="h-4 w-4 shrink-0 text-[var(--bone-50)]" strokeWidth={2} />
+      <span className="truncate">{name || 'Unsorted'}</span>
+      <ChevronDown className="h-3 w-3 shrink-0 opacity-60" strokeWidth={2} />
+    </button>
+  )
 }
 
 /** Flowr-styled project assignment dialog for Code sessions (draft or saved). */
@@ -119,7 +143,7 @@ export function ProjectPickerModal({
         className="w-full max-w-[520px] overflow-hidden rounded-[16px] border border-[var(--bone-12)] bg-[var(--color-panel)] shadow-[0_24px_64px_rgba(0,0,0,0.45)]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-[var(--bone-8)] px-5 py-4">
+        <div className="flex items-start justify-between gap-3 border-b border-[var(--bone-10)] px-5 py-4">
           <div className="min-w-0">
             <div className="flex items-center gap-2 text-[15px] font-medium text-[var(--bone-100)]">
               <FolderInput className="h-4 w-4 shrink-0 text-[var(--brand-blue)]" strokeWidth={2} />
@@ -190,7 +214,7 @@ export function ProjectPickerModal({
           ) : null}
         </div>
 
-        <div className="border-t border-[var(--bone-8)] px-5 py-4">
+        <div className="border-t border-[var(--bone-10)] px-5 py-4">
           <div className="flex items-center gap-2">
             <Folder className="h-4 w-4 shrink-0 text-[var(--bone-50)]" strokeWidth={2} />
             <input

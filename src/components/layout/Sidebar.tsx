@@ -1866,7 +1866,6 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                                   className="pl-[10px] pr-[4px] py-0 flex items-center justify-between group cursor-pointer select-none rounded-[8px] h-8 text-[var(--bone-30)]"
                                 >
                                   <div className="flex items-center gap-[6px] min-w-0 group/header-label">
-                                    <Inbox strokeWidth={2} className="w-[14px] h-[14px] shrink-0 text-[var(--bone-35)]" />
                                     <span className="text-[12px] font-ui-label font-medium tracking-wide text-[var(--bone-45)] group-hover/header-label:text-[var(--bone-100)] transition-colors duration-75">Unsorted</span>
                                     <span className="shrink-0 font-mono text-[10.5px] leading-none text-[var(--bone-30)]">{codeProjectGroups.unsorted.length}</span>
                                     <ChevronDown

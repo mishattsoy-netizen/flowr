@@ -205,7 +205,7 @@ export function MediaViewerModal() {
               className={cn(
                 "group w-11 h-11 rounded-full border flex items-center justify-center transition-all duration-200 shadow-none",
                 showDrawer 
-                  ? "bg-[var(--bone-100)] border-[var(--bone-100)] text-[var(--app-background)]" 
+                  ? "bg-[var(--bone-100)] border-[var(--brand-blue)] text-[var(--app-background)]" 
                   : "border-[var(--bone-10)] bg-[var(--sys-color)] text-[var(--bone-100)] hover:border-[var(--bone-30)] hover:bg-[var(--card-bg)]"
               )}
             >

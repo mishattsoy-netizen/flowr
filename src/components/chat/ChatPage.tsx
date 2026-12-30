@@ -16,7 +16,6 @@ import {
   Check,
   ChevronRight,
   Code2,
-  Folder,
   Pencil,
   RotateCcw,
   Copy,
@@ -67,7 +66,7 @@ import { useComposerDraft } from '@/data/composerDraft'
 import { useStore } from '@/data/store'
 import { DEFAULT_CONTEXT_WINDOW, formatTokens, freshTokensOf } from '@/lib/chat/meter'
 import { StepsBlock } from './StepsBlock'
-import { ProjectPickerModal, projectNameFor } from './ProjectPicker'
+import { ProjectPickerButton, ProjectPickerModal, projectNameFor } from './ProjectPicker'
 import { WidgetBlock } from './WidgetBlock'
 import { ChangedFilesStrip } from './ChangedFilesStrip'
 import { CodeSteps } from './CodeSteps'
@@ -307,11 +306,31 @@ const NEW_CHAT_STARTERS: ChatStarter[] = [
   },
 ]
 
-const CODE_STARTERS: ChatStarter[] = [
-  { icon: Code2, label: 'Explore the codebase', prompt: 'Explore this project and explain how it is structured.' },
-  { icon: AlertCircle, label: 'Find and fix a bug', prompt: 'Find and fix a bug in this project. Inspect the code first and tell me what you find.' },
-  { icon: GitBranch, label: 'Review my changes', prompt: 'Review my current uncommitted changes and point out risks.' },
-  { icon: PenLine, label: 'Add a feature', prompt: 'Help me add a feature to this project.' },
+const CODE_STARTERS: { icon: typeof Code2; label: string; hint: string; prompt: string }[] = [
+  {
+    icon: Code2,
+    label: 'Explore the codebase',
+    hint: 'Map structure, entry points and key files',
+    prompt: 'Explore this project and explain how it is structured.',
+  },
+  {
+    icon: AlertCircle,
+    label: 'Find and fix a bug',
+    hint: 'Inspect the failure path before editing',
+    prompt: 'Find and fix a bug in this project. Inspect the code first and tell me what you find.',
+  },
+  {
+    icon: GitBranch,
+    label: 'Review my changes',
+    hint: 'Check the working diff for risks',
+    prompt: 'Review my current uncommitted changes and point out risks.',
+  },
+  {
+    icon: PenLine,
+    label: 'Add a feature',
+    hint: 'Plan touch points, then implement',
+    prompt: 'Help me add a feature to this project.',
+  },
 ]
 
 const TEMP_CHAT_STARTERS: ChatStarter[] = [
@@ -362,7 +381,7 @@ function StarterSuggestions({
 
 function CodeStarterSuggestions({ onPick }: { onPick: (prompt: string) => void }) {
   return (
-    <div className="flex flex-col items-start gap-0.5" role="group" aria-label="Suggested code prompts">
+    <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2" role="group" aria-label="Suggested code prompts">
       {CODE_STARTERS.map((s) => {
         const Icon = s.icon
         return (
@@ -370,10 +389,15 @@ function CodeStarterSuggestions({ onPick }: { onPick: (prompt: string) => void }
             key={s.label}
             type="button"
             onClick={() => onPick(s.prompt)}
-            className="inline-flex items-center gap-3 rounded-[10px] px-3 py-2 text-left text-[14px] font-normal tracking-wide text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+            className="group flex items-start gap-3 rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] px-3.5 py-3 text-left transition-colors hover:bg-[var(--surface-nested)]"
           >
-            <Icon className="h-[17px] w-[17px] shrink-0 opacity-75" strokeWidth={1.8} />
-            <span>{s.label}</span>
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] bg-[var(--bone-6)] text-[var(--bone-50)] transition-colors group-hover:text-[var(--bone-90)]">
+              <Icon className="h-[15px] w-[15px]" strokeWidth={2} />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[13px] font-medium leading-snug text-[var(--bone-90)]">{s.label}</span>
+              <span className="mt-0.5 block text-[11.5px] leading-snug text-[var(--bone-45)]">{s.hint}</span>
+            </span>
           </button>
         )
       })}
@@ -1656,6 +1680,9 @@ export default function ChatPage() {
     : (draftProjectRoot ? (projectNameFor(draftProjectRoot, draftProjectName) ?? 'Project') : null)
   const codeTurnCount = messages.filter((m) => m.role === 'user' && !m.hidden).length
   const codeStepCount = messages.reduce((n, m) => n + (m.tools?.length ?? 0), 0)
+  const codeConversations = conversations.filter((c) => c.session_mode === 'code')
+  const codeSessionCount = codeConversations.length
+  const codeProjectCount = new Set(codeConversations.map((c) => c.project_root).filter(Boolean)).size
   const branchedFrom = activeConv?.branched_from ?? null
   const [editingId, setEditingId] = useState<string | null>(null)
   const startEdit = useCallback((id: string) => setEditingId(id), [])
@@ -1767,10 +1794,11 @@ export default function ChatPage() {
   const splitViewRightId = useStore((s) => s.splitViewRightId)
   const sidebarTab = useStore((s) => s.sidebarTab)
   const splitActiveColumn = useStore((s) => s.splitActiveColumn)
-  /** The sidebar is currently listing chats (= chat history) → don't show a second history button in the header. */
-  const sidebarShowsChats = splitViewActive
-    ? (splitActiveColumn === 'right' ? splitViewRightId : splitViewLeftId) === 'chat'
-    : sidebarTab === 'chat'
+  /** The sidebar is listing chats or Code sessions (= history) → don't show a second history button. */
+  const sidebarHistoryContext = splitViewActive
+    ? (splitActiveColumn === 'right' ? splitViewRightId : splitViewLeftId)
+    : sidebarTab
+  const sidebarShowsChats = sidebarHistoryContext === 'chat' || sidebarHistoryContext === 'code'
   useEffect(() => {
     if (sidebarShowsChats) setHistoryOpen(false)
   }, [sidebarShowsChats])
@@ -2048,6 +2076,16 @@ export default function ChatPage() {
       window={contextWindow ?? DEFAULT_CONTEXT_WINDOW}
       onCompress={() => void compress()}
       focusSignal={composerFocus}
+      underBarLeft={
+        isCodeSurface ? (
+          <Tooltip content={activeProjectRoot || 'Choose a project folder'} delay={400}>
+            <ProjectPickerButton
+              name={activeProjectName}
+              onClick={() => setProjectPickerOpen(true)}
+            />
+          </Tooltip>
+        ) : undefined
+      }
     />
     {notice ? (
       <div className="mx-auto mb-2 w-full max-w-[800px] px-7">
@@ -2153,19 +2191,6 @@ export default function ChatPage() {
               anchorRef={historyBtnRef}
               onClose={() => setHistoryOpen(false)}
             />
-          ) : null}
-          {isCodeSurface && !searchOpen ? (
-            <Tooltip content={activeProjectRoot || 'Assign a project folder'} delay={400}>
-              <button
-                type="button"
-                onClick={() => setProjectPickerOpen(true)}
-                className="inline-flex h-8 max-w-[240px] items-center gap-1.5 rounded-[8px] px-3 text-[13px] font-medium text-[var(--bone-90)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] focus-visible:bg-[var(--hover-bg)] focus-visible:outline-none"
-              >
-                <Folder className="h-4 w-4 shrink-0 text-[var(--bone-60)]" strokeWidth={2} />
-                <span className="truncate">{activeProjectName || 'Unsorted'}</span>
-                <ChevronDown className="h-3 w-3 shrink-0 opacity-60" strokeWidth={2} />
-              </button>
-            </Tooltip>
           ) : null}
           {branchedFrom && !searchOpen && !splitViewActive ? (
             <Tooltip content={`Branch of “${branchedFrom.title}” — open the original chat`} delay={400} ignoreSuppression>
@@ -2274,31 +2299,54 @@ export default function ChatPage() {
           }}
         >
         {empty ? isCodeSurface ? (
-          <div className="relative flex min-h-full flex-col items-center justify-center px-0 pb-14 pt-6">
-            <div className="flex w-full flex-col items-center">
-              <div className="flex flex-col items-center px-7 text-center">
-                <div className="flex items-center justify-center gap-3">
-                  <AIAvatar className="h-8 w-8" />
-                  <h1 className="font-display text-[38px] font-normal leading-tight tracking-tight text-[var(--bone-100)]">
-                    What are we building?
+          <div
+            className="relative flex min-h-full flex-col px-7 pb-10"
+            style={{ paddingTop: headerPad + headerRowH + 20 }}
+          >
+            <div className="mx-auto flex w-full max-w-[920px] flex-1 flex-col">
+              <div className="flex flex-wrap items-end justify-between gap-4">
+                <div className="min-w-0">
+                  <div className="inline-flex items-center gap-2 font-mono text-[11px] tracking-[0.08em] text-[var(--bone-45)]">
+                    <Code2 className="h-3.5 w-3.5" strokeWidth={2} />
+                    flowr / code
+                  </div>
+                  <h1 className="mt-2.5 font-mono text-[28px] font-medium leading-tight tracking-[-0.035em] text-[var(--bone-100)]">
+                    What should this workspace do?
                   </h1>
+                  <p className="mt-2 max-w-[560px] text-[13.5px] leading-relaxed text-[var(--bone-50)]">
+                    Point Flowr at a project folder, then explore, edit and verify with your local shell.
+                  </p>
+                </div>
+                <div className="inline-flex h-8 items-center gap-2 rounded-[8px] bg-[var(--bone-6)] px-3 font-mono text-[11px] text-[var(--bone-60)]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#22C55E]" aria-hidden="true" />
+                  local workspace
                 </div>
               </div>
-              <div className="mt-5 flex justify-center px-7">
-                <Tooltip content={activeProjectRoot || 'Choose a project folder'} delay={400}>
-                  <button
-                    type="button"
-                    onClick={() => setProjectPickerOpen(true)}
-                    className="inline-flex h-8 max-w-[360px] items-center gap-2 rounded-full border border-[var(--bone-10)] bg-[var(--surface-card)] pl-3 pr-2.5 text-[13px] text-[var(--bone-70)] transition-colors hover:border-[var(--bone-20)] hover:bg-[var(--surface-hover)] hover:text-[var(--bone-100)]"
+
+              <div className="mt-6 grid grid-cols-2 gap-2.5 md:grid-cols-4">
+                {[
+                  { label: 'Projects', value: codeProjectCount, hint: 'assigned folders' },
+                  { label: 'Code sessions', value: codeSessionCount, hint: 'all time' },
+                  { label: 'Turns', value: codeTurnCount, hint: 'this session' },
+                  { label: 'Tool steps', value: codeStepCount, hint: 'this session' },
+                ].map((stat) => (
+                  <div
+                    key={stat.label}
+                    className="rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] px-3.5 py-3"
                   >
-                    <Folder className="h-3.5 w-3.5 shrink-0 text-[var(--bone-50)]" strokeWidth={2} />
-                    <span className="truncate font-medium text-[var(--bone-90)]">{activeProjectName || 'Unsorted'}</span>
-                    <ChevronDown className="h-3 w-3 shrink-0 opacity-50" strokeWidth={2} />
-                  </button>
-                </Tooltip>
+                    <div className="font-mono text-[10.5px] tracking-[0.10em] text-[var(--bone-45)]">{stat.label}</div>
+                    <div className="mt-2 font-mono text-[22px] font-medium leading-none tabular-nums text-[var(--bone-90)]">
+                      {stat.value}
+                    </div>
+                    <div className="mt-1.5 font-mono text-[10.5px] text-[var(--bone-40)]">{stat.hint}</div>
+                  </div>
+                ))}
               </div>
-              <div className="mt-7 w-full">{composer}</div>
-              <div className="mx-auto -mt-2 w-full max-w-[800px] px-7">
+
+              <div className="mt-7">
+                <div className="mb-2.5 font-mono text-[11px] tracking-[0.08em] text-[var(--bone-45)]">
+                  Start with a task
+                </div>
                 <CodeStarterSuggestions onPick={pickStarter} />
               </div>
             </div>
@@ -2419,17 +2467,13 @@ export default function ChatPage() {
         ) : null}
       </div>
 
-      {/* Composer — on the empty landing it sits inside the centered hero above */}
+      {/* Composer — on the empty landing it sits inside the centered hero above; Code docks it to the bottom */}
       {!empty && isCodeSurface ? (
-        <div className="relative z-10 mx-auto flex w-full max-w-[740px] items-center justify-between gap-3 px-7 pb-1.5 text-[11.5px] text-[var(--bone-40)]">
-          <span className="inline-flex min-w-0 items-center gap-1.5">
-            <Folder className="h-3 w-3 shrink-0" strokeWidth={2} />
-            <span className="truncate">{activeProjectName || 'Unsorted'}</span>
-          </span>
-          <span className="shrink-0 tabular-nums">{codeTurnCount} turns · {codeStepCount} steps</span>
+        <div className="relative z-10 mx-auto flex w-full max-w-[800px] items-center justify-end gap-3 px-7 pb-1.5 text-[11.5px] text-[var(--bone-40)]">
+          <span className="shrink-0 font-mono tabular-nums">{codeTurnCount} turns · {codeStepCount} steps</span>
         </div>
       ) : null}
-      {!empty ? composer : null}
+      {!empty || isCodeSurface ? composer : null}
       <ProjectPickerModal
         open={projectPickerOpen && isCodeSurface}
         currentRoot={activeProjectRoot}
