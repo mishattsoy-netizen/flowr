@@ -55,6 +55,24 @@ describe('treeToEntities', () => {
     expect(entities).toHaveLength(6);
     expect(new Set(entities.map((e) => e.sortOrder)).size).toBe(6);
   });
+
+  it('uses real per-file edited times so notes, canvases and pages sort together by recency', () => {
+    // Regression: every entry used to get the same `now`, so "recently edited" left canvases and
+    // interactive pages mixed with notes at arbitrary positions.
+    const stamped: TreeEntry[] = [
+      { path: 'notes/Flowr', parent: 'notes', kind: 'folder', id: null, title: 'Flowr', updated: 500 },
+      { path: 'notes/Flowr/a.md', parent: 'notes/Flowr', kind: 'note', id: 'n_aaaaaaaa', title: 'Note A', updated: 100 },
+      { path: 'notes/Flowr/c.flowr.json', parent: 'notes/Flowr', kind: 'canvas', id: 'c_cccccccc', title: 'Canvas C', updated: 400 },
+      { path: 'notes/Flowr/p.page.html', parent: 'notes/Flowr', kind: 'page', id: 'p_pppppppp', title: 'Page P', updated: 300 },
+    ];
+    const entities = treeToEntities(stamped, 9999);
+    expect(byId(entities).get('n_aaaaaaaa')!.lastModified).toBe(100);
+    expect(byId(entities).get('c_cccccccc')!.lastModified).toBe(400);
+    expect(byId(entities).get('p_pppppppp')!.lastModified).toBe(300);
+    expect(byId(entities).get('folder:notes/Flowr')!.lastModified).toBe(500);
+    const recent = [...entities].sort((a, b) => b.lastModified - a.lastModified).map((e) => e.type);
+    expect(recent).toEqual(['folder', 'canvas', 'page', 'note']);
+  });
 });
 
 describe('parentPathOf / folderPathOf', () => {

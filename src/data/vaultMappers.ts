@@ -71,6 +71,16 @@ export function treeToEntities(tree: TreeEntry[], now: number = Date.now()): Ent
       });
     }
   }
+  // Real per-file edited times from the vault index so "recently edited" sorting interleaves
+  // notes, canvases and interactive pages properly — every entry used to get the same `now`.
+  const updatedByPath = new Map<string, number>();
+  for (const t of tree) if (typeof t.updated === 'number' && t.updated > 0) updatedByPath.set(t.path, t.updated);
+  if (updatedByPath.size) {
+    for (const e of out) {
+      const u = e.filePath ? updatedByPath.get(e.filePath) : undefined;
+      if (u) e.lastModified = u;
+    }
+  }
   return out;
 }
 

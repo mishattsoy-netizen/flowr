@@ -262,9 +262,20 @@ export function notesOps(ctx: RepoContext) {
     const folderPaths = new Set(entries.map((e) => e.path));
     for (const d of docs) {
       if (!d.path.startsWith('notes/') || folderPaths.has(d.path)) continue;
-      entries.push({ path: d.path, parent: relDirname(d.path), kind: d.kind as 'note' | 'canvas' | 'page', id: d.id, title: d.title });
+      entries.push({ path: d.path, parent: relDirname(d.path), kind: d.kind as 'note' | 'canvas' | 'page', id: d.id, title: d.title, updated: d.updated || d.mtime || undefined });
     }
-    return entries.sort((a, b) => a.path.localeCompare(b.path));
+    // Folders report the newest edited descendant so "recently edited" sorting is meaningful for them.
+    const updatedByPath = new Map<string, number>();
+    for (const e of entries) if (e.kind !== 'folder' && e.updated) updatedByPath.set(e.path, e.updated);
+    for (const folder of entries) {
+      if (folder.kind !== 'folder') continue;
+      let newest = 0;
+      const prefix = `${folder.path}/`;
+      for (const [p, u] of updatedByPath) if (p.startsWith(prefix) && u > newest) newest = u;
+      if (newest) folder.updated = newest;
+    }
+    // Tie-break identical timestamps by path so the order is stable, not arbitrary.
+    return entries.sort((a, b) => (b.updated ?? 0) - (a.updated ?? 0) || a.path.localeCompare(b.path));
   }
 
   function normalizeVaultFolder(input: string): string {

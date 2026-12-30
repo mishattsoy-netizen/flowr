@@ -94,6 +94,8 @@ export interface TreeEntry {
   kind: 'folder' | 'note' | 'canvas' | 'page';
   id: string | null;
   title: string;
+  /** Last-edited time (epoch ms) from the vault index; folders carry their newest descendant's time. */
+  updated?: number;
 }
 
 export interface PageEntity {
