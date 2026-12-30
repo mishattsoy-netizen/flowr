@@ -175,17 +175,7 @@ export function ProjectPickerMenu({
       className="flowr-menu pointer-events-auto fixed z-[300] w-[332px] overflow-hidden [-webkit-app-region:no-drag]"
       style={{ ...popup.style, '--popup-origin': popup.side === 'above' ? 'bottom left' : 'top left' } as React.CSSProperties}
     >
-      <div className="px-2 pb-1 pt-2">
-        <div className="flex items-center justify-between gap-2 px-1">
-          <span className="flowr-menu-label">Project location</span>
-          <span className="shrink-0 font-mono text-[10px] text-[var(--bone-35)]">
-            {recentProjects.length > 0 ? `${recentProjects.length} recent` : 'no recents yet'}
-          </span>
-        </div>
-        <div className="mt-1 truncate px-1 font-mono text-[10.5px] text-[var(--bone-40)]">
-          {currentRoot || 'Unsorted — no project folder'}
-        </div>
-      </div>
+      <div className="flowr-menu-label">Location</div>
       <div className="flowr-menu-divider" />
 
       <div className="flowr-menu-scroll max-h-[min(48vh,320px)] overflow-y-auto py-1">
