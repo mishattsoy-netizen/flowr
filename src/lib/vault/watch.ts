@@ -92,9 +92,18 @@ export function createVaultWatcher(deps: {
     }
   }
 
-  function handleRemove(rel: string) {
+  async function handleRemove(rel: string) {
     const norm = rel.replace(/\\/g, '/');
     if (isIgnored(norm) || writer.wasWrittenByApp(norm)) return;
+    // Atomic saves (tmp + rename, other editors, the design agent's tools) look like unlink+add on
+    // some watchers. If the path is still on disk it was replaced, not deleted — re-index it. Never
+    // drop a live doc from the index on an unlink we aren't sure about: a stale index makes the
+    // board vanish from the tree and the app's next PATCH fail with "not found".
+    const stillThere = await fs
+      .stat(path.join(vaultDir, norm))
+      .then((s) => s.isFile())
+      .catch(() => false);
+    if (stillThere) return handleFile(norm);
     const rec = index.findByPath(norm);
     if (rec) index.removeDoc(rec.id);
     emit({ type: 'file_removed', path: norm, id: rec?.id ?? null, kind: fileKindFor(norm) });
@@ -102,8 +111,8 @@ export function createVaultWatcher(deps: {
 
   watcher.on('add', (p: string) => void handleFile(p));
   watcher.on('change', (p: string) => void handleFile(p));
-  watcher.on('unlink', (p: string) => handleRemove(p));
-  watcher.on('unlinkDir', (p: string) => handleRemove(p));
+  watcher.on('unlink', (p: string) => void handleRemove(p));
+  watcher.on('unlinkDir', (p: string) => void handleRemove(p));
   watcher.on('error', (err: unknown) => console.error('[vault watcher]', err));
 
   return {

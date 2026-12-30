@@ -7,6 +7,7 @@ import { createVaultWriter, type VaultWriter } from './writer';
 import { createVaultWatcher, type VaultEvent } from './watch';
 import { serializeMd } from './frontmatter';
 import { NoteFrontmatter } from './schemas';
+import { createRepo, initVault } from './repo';
 
 let vaultDir: string;
 let index: VaultIndex;
@@ -68,6 +69,44 @@ describe('createVaultWatcher', () => {
     await writer.write('notes/via-writer.md', noteMd('n_self', 'Self write', 'own body'));
     await sleep(500);
     expect(events.filter((e) => e.path.includes('via-writer'))).toEqual([]);
+  });
+
+  it('keeps a canvas indexed across repeated app saves (rename echo must not drop it)', async () => {
+    // Reproduces the app flow: repo writes a canvas (atomic tmp + rename), watcher sees the disk
+    // events. On Windows the replace can look like unlink(+add); the doc must stay indexed so the
+    // tree keeps listing the board and the next save (inspector flush / undo) does not 404.
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'flowr-echo-'));
+    await initVault(dir);
+    const repo = createRepo(dir, { watch: true, debounceMs: 5 });
+    try {
+      const created = await repo.createCanvas({ title: 'Echo Board' });
+      await sleep(250);
+      const page = { id: `${created.id}:page-1`, name: 'Page 1', shapes: [], bindings: [] };
+      await repo.updateCanvas(created.id, { pages: [{ ...page, name: 'First edit' }] });
+      await sleep(300);
+      // Second save = undo-like write back to the original scene.
+      await repo.updateCanvas(created.id, { pages: [{ ...page, name: 'Undone' }] });
+      await sleep(300);
+      const tree = await repo.listTree();
+      expect(tree.some((t) => t.id === created.id && t.kind === 'canvas')).toBe(true);
+      const ent = await repo.getEntity(created.id);
+      expect(ent && 'scene' in ent ? ent.scene.pages[0].name : null).toBe('Undone');
+      expect(JSON.parse(await fs.readFile(path.join(dir, created.path), 'utf8')).scene.pages[0].name).toBe('Undone');
+    } finally {
+      await repo.close();
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('re-indexes a file replaced atomically by an external writer instead of removing it', async () => {
+    await writeRaw('notes/atomic.md', noteMd('n_atomic', 'Original', 'first body words'));
+    await waitFor(() => index.findByPath('notes/atomic.md')?.id === 'n_atomic');
+    // External atomic save: temp file in the same folder, then rename over the target.
+    const tmp = abs('notes/atomic.md.tmp-ext1234');
+    await fs.writeFile(tmp, noteMd('n_atomic', 'Replaced', 'second body tokens'), 'utf8');
+    await fs.rename(tmp, abs('notes/atomic.md'));
+    await waitFor(() => index.search('tokens').some((h) => h.id === 'n_atomic'));
+    expect(index.findByPath('notes/atomic.md')).toEqual({ id: 'n_atomic', kind: 'note', broken: false });
   });
 
   it('emits file_changed and indexes an external write', async () => {

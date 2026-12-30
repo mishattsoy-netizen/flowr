@@ -77,6 +77,21 @@ describe('createVaultWriter', () => {
     await w.close();
   });
 
+  it('wasWrittenByApp is true from the moment a write is queued (covers the rename window)', async () => {
+    const dir2 = await fs.mkdtemp(path.join(os.tmpdir(), 'flowr-writer-queue-'));
+    try {
+      const w = createVaultWriter(dir2, { debounceMs: 60 });
+      const pending = w.write('x.md', 'queued');
+      // Before the debounce fires and long before the rename happens on disk:
+      expect(w.wasWrittenByApp('x.md')).toBe(true);
+      await pending;
+      expect(w.wasWrittenByApp('x.md')).toBe(true);
+      await w.close();
+    } finally {
+      await fs.rm(dir2, { recursive: true, force: true });
+    }
+  });
+
   it('wasWrittenByApp is true right after a write, false for unknown paths', async () => {
     const w = createVaultWriter(vaultDir, { debounceMs: 5 });
     expect(w.wasWrittenByApp('x.md')).toBe(false);

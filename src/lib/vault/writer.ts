@@ -136,6 +136,10 @@ export function createVaultWriter(vaultDir: string, opts: { debounceMs?: number 
 
     const run = (async () => {
       try {
+        // Remember the path as "written by the app" BEFORE the disk operation starts: an atomic
+        // replace (tmp + rename) can surface as an unlink/add pair on Windows watchers *while*
+        // the rename is happening — before any post-write bookkeeping would have run.
+        writeTimes.set(st.rel, Date.now());
         if (content !== null) {
           if (st.rel === 'flowr.yaml') await backupFile(root, 'flowr.yaml', 'config').catch(() => null);
           await atomicWrite(st.abs, content);
@@ -183,6 +187,8 @@ export function createVaultWriter(vaultDir: string, opts: { debounceMs?: number 
     st.content = content;
     st.remove = remove;
     st.trash = trash;
+    // Self-echo suppression covers the whole life of the write (queued → debounce → rename).
+    writeTimes.set(rel, Date.now());
     const promise = new Promise<void>((resolve, reject) => {
       st.waiters.push({ resolve, reject });
     });
