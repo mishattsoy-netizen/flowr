@@ -10,7 +10,7 @@ const GROUPS: { title: string; items: [string, string][] }[] = [
     items: [
       ['V', 'Select'], ['H', 'Pan'], ['R', 'Rectangle'], ['O', 'Ellipse'], ['D', 'Diamond'],
       ['A', 'Arrow'], ['L', 'Line'], ['P', 'Draw'], ['N', 'Sticky note'], ['T', 'Text'],
-      ['I', 'Image'], ['F', 'Section'], ['E', 'Eraser'], ['Q', 'Tool lock'],
+      ['I', 'Media'], ['F', 'Section'], ['K', 'Scale'], ['Q', 'Tool lock'],
     ],
   },
   {

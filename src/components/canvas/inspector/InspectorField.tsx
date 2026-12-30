@@ -119,9 +119,9 @@ export function InspectorField({
       <div
         data-inspector-field={label}
         className={cn(
-          'flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-[var(--radius-small)] border border-transparent px-2 transition-colors',
-          scrubbing ? 'bg-[var(--bone-10)]' : 'bg-[var(--sys-color)] [&:not(:focus-within)]:hover:bg-[var(--hover-bg)]',
-          'focus-within:border-[var(--brand-blue)] focus-within:bg-[var(--sys-color)]',
+          'flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-[var(--radius-small)] border px-2 transition-colors',
+          scrubbing ? 'border-[var(--brand-blue)] bg-[var(--card-bg)]' : 'border-[var(--bone-10)] bg-[var(--card-bg)] [&:not(:focus-within)]:hover:bg-[var(--hover-bg)]',
+          'focus-within:border-[var(--brand-blue)] focus-within:bg-[var(--card-bg)]',
           disabled && 'pointer-events-none opacity-40',
           className,
         )}
@@ -130,7 +130,7 @@ export function InspectorField({
           <span
             onPointerDown={startScrub}
             className={cn(
-              'flex shrink-0 select-none items-center justify-center text-[10px] leading-none text-[var(--bone-45)] transition-colors',
+              'flex shrink-0 select-none items-center justify-center text-[10px] leading-none text-[var(--bone-50)] transition-colors',
               scrubbing ? 'text-[var(--brand-blue)]' : 'cursor-ew-resize hover:text-[var(--bone-100)] active:text-[var(--brand-blue)]',
             )}
           >
@@ -174,7 +174,7 @@ export function InspectorField({
             }
           }}
           className={cn(
-            'm-0 w-full min-w-0 border-none bg-transparent p-0 text-[11px] outline-none',
+            'm-0 w-full min-w-0 border-none bg-transparent p-0 text-[11.5px] outline-none',
             'text-[var(--bone-90)] placeholder:text-[var(--bone-35)] focus:text-[var(--bone-100)]',
           )}
         />

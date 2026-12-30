@@ -221,10 +221,17 @@ export function CanvasBlock({ block, activeTool, viewport, isSelected, selectedI
     const canMove = activeTool === 'move' || activeTool === 'select';
     const isAlreadySelected = selectedIds?.has(block.id) ?? false;
     const isDeep = e.metaKey || e.ctrlKey;
-    if (!isInput && canMove && (!isAlreadySelected || block.groupId || isDeep)) {
+    // Scale tool (S7): clicks only select the layer (no drag); scaling happens on the overlay handles.
+    const scaleTool = activeTool === 'scale';
+    const canSelect = canMove || scaleTool;
+    if (!isInput && canSelect && (!isAlreadySelected || block.groupId || isDeep)) {
       onSelect?.(block.id, e.shiftKey, isDeep ? { deep: true } : undefined);
     }
 
+    if (scaleTool) {
+      if (!isInput) e.stopPropagation();
+      return;
+    }
     if (!canMove) return;
     if (e.button !== 0) return;
 
@@ -764,7 +771,7 @@ export function CanvasBlock({ block, activeTool, viewport, isSelected, selectedI
           edge handles (n/e/s/w) don't make sense for them and are hidden. Bound labels are
           never independently resizable — they size themselves from the container + content. */}
       {!isBoundLabel && !isEditing && (() => {
-        const showHandles = ((isSelected && (!selectedIds || selectedIds.size <= 1)) || isResizing) && !bindHighlight;
+        const showHandles = ((isSelected && (!selectedIds || selectedIds.size <= 1)) || isResizing) && !bindHighlight && activeTool !== 'scale';
         return (
           <div
             className={cn(

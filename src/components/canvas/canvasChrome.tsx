@@ -43,7 +43,7 @@ export function ChromeButton({
       <button
         type="button"
         aria-label={label}
-        aria-pressed={ariaPressed}
+        aria-pressed={ariaPressed ?? (active ? true : undefined)}
         aria-haspopup={ariaHasPopup ? 'menu' : undefined}
         aria-expanded={ariaHasPopup ? ariaExpanded : undefined}
         disabled={disabled}
@@ -51,8 +51,8 @@ export function ChromeButton({
         className={cn(
           'flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] cursor-pointer transition-colors duration-100',
           active
-            ? 'bg-[var(--tone-blue-soft)] text-[var(--brand-blue)] hover:bg-[var(--tone-blue-soft)] hover:text-[var(--brand-blue)]'
-            : 'text-[var(--bone-100)] opacity-70 hover:bg-[var(--hover-bg)] hover:opacity-100',
+            ? 'bg-[var(--brand-blue)] text-[var(--bone-100)] hover:bg-[var(--brand-blue)] hover:text-[var(--bone-100)]'
+            : 'text-[var(--bone-70)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]',
           disabled && 'cursor-default disabled:opacity-35 hover:bg-transparent',
           className,
         )}
@@ -198,7 +198,7 @@ export function LinkEditPopover({ initial, onSave, onClose }: {
           if (e.key === 'Enter') onSave(value);
           if (e.key === 'Escape') onClose();
         }}
-        className="h-8 w-[220px] rounded-[8px] border border-[var(--bone-12)] bg-[var(--sys-color)] px-2 text-[12.5px] text-[var(--bone-90)] outline-none focus:border-[var(--brand-blue)]"
+        className="h-8 w-[220px] rounded-[8px] border border-[var(--bone-12)] bg-[var(--card-bg)] px-2 text-[12.5px] text-[var(--bone-90)] outline-none focus:border-[var(--brand-blue)]"
       />
       <button
         type="button"

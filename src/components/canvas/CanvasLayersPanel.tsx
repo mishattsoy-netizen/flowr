@@ -942,7 +942,7 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, onSelectRan
               isDraggingThis && !isDragOverlay
               ? "opacity-20"
               : isDragOverlay
-                ? "bg-[var(--app-dark)] shadow-md border border-[var(--bone-10)] !mx-0 w-[240px]"
+                ? "bg-[var(--card-bg)] shadow-md border border-[var(--bone-10)] !mx-0 w-[240px]"
                 : isSelected
                   ? "bg-[var(--tone-blue-soft)] font-medium"
                   : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]",
@@ -975,7 +975,7 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, onSelectRan
               {isBeingEdited ? (
                 <input
                   autoFocus
-                  className="w-full h-5 bg-[var(--sys-color)] text-[var(--bone-100)] text-[11px] px-1.5 rounded-[var(--radius-small)] border border-[var(--brand-blue)] outline-none font-normal"
+                  className="w-full h-5 bg-[var(--card-bg)] text-[var(--bone-100)] text-[11px] px-1.5 rounded-[var(--radius-small)] border border-[var(--brand-blue)] outline-none font-normal"
                   value={editingName}
                   onChange={(e) => setEditingName(e.target.value)}
                   onBlur={commitRename}
@@ -1100,7 +1100,7 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, onSelectRan
               isDraggingGroup && !isDragOverlay
               ? "opacity-20"
               : isDragOverlay
-                ? "bg-[var(--app-dark)] shadow-md border border-[var(--bone-10)] !mx-0 w-[240px]"
+                ? "bg-[var(--card-bg)] shadow-md border border-[var(--bone-10)] !mx-0 w-[240px]"
                 : isGroupSelected
                   ? "bg-[var(--tone-blue-soft)] font-medium"
                   : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]",

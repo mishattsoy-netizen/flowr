@@ -78,15 +78,15 @@ export function CanvasPagesMenu({ pages, activePageId, onSwitch, onAdd, onRename
         aria-expanded={open}
         onClick={() => { setOpen((v) => !v); setEditingId(null); }}
         onPointerDown={(e) => e.stopPropagation()}
-        className="flex h-[30px] items-center gap-1.5 rounded-[9px] border border-[var(--bone-12)] bg-panel px-2.5 text-[12px] font-medium text-[var(--bone-100)] shadow-[0_2px_8px_rgba(0,0,0,0.12)] transition-colors duration-150 hover:border-[var(--brand-blue)] cursor-pointer"
+        className="flex h-7 w-full min-w-0 items-center gap-1.5 rounded-[6px] border border-[var(--bone-10)] bg-[var(--card-bg)] px-2 text-[11.5px] font-medium text-[var(--bone-90)] transition-colors hover:border-[var(--bone-20)] hover:text-[var(--bone-100)] cursor-pointer shadow-[0_2px_8px_rgba(0,0,0,0.12)] transition-colors duration-150 hover:border-[var(--brand-blue)] cursor-pointer"
       >
-        <span className="max-w-[140px] truncate">{active?.name ?? 'Page 1'}</span>
+        <span className="min-w-0 flex-1 truncate text-left">{active?.name ?? 'Page 1'}</span>
         {pages.length > 1 && (
-          <span className="text-[10px] tabular-nums text-[var(--bone-50)]">
+          <span className="shrink-0 text-[10px] tabular-nums text-[var(--bone-40)]">
             {pages.indexOf(active) + 1}/{pages.length}
           </span>
         )}
-        <ChevronDown className="w-3 h-3 text-[var(--bone-60)]" />
+        <ChevronDown className="w-3 h-3 shrink-0 text-[var(--bone-50)]" />
       </button>
 
       {open && pos && typeof document !== 'undefined' && createPortal(
@@ -110,7 +110,7 @@ export function CanvasPagesMenu({ pages, activePageId, onSwitch, onAdd, onRename
                         if (e.key === 'Escape') setEditingId(null);
                       }}
                       onBlur={commitRename}
-                      className="h-7 flex-1 rounded-[8px] border border-[var(--brand-blue)] bg-[var(--sys-color)] px-2 text-[12px] text-[var(--bone-100)] outline-none"
+                      className="h-7 flex-1 rounded-[8px] border border-[var(--brand-blue)] bg-[var(--card-bg)] px-2 text-[12px] text-[var(--bone-100)] outline-none"
                     />
                   ) : (
                     <button

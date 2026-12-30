@@ -19,51 +19,39 @@ const toolbarProps: CanvasToolbarProps = {
   strokeWidth: 2,
   strokeColor: '#E9E9E2',
   onStrokeWidthChange: noop,
-  viewportScale: 1,
-  onZoomIn: noop,
-  onZoomOut: noop,
-  onZoomReset: noop,
-  onUndo: noop,
-  onRedo: noop,
-  canUndo: false,
-  canRedo: false,
   onAskAi: noop,
-  toolLock: false,
-  onToggleToolLock: noop,
 };
 
-describe('CanvasToolbar (S2 single bottom pill)', () => {
-  it('renders one toolbar with tools, zoom, history and Ask AI', () => {
+describe('CanvasToolbar (S7 layout)', () => {
+  it('renders one pill with Select, Shapes, Arrow, Text, Section, Media and Ask — no zoom/history/lock/eraser, no dividers', () => {
     const html = renderToStaticMarkup(<CanvasToolbar {...toolbarProps} />);
     expect(html).toContain('role="toolbar"');
     expect(html).toContain('aria-label="Design tools"');
-    for (const label of ['Select (V)', 'Pan (H)', 'Arrow (A)', 'Line (L)', 'Draw (P)', 'Text (T)', 'Image (I)', 'Section (F)', 'Eraser (E)', 'Tool lock (Q)']) {
+    for (const label of ['Select (V)', 'Shape picker', 'Line tools', 'Text (T)', 'Section (F)', 'Media (I)', 'Ask about this board']) {
       expect(html).toContain(`aria-label="${label}"`);
     }
-    // Shape picker + pen presets triggers are menu buttons.
-    expect(html).toContain('aria-label="Shape picker"');
-    expect(html).toContain('aria-label="Pen presets"');
-    // Zoom + history live in the same pill now.
-    expect(html).toContain('100%');
-    expect(html).toContain('aria-label="Zoom out"');
-    expect(html).toContain('aria-label="Zoom in"');
-    expect(html).toContain('aria-label="Undo (Ctrl+Z)"');
-    expect(html).toContain('aria-label="Redo (Ctrl+Y)"');
-    expect(html).toContain('aria-label="Ask AI about this board"');
+    for (const gone of ['Zoom in', 'Zoom out', 'Undo (Ctrl+Z)', 'Redo (Ctrl+Y)', 'Eraser (E)', 'Tool lock (Q)', 'Shape picker\"', 'Ask AI']) {
+      if (gone === 'Shape picker\"') continue;
+      expect(html).not.toContain(`aria-label="${gone}"`);
+    }
+    expect(html).not.toContain('Ask AI');
+    // No hairline dividers between groups (ChromeDivider renders w-px).
+    expect(html).not.toContain('w-px');
   });
 
-  it('active tool tile is the blue-tinted one; the shape button follows shapeTool when no geo tool is active', () => {
+  it('active tool tile is a solid brand-blue square; shape button follows shapeTool when no geo tool is active', () => {
     const html = renderToStaticMarkup(<CanvasToolbar {...toolbarProps} shapeTool="diamond" activeTool="select" />);
     expect(html).toContain('aria-label="Diamond (D)"');
-    expect(html).toMatch(/aria-label="Select \(V\)"[^>]*class="[^"]*tone-blue-soft/);
+    expect(html).toMatch(/aria-label="Select \(V\)"[^>]*class="[^"]*bg-\[var\(--brand-blue\)\]/);
     const geoHtml = renderToStaticMarkup(<CanvasToolbar {...toolbarProps} shapeTool="rect" activeTool="ellipse" />);
     expect(geoHtml).toContain('aria-label="Ellipse (O)"');
   });
 
-  it('keeps undo/redo disabled when there is no history', () => {
-    const html = renderToStaticMarkup(<CanvasToolbar {...toolbarProps} canUndo={false} canRedo={false} />);
-    const undoBtn = html.slice(html.indexOf('aria-label="Undo (Ctrl+Z)"'), html.indexOf('aria-label="Undo (Ctrl+Z)"') + 220);
-    expect(undoBtn).toContain('disabled');
+  it('select family shows the current sub-tool (Hand, Scale) as the active blue tile', () => {
+    const hand = renderToStaticMarkup(<CanvasToolbar {...toolbarProps} activeTool="move" />);
+    expect(hand).toMatch(/aria-label="Hand \(H\)"[^>]*class="[^"]*bg-\[var\(--brand-blue\)\]/);
+    const scale = renderToStaticMarkup(<CanvasToolbar {...toolbarProps} activeTool="scale" />);
+    expect(scale).toMatch(/aria-label="Scale \(K\)"[^>]*class="[^"]*bg-\[var\(--brand-blue\)\]/);
   });
 });
 

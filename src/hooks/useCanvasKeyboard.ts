@@ -219,6 +219,7 @@ export function useCanvasKeyboard({
           setActiveTool('select');
           break;
         case 'h': setActiveTool('move'); break;
+        case 'k': setActiveTool('scale'); break;
         case 'r': setActiveTool('rect'); break;
         case 'o': setActiveTool('ellipse'); break;
         case 'd': setActiveTool('diamond'); break;

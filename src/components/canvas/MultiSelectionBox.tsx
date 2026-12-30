@@ -25,11 +25,15 @@ interface MultiSelectionBoxProps {
   selectedCount: number;
   onResizeStart: (handle: HandlePosition, e: React.PointerEvent) => void;
   onRotateStart?: (e: React.PointerEvent) => void;
+  /** Scale tool (S7): render the handle frame even for a single selected layer. */
+  force?: boolean;
+  /** Scale tool: no corner rotation zones. */
+  hideRotate?: boolean;
 }
 
 import { useDragState } from '@/lib/canvasDragState';
 
-export function MultiSelectionBox({ boundingBox, selectedCount, onResizeStart, onRotateStart }: MultiSelectionBoxProps) {
+export function MultiSelectionBox({ boundingBox, selectedCount, onResizeStart, onRotateStart, force = false, hideRotate = false }: MultiSelectionBoxProps) {
   const boxRef = useRef<HTMLDivElement>(null);
 
   // After every React render (e.g. post-commit), clear stale transform set by drag subscription,
@@ -42,7 +46,7 @@ export function MultiSelectionBox({ boundingBox, selectedCount, onResizeStart, o
     }
   });
 
-  if (selectedCount < 2 || !boundingBox) return null;
+  if ((!force && selectedCount < 2) || !boundingBox) return null;
 
   return (
     <div
@@ -60,7 +64,7 @@ export function MultiSelectionBox({ boundingBox, selectedCount, onResizeStart, o
       <div className="absolute -inset-[1px] border border-[var(--brand-blue)] pointer-events-none rounded-none z-[190] transition-opacity duration-150 ease-out" />
 
       {/* Corner rotation trigger zones (Figma-style) */}
-      {onRotateStart && (
+      {onRotateStart && !hideRotate && (
         <div className="absolute inset-0 pointer-events-none transition-opacity duration-150 ease-out z-[195]">
           {CORNER_ROTATE_ZONES.map(({ id, cls, cursor }) => (
             <div

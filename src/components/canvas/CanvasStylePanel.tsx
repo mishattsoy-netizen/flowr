@@ -120,7 +120,7 @@ function PanelSection({ title, children, action, className, collapsible, default
   const [isOpen, setIsOpen] = useState(defaultOpen);
 
   return (
-    <div className={cn("px-4 py-2.5 border-b border-[var(--bone-10)] last:border-b-0 group/section", className)}>
+    <div className={cn("px-3.5 py-3 border-b border-[var(--rule-10)] last:border-b-0 group/section", className)}>
       <div
         className={cn(
           "flex items-center justify-between select-none",
@@ -131,7 +131,7 @@ function PanelSection({ title, children, action, className, collapsible, default
           if (collapsible) setIsOpen(!isOpen);
         }}
       >
-        <span className="text-[11px] font-ui-label font-semibold tracking-wider text-[var(--bone-100)]">{title}</span>
+        <span className="text-[11px] font-ui-label font-medium tracking-[0.01em] text-[var(--bone-60)]">{title}</span>
         <div className="flex items-center gap-1.5">
           {action}
           {collapsible && (
@@ -222,7 +222,7 @@ function PropRow({
   };
 }) {
   return (
-    <div className="flex items-center gap-2 min-h-[28px] mb-1 last:mb-0">
+    <div className="flex items-center gap-2 min-h-[28px] mb-1.5 last:mb-0">
       {scrub ? (
         <Tooltip content="Drag left/right to scrub value" position="top" delay={300}>
           <span
@@ -259,7 +259,7 @@ function PropRow({
           </span>
         </Tooltip>
       ) : (
-        <span className="w-[44px] text-[11px] text-[var(--bone-30)] flex-shrink-0">{label}</span>
+        <span className="w-[44px] text-[11px] text-[var(--bone-45)] flex-shrink-0">{label}</span>
       )}
       <div className="flex-1 flex items-center gap-1">{children}</div>
     </div>
@@ -285,10 +285,10 @@ function SidebarInput({ prefix, value, onChange, title, scrub }: SidebarInputPro
   const inputEl = (
     <div 
       className={cn(
-        "flex-1 min-w-0 h-7 rounded-[var(--radius-small)] flex items-center px-2 gap-1.5 transition-colors border border-transparent focus-within:border-[var(--brand-blue)]",
+        "flex-1 min-w-0 h-7 rounded-[var(--radius-small)] flex items-center px-2 gap-1.5 transition-colors border border-[var(--bone-10)] focus-within:border-[var(--brand-blue)]",
         isScrubbing 
           ? "bg-[var(--bone-10)]" 
-          : "bg-[var(--sys-color)] [&:not(:focus-within)]:hover:bg-[var(--hover-bg)] focus-within:bg-[var(--sys-color)]"
+          : "bg-[var(--card-bg)] [&:not(:focus-within)]:hover:bg-[var(--hover-bg)] focus-within:bg-[var(--card-bg)]"
       )}
     >
       {scrub ? (
@@ -334,7 +334,7 @@ function SidebarInput({ prefix, value, onChange, title, scrub }: SidebarInputPro
         </div>
       )}
       <input
-        className="w-full bg-transparent border-none outline-none text-[11px] text-[var(--bone-90)] focus:text-[var(--bone-100)] p-0 m-0"
+        className="w-full bg-transparent border-none outline-none text-[11.5px] text-[var(--bone-90)] focus:text-[var(--bone-100)] p-0 m-0"
         value={value}
         onChange={e => onChange(e.target.value)}
       />
@@ -365,7 +365,7 @@ function BlockGlyph({ block }: { block: EditorBlock }) {
 function PillInput({ value, onChange }: { value: string | number; onChange: (v: string) => void }) {
   return (
     <input
-      className="flex-1 w-0 h-7 min-w-0 bg-[var(--sys-color)] rounded-[var(--radius-small)] text-center text-[11px] text-[var(--bone-70)] border border-transparent focus:border-[var(--brand-blue)] [&:not(:focus)]:hover:bg-[var(--hover-bg)] focus:bg-[var(--sys-color)] outline-none focus:text-[var(--bone-100)] transition-none"
+      className="flex-1 w-0 h-7 min-w-0 bg-[var(--card-bg)] rounded-[var(--radius-small)] text-center text-[11.5px] text-[var(--bone-90)] border border-[var(--bone-10)] focus:border-[var(--brand-blue)] [&:not(:focus)]:hover:bg-[var(--hover-bg)] focus:bg-[var(--card-bg)] outline-none focus:text-[var(--bone-100)] transition-none"
       value={value}
       onChange={e => onChange(e.target.value)}
     />
@@ -404,16 +404,14 @@ function SliderGroup<T extends string>({
 
   return (
     <div
-      className="relative flex items-center p-[2px] rounded-[var(--radius-small)] w-full h-7"
-      style={{ background: 'var(--slider-track)' }}
+      className="relative flex h-7 w-full items-center rounded-[var(--radius-small)] border border-[var(--bone-10)] bg-[var(--card-bg)] p-[2px]"
     >
       {/* Animated sliding pill */}
       <div
-        className="absolute top-[2px] bottom-[2px] rounded-[5px] bg-[var(--slider-pill)] pointer-events-none transition-all duration-300 ease-out"
+        className="absolute top-[2px] bottom-[2px] rounded-[4px] bg-[var(--brand-blue)] pointer-events-none transition-all duration-200 ease-out"
         style={{
           width: `calc((100% - 4px) / ${numOptions})`,
           left: `calc(2px + ${activeIdx} * (100% - 4px) / ${numOptions})`,
-          boxShadow: 'var(--slider-pill-shadow)'
         }}
       />
       {options.map(opt => {
@@ -426,10 +424,10 @@ function SliderGroup<T extends string>({
             aria-pressed={value === opt}
             title={text}
             className={cn(
-              'relative z-10 flex-1 h-full flex items-center justify-center gap-1 text-[10px] font-semibold rounded-[5px] transition-colors duration-200 cursor-pointer',
+              'relative z-10 flex-1 h-full flex items-center justify-center gap-1 text-[11px] font-medium rounded-[4px] transition-colors duration-150 cursor-pointer',
               value === opt
                 ? 'text-[var(--bone-100)]'
-                : 'text-[var(--bone-100)] opacity-60 hover:opacity-100'
+                : 'text-[var(--bone-60)] hover:text-[var(--bone-100)]'
             )}
           >
             {renderLabel ? renderLabel(opt) : opt}
@@ -504,8 +502,8 @@ function ExportSelect({
         className={cn(
           "w-full h-7 rounded-[var(--radius-small)] text-[11px] border outline-none px-2 flex items-center justify-between gap-1 cursor-pointer transition-none",
           open 
-            ? "border-[var(--brand-blue)] bg-[var(--sys-color)] text-[var(--bone-100)]" 
-            : "border-transparent bg-[var(--sys-color)] text-[var(--bone-90)] focus:border-[var(--brand-blue)] [&:not(:focus)]:hover:bg-[var(--hover-bg)]"
+            ? "border-[var(--brand-blue)] bg-[var(--card-bg)] text-[var(--bone-100)]" 
+            : "border-[var(--bone-10)] bg-[var(--card-bg)] text-[var(--bone-90)] focus:border-[var(--brand-blue)] [&:not(:focus)]:hover:bg-[var(--hover-bg)]"
         )}
       >
         {iconOnly ? (
@@ -543,7 +541,7 @@ function ExportSelect({
               onClick={() => { onChange(optVal); setOpen(false); }}
               className={cn(
                 "w-full h-[25px] px-2 rounded-[var(--radius-small)] text-[10px] text-left flex items-center gap-1.5 text-[var(--bone-80)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-none cursor-pointer border-none outline-none bg-transparent",
-                optVal === value && "bg-[var(--app-dark)] text-[var(--bone-100)]"
+                optVal === value && "bg-[var(--hover-bg)] text-[var(--bone-100)]"
               )}
             >
               {icon && <span className="shrink-0">{icon}</span>}
@@ -658,8 +656,8 @@ function ArrowheadDropdown({
         className={cn(
           "w-full h-7 rounded-[var(--radius-small)] border outline-none px-1.5 flex items-center justify-between gap-0.5 cursor-pointer transition-none",
           open 
-            ? "border-[var(--brand-blue)] bg-[var(--sys-color)] text-[var(--bone-100)]" 
-            : "border-transparent bg-[var(--sys-color)] text-[var(--bone-90)] focus:border-[var(--brand-blue)] [&:not(:focus)]:hover:bg-[var(--hover-bg)]"
+            ? "border-[var(--brand-blue)] bg-[var(--card-bg)] text-[var(--bone-100)]" 
+            : "border-[var(--bone-10)] bg-[var(--card-bg)] text-[var(--bone-90)] focus:border-[var(--brand-blue)] [&:not(:focus)]:hover:bg-[var(--hover-bg)]"
         )}
       >
         <span className={cn("flex items-center justify-center flex-1 min-w-0", align === 'right' && "scale-x-[-1]")}>
@@ -695,7 +693,7 @@ function ArrowheadDropdown({
               onClick={() => { onChange(key); setOpen(false); }}
               className={cn(
                 "w-full h-[25px] px-2 rounded-[var(--radius-small)] text-[10px] text-left flex items-center gap-1.5 text-[var(--bone-80)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-none cursor-pointer border-none outline-none bg-transparent",
-                key === value && "bg-[var(--app-dark)] text-[var(--bone-100)]"
+                key === value && "bg-[var(--hover-bg)] text-[var(--bone-100)]"
               )}
             >
               <span className={cn("shrink-0 flex items-center justify-center", align === 'right' && "scale-x-[-1]")}>
@@ -1256,8 +1254,8 @@ export function CanvasStylePanel({
         <>
           {hasSelection && ref && (
             <>
-              <div data-inspector-header className="flex items-center gap-2 border-b border-[var(--bone-10)] px-4 py-2.5">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[var(--radius-small)] bg-[var(--sys-color)] text-[var(--bone-60)]">
+              <div data-inspector-header className="flex items-center gap-2 border-b border-[var(--rule-10)] px-3.5 py-2.5">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[var(--radius-small)] bg-[var(--card-bg)] text-[var(--bone-60)]">
                   <BlockGlyph block={ref} />
                 </span>
                 {selected.length === 1 ? (
@@ -1270,7 +1268,7 @@ export function CanvasStylePanel({
                       if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
                       else if (e.key === 'Escape') { setNameDraft(null); (e.target as HTMLInputElement).blur(); }
                     }}
-                    className="min-w-0 flex-1 truncate rounded-[4px] border border-transparent bg-transparent px-1 py-0.5 text-[12px] font-medium text-[var(--bone-100)] outline-none hover:bg-[var(--hover-bg)] focus:border-[var(--brand-blue)] focus:bg-[var(--sys-color)]"
+                    className="min-w-0 flex-1 truncate rounded-[4px] border border-transparent bg-transparent px-1 py-0.5 text-[12px] font-medium text-[var(--bone-100)] outline-none hover:bg-[var(--hover-bg)] focus:border-[var(--brand-blue)] focus:bg-[var(--card-bg)]"
                   />
                 ) : (
                   <span className="flex-1 truncate text-[12px] font-medium text-[var(--bone-100)]">{selected.length} selected</span>
@@ -1289,7 +1287,7 @@ export function CanvasStylePanel({
               <PanelSection
                 title="Position"
                 action={
-                  <div className="flex bg-[var(--sys-color)] border border-transparent rounded-[var(--radius-small)] overflow-hidden h-6">
+                  <div className="flex bg-[var(--card-bg)] border border-[var(--bone-10)] rounded-[var(--radius-small)] overflow-hidden h-6">
                     <Tooltip content="Distribute horizontally" position="top" delay={300}>
                       <button
                         onClick={onDistributeH}
@@ -1344,10 +1342,10 @@ export function CanvasStylePanel({
                   />
                 </div>
                 {/* Alignment subsection */}
-                <div className="text-[10px] font-ui-label text-[var(--bone-30)] mb-1">Alignment</div>
+                <div className="text-[10.5px] font-ui-label text-[var(--bone-45)] mb-1">Alignment</div>
                 <div className="flex items-center gap-2 mb-2">
                   {/* Horiz Group */}
-                  <div className="flex bg-[var(--sys-color)] border border-transparent rounded-[var(--radius-small)] overflow-hidden flex-1 h-7">
+                  <div className="flex bg-[var(--card-bg)] border border-[var(--bone-10)] rounded-[var(--radius-small)] overflow-hidden flex-1 h-7">
                     <Tooltip content="Align left" position="top" delay={300}>
                       <button
                         onClick={onAlignLeft}
@@ -1375,7 +1373,7 @@ export function CanvasStylePanel({
                   </div>
 
                   {/* Vert Group */}
-                  <div className="flex bg-[var(--sys-color)] border border-transparent rounded-[var(--radius-small)] overflow-hidden flex-1 h-7">
+                  <div className="flex bg-[var(--card-bg)] border border-[var(--bone-10)] rounded-[var(--radius-small)] overflow-hidden flex-1 h-7">
                     <Tooltip content="Align top" position="top" delay={300}>
                       <button
                         onClick={onAlignTop}
@@ -1417,7 +1415,7 @@ export function CanvasStylePanel({
                     />
                   }
                 >
-                  <div className="text-[10px] font-ui-label text-[var(--bone-30)] mb-1">Dimensions</div>
+                  <div className="text-[10.5px] font-ui-label text-[var(--bone-45)] mb-1">Dimensions</div>
                   <div className="flex items-center gap-2 relative">
                     <div className="relative flex items-center flex-1 gap-2">
                       <InspectorField
@@ -1463,7 +1461,7 @@ export function CanvasStylePanel({
                           "w-7 h-7 rounded-[var(--radius-small)] flex items-center justify-center border border-transparent transition-colors flex-shrink-0",
                           style.aspectRatioLocked 
                             ? "bg-[var(--brand-blue)] text-white" 
-                            : "bg-[var(--sys-color)] hover:bg-[var(--hover-bg)] text-[var(--bone-50)] hover:text-[var(--bone-80)]"
+                            : "bg-[var(--card-bg)] hover:bg-[var(--hover-bg)] text-[var(--bone-50)] hover:text-[var(--bone-80)]"
                         )}
                       >
                         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
@@ -1537,7 +1535,7 @@ export function CanvasStylePanel({
                       />
                     }
                   >
-                    <div className="text-[10px] font-ui-label text-[var(--bone-30)] mb-1">Dimensions</div>
+                    <div className="text-[10.5px] font-ui-label text-[var(--bone-45)] mb-1">Dimensions</div>
                     <div className="flex items-center gap-2 relative mb-2">
                       <div className="relative flex items-center flex-1 gap-2">
                         <SidebarInput
@@ -1579,7 +1577,7 @@ export function CanvasStylePanel({
                             "w-7 h-7 rounded-[var(--radius-small)] flex items-center justify-center border border-transparent transition-colors flex-shrink-0",
                             style.aspectRatioLocked 
                               ? "bg-[var(--brand-blue)] text-white" 
-                              : "bg-[var(--sys-color)] hover:bg-[var(--hover-bg)] text-[var(--bone-50)] hover:text-[var(--bone-80)]"
+                              : "bg-[var(--card-bg)] hover:bg-[var(--hover-bg)] text-[var(--bone-50)] hover:text-[var(--bone-80)]"
                           )}
                         >
                           <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
@@ -1623,7 +1621,7 @@ export function CanvasStylePanel({
           >
             <div className="flex gap-2">
               <div className="flex-1">
-                <div className="text-[10px] font-ui-label text-[var(--bone-30)] mb-1">Opacity</div>
+                <div className="text-[10.5px] font-ui-label text-[var(--bone-45)] mb-1">Opacity</div>
                 <InspectorField
                   label="Opacity"
                   prefix={
@@ -1640,7 +1638,7 @@ export function CanvasStylePanel({
                 />
               </div>
               <div className={cn("flex-1 transition-opacity", (ref?.shapeKind === 'arrow' || ref?.shapeKind === 'line') && ref?.pathMode === 'curved' && "opacity-40 pointer-events-none")}>
-                <div className="text-[10px] font-ui-label text-[var(--bone-30)] mb-1">Corners</div>
+                <div className="text-[10.5px] font-ui-label text-[var(--bone-45)] mb-1">Corners</div>
                 <SliderGroup
                   options={['sharp', 'round'] as const}
                   value={
@@ -1660,7 +1658,7 @@ export function CanvasStylePanel({
             </div>
 
             <div className="mt-2 flex flex-col gap-1">
-              <span className="text-[10px] font-ui-label text-[var(--bone-30)] select-none">Shadow token</span>
+              <span className="text-[10.5px] font-ui-label text-[var(--bone-45)] select-none">Shadow token</span>
               <div className="flex items-center gap-2">
                 <TokenPicker kind="shadow" value={style.shadowToken} onPick={tok => updateStyle({ shadowToken: tok }, 'Shadow token')} />
               </div>
@@ -1668,7 +1666,7 @@ export function CanvasStylePanel({
 
             {isArrowMode && (
               <div className="mt-2">
-                <div className="text-[10px] font-ui-label text-[var(--bone-30)] mb-1">Path</div>
+                <div className="text-[10.5px] font-ui-label text-[var(--bone-45)] mb-1">Path</div>
                 <SliderGroup
                   options={['straight', 'curved', 'elbow'] as const}
                   value={hasSelection ? (ref?.pathMode ?? 'straight') : (activeStyle.pathMode ?? 'straight')}
@@ -1701,7 +1699,7 @@ export function CanvasStylePanel({
         const currentFontSize = ref.fontSize ?? 20;
         return (
           <PanelSection title="Text">
-            <div className="text-[10px] font-ui-label text-[var(--bone-30)] mb-1">Font size</div>
+            <div className="text-[10.5px] font-ui-label text-[var(--bone-45)] mb-1">Font size</div>
             <div className="flex gap-1 mb-2">
               {FONT_PRESETS.map(p => (
                 <button
@@ -1711,7 +1709,7 @@ export function CanvasStylePanel({
                     "flex-1 h-7 rounded-[var(--radius-small)] text-[11px] font-semibold transition-colors",
                     currentFontSize === p.size
                       ? "bg-[var(--bone-15)] text-[var(--bone-100)]"
-                      : "bg-[var(--sys-color)] text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+                      : "bg-[var(--card-bg)] text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
                   )}
                 >
                   {p.label}
@@ -1728,7 +1726,7 @@ export function CanvasStylePanel({
               </div>
             </div>
 
-            <div className="text-[10px] font-ui-label text-[var(--bone-30)] mb-1">Align</div>
+            <div className="text-[10.5px] font-ui-label text-[var(--bone-45)] mb-1">Align</div>
             <div className="mb-2">
               <SliderGroup
                 options={['left', 'center', 'right'] as const}
@@ -1745,7 +1743,7 @@ export function CanvasStylePanel({
               />
             </div>
 
-            <div className="text-[10px] font-ui-label text-[var(--bone-30)] mb-1">Font</div>
+            <div className="text-[10.5px] font-ui-label text-[var(--bone-45)] mb-1">Font</div>
             <div className="mb-2">
               <SliderGroup
                 options={['sans', 'serif', 'mono'] as const}
@@ -1762,7 +1760,7 @@ export function CanvasStylePanel({
               />
             </div>
 
-            <div className="text-[10px] font-ui-label text-[var(--bone-30)] mb-1">Font role</div>
+            <div className="text-[10.5px] font-ui-label text-[var(--bone-45)] mb-1">Font role</div>
             <div className="mb-2">
               <SliderGroup
                 options={['display', 'sans', 'mono'] as const}
@@ -1777,7 +1775,7 @@ export function CanvasStylePanel({
 
             {!ref.containerId && (
               <>
-                <div className="text-[10px] font-ui-label text-[var(--bone-30)] mb-1">Width</div>
+                <div className="text-[10.5px] font-ui-label text-[var(--bone-45)] mb-1">Width</div>
                 <div className="mb-2">
                   <SliderGroup
                     options={['auto', 'fixed'] as const}
@@ -1797,7 +1795,7 @@ export function CanvasStylePanel({
                   />
                 </div>
 
-                <div className="text-[10px] font-ui-label text-[var(--bone-30)] mb-1">Link</div>
+                <div className="text-[10.5px] font-ui-label text-[var(--bone-45)] mb-1">Link</div>
                 <div className="mb-2">
                   <input
                     type="text"
@@ -1809,24 +1807,24 @@ export function CanvasStylePanel({
                       const v = e.target.value.trim();
                       if (v && !/^[a-z][a-z0-9+.-]*:/i.test(v)) updateField({ link: `https://${v}` }, 'Link');
                     }}
-                    className="w-full h-7 rounded-[var(--radius-small)] bg-[var(--sys-color)] border border-transparent px-2 text-[11px] text-[var(--bone-90)] outline-none focus:border-[var(--brand-blue)]"
+                    className="w-full h-7 rounded-[var(--radius-small)] bg-[var(--card-bg)] border border-[var(--bone-10)] px-2 text-[11.5px] text-[var(--bone-90)] outline-none focus:border-[var(--brand-blue)]"
                   />
                 </div>
               </>
             )}
 
-            <div className="text-[10px] font-ui-label text-[var(--bone-30)] mb-1">Colour token</div>
+            <div className="text-[10.5px] font-ui-label text-[var(--bone-45)] mb-1">Colour token</div>
             <div className="mb-2 flex items-center gap-2">
               <TokenPicker kind="text" value={style.textToken} onPick={tok => updateStyle({ textToken: tok }, 'Text token')} />
             </div>
 
-            <div className="text-[10px] font-ui-label text-[var(--bone-30)] mb-1">Color</div>
+            <div className="text-[10.5px] font-ui-label text-[var(--bone-45)] mb-1">Color</div>
             <div className="flex items-center gap-2">
               <div className={cn(
                 "flex-1 flex items-center h-7 rounded-[var(--radius-small)] border px-2 gap-2 relative transition-all duration-150 focus-within:border-[var(--brand-blue)]",
                 activePicker === 'border'
-                  ? "border-[var(--brand-blue)] bg-[var(--sys-color)]"
-                  : "border-transparent bg-[var(--sys-color)] [&:not(:focus-within)]:hover:bg-[var(--hover-bg)]"
+                  ? "border-[var(--brand-blue)] bg-[var(--card-bg)]"
+                  : "border-[var(--bone-10)] bg-[var(--card-bg)] [&:not(:focus-within)]:hover:bg-[var(--hover-bg)]"
               )}>
                 <div className="relative w-3.5 h-3.5 rounded-[3px] border border-[var(--bone-15)] flex-shrink-0 cursor-pointer color-swatch-trigger overflow-hidden">
                   <button
@@ -1842,7 +1840,7 @@ export function CanvasStylePanel({
                     const hex = e.target.value.replace(/[^0-9a-fA-F]/g, '');
                     if (hex.length <= 6) updateStyle({ stroke: '#' + hex, strokeToken: undefined, textToken: undefined });
                   }}
-                  className="w-full bg-transparent border-none outline-none text-[11px] text-[var(--bone-90)] focus:text-[var(--bone-100)] p-0 m-0 uppercase"
+                  className="w-full bg-transparent border-none outline-none text-[11.5px] text-[var(--bone-90)] focus:text-[var(--bone-100)] p-0 m-0 uppercase"
                 />
               </div>
             </div>
@@ -1857,7 +1855,7 @@ export function CanvasStylePanel({
         if (!lbl) return null;
         return (
           <>
-            <div className="text-[10px] font-ui-label text-[var(--bone-30)] mb-1">Label vertical align</div>
+            <div className="text-[10.5px] font-ui-label text-[var(--bone-45)] mb-1">Label vertical align</div>
             <div className="mb-2">
               <SliderGroup
                 options={['top', 'middle', 'bottom'] as const}
@@ -1891,19 +1889,19 @@ export function CanvasStylePanel({
         }
       >
         <div className="mb-2 flex flex-col gap-1">
-          <span className="text-[10px] font-ui-label text-[var(--bone-30)] select-none">Token</span>
+          <span className="text-[10.5px] font-ui-label text-[var(--bone-45)] select-none">Token</span>
           <div className="flex items-center gap-2">
             <TokenPicker kind="fill" value={style.fillToken} onPick={tok => updateStyle({ fillToken: tok }, 'Fill token')} />
           </div>
         </div>
         <div className="flex flex-col gap-1 mb-1">
-          <span className="text-[10px] font-ui-label text-[var(--bone-30)] select-none">Color</span>
+          <span className="text-[10.5px] font-ui-label text-[var(--bone-45)] select-none">Color</span>
           <div className="flex items-center gap-2">
             <div className={cn(
               "flex-1 flex items-center h-7 rounded-[var(--radius-small)] border px-2 gap-2 relative transition-all duration-150 focus-within:border-[var(--brand-blue)]",
               activePicker === 'fill'
-                ? "border-[var(--brand-blue)] bg-[var(--sys-color)]"
-                : "border-transparent bg-[var(--sys-color)] [&:not(:focus-within)]:hover:bg-[var(--hover-bg)]",
+                ? "border-[var(--brand-blue)] bg-[var(--card-bg)]"
+                : "border-[var(--bone-10)] bg-[var(--card-bg)] [&:not(:focus-within)]:hover:bg-[var(--hover-bg)]",
               hiddenColors['fill'] && "opacity-40"
             )}>
               <div className="relative w-3.5 h-3.5 rounded-[3px] border border-[var(--bone-15)] flex-shrink-0 cursor-pointer color-swatch-trigger overflow-hidden">
@@ -1928,7 +1926,7 @@ export function CanvasStylePanel({
                   }
                 }}
                 className={cn(
-                  "w-full bg-transparent border-none outline-none text-[11px] text-[var(--bone-90)] focus:text-[var(--bone-100)] p-0 m-0",
+                  "w-full bg-transparent border-none outline-none text-[11.5px] text-[var(--bone-90)] focus:text-[var(--bone-100)] p-0 m-0",
                   style.fill && style.fill !== 'transparent' && "uppercase"
                 )}
               />
@@ -1940,7 +1938,7 @@ export function CanvasStylePanel({
                   const num = Math.min(100, Math.max(0, parseInt(e.target.value.replace(/[^0-9]/g, '')) || 0));
                   updateStyle({ fillOpacity: num / 100 });
                 }}
-                className="w-[26px] bg-transparent border-none outline-none text-[11px] text-[var(--bone-90)] focus:text-[var(--bone-100)] p-0 m-0 text-right"
+                className="w-[26px] bg-transparent border-none outline-none text-[11.5px] text-[var(--bone-90)] focus:text-[var(--bone-100)] p-0 m-0 text-right"
               />
               <span
                 onPointerDown={makeScrub(
@@ -1966,7 +1964,7 @@ export function CanvasStylePanel({
                   }
                   setHiddenColors(prev => ({ ...prev, fill: isNowHidden }));
                 }}
-                className="w-7 h-7 rounded-[var(--radius-small)] flex items-center justify-center border border-transparent bg-[var(--sys-color)] hover:bg-[var(--hover-bg)] text-[var(--bone-30)] hover:text-[var(--bone-100)] flex-shrink-0"
+                className="w-7 h-7 rounded-[var(--radius-small)] flex items-center justify-center border border-[var(--bone-10)] bg-[var(--card-bg)] hover:bg-[var(--hover-bg)] text-[var(--bone-30)] hover:text-[var(--bone-100)] flex-shrink-0"
               >
                 {hiddenColors['fill'] ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
               </button>
@@ -1991,19 +1989,19 @@ export function CanvasStylePanel({
         }
       >
         <div className="mb-2 flex flex-col gap-1">
-          <span className="text-[10px] font-ui-label text-[var(--bone-30)] select-none">Token</span>
+          <span className="text-[10.5px] font-ui-label text-[var(--bone-45)] select-none">Token</span>
           <div className="flex items-center gap-2">
             <TokenPicker kind="stroke" value={style.strokeToken} onPick={tok => updateStyle({ strokeToken: tok }, 'Stroke token')} />
           </div>
         </div>
         <div className="flex flex-col gap-1 mb-1">
-          <span className="text-[10px] font-ui-label text-[var(--bone-30)] select-none">Color</span>
+          <span className="text-[10.5px] font-ui-label text-[var(--bone-45)] select-none">Color</span>
           <div className="flex items-center gap-2">
             <div className={cn(
               "flex-1 flex items-center h-7 rounded-[var(--radius-small)] border px-2 gap-2 relative transition-all duration-150 focus-within:border-[var(--brand-blue)]",
               activePicker === 'border'
-                ? "border-[var(--brand-blue)] bg-[var(--sys-color)]"
-                : "border-transparent bg-[var(--sys-color)] [&:not(:focus-within)]:hover:bg-[var(--hover-bg)]",
+                ? "border-[var(--brand-blue)] bg-[var(--card-bg)]"
+                : "border-[var(--bone-10)] bg-[var(--card-bg)] [&:not(:focus-within)]:hover:bg-[var(--hover-bg)]",
               hiddenColors['border'] && "opacity-40"
             )}>
               <div className="relative w-3.5 h-3.5 rounded-[3px] border border-[var(--bone-15)] flex-shrink-0 cursor-pointer color-swatch-trigger overflow-hidden">
@@ -2028,7 +2026,7 @@ export function CanvasStylePanel({
                   }
                 }}
                 className={cn(
-                  "w-full bg-transparent border-none outline-none text-[11px] text-[var(--bone-90)] focus:text-[var(--bone-100)] p-0 m-0",
+                  "w-full bg-transparent border-none outline-none text-[11.5px] text-[var(--bone-90)] focus:text-[var(--bone-100)] p-0 m-0",
                   style.stroke && style.stroke !== 'transparent' && "uppercase"
                 )}
               />
@@ -2040,7 +2038,7 @@ export function CanvasStylePanel({
                   const num = Math.min(100, Math.max(0, parseInt(e.target.value.replace(/[^0-9]/g, '')) || 0));
                   updateStyle({ strokeOpacity: num / 100 });
                 }}
-                className="w-[26px] bg-transparent border-none outline-none text-[11px] text-[var(--bone-90)] focus:text-[var(--bone-100)] p-0 m-0 text-right"
+                className="w-[26px] bg-transparent border-none outline-none text-[11.5px] text-[var(--bone-90)] focus:text-[var(--bone-100)] p-0 m-0 text-right"
               />
               <span
                 onPointerDown={makeScrub(
@@ -2066,7 +2064,7 @@ export function CanvasStylePanel({
                   }
                   setHiddenColors(prev => ({ ...prev, border: isNowHidden }));
                 }}
-                className="w-7 h-7 rounded-[var(--radius-small)] flex items-center justify-center border border-transparent bg-[var(--sys-color)] hover:bg-[var(--hover-bg)] text-[var(--bone-30)] hover:text-[var(--bone-100)] flex-shrink-0"
+                className="w-7 h-7 rounded-[var(--radius-small)] flex items-center justify-center border border-[var(--bone-10)] bg-[var(--card-bg)] hover:bg-[var(--hover-bg)] text-[var(--bone-30)] hover:text-[var(--bone-100)] flex-shrink-0"
               >
                 {hiddenColors['border'] ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
               </button>
@@ -2075,7 +2073,7 @@ export function CanvasStylePanel({
         </div>
         
         <div className="mt-2">
-          <div className="text-[10px] font-ui-label text-[var(--bone-30)] mb-1">Weight</div>
+          <div className="text-[10.5px] font-ui-label text-[var(--bone-45)] mb-1">Weight</div>
           <div className="flex gap-2 items-center">
             <div className="flex-1">
               <SliderGroup
@@ -2111,7 +2109,7 @@ export function CanvasStylePanel({
 
         {isArrowheadAllowed && (
           <div className="mt-2">
-            <div className="text-[10px] font-ui-label text-[var(--bone-30)] mb-1">Arrowheads</div>
+            <div className="text-[10.5px] font-ui-label text-[var(--bone-45)] mb-1">Arrowheads</div>
             <div className="flex gap-2">
               <div className="flex-1 min-w-0">
                 <Tooltip content="Start arrowhead" position="top" delay={300}>
@@ -2159,12 +2157,12 @@ export function CanvasStylePanel({
                     }
                     updateBlockFields({ pointRadiuses: newRadii });
                   }}
-                  className="flex-1 h-7 bg-[var(--sys-color)] rounded-[var(--radius-small)] text-[11px] text-[var(--bone-90)] border border-transparent focus:border-[var(--brand-blue)] [&:not(:focus)]:hover:bg-[var(--hover-bg)] outline-none px-2"
+                  className="flex-1 h-7 bg-[var(--card-bg)] rounded-[var(--radius-small)] text-[11.5px] text-[var(--bone-90)] border border-transparent focus:border-[var(--brand-blue)] [&:not(:focus)]:hover:bg-[var(--hover-bg)] outline-none px-2"
                 />
               </PropRow>
             ) : hasMixed ? (
               <PropRow label="Corners">
-                <div className="flex-1 h-7 bg-[var(--sys-color)] rounded-[var(--radius-small)] flex items-center px-2">
+                <div className="flex-1 h-7 bg-[var(--card-bg)] rounded-[var(--radius-small)] flex items-center px-2">
                   <span className="text-[11px] text-[var(--bone-40)]">Mixed</span>
                 </div>
               </PropRow>
@@ -2177,7 +2175,7 @@ export function CanvasStylePanel({
                     const v = Math.max(0, Math.min(100, Number(e.target.value) || 0));
                     updateBlockFields({ pointRadiuses: Array(radii.length).fill(v) });
                   }}
-                  className="flex-1 h-7 bg-[var(--sys-color)] rounded-[var(--radius-small)] text-[11px] text-[var(--bone-90)] border border-transparent focus:border-[var(--brand-blue)] [&:not(:focus)]:hover:bg-[var(--hover-bg)] outline-none px-2"
+                  className="flex-1 h-7 bg-[var(--card-bg)] rounded-[var(--radius-small)] text-[11.5px] text-[var(--bone-90)] border border-transparent focus:border-[var(--brand-blue)] [&:not(:focus)]:hover:bg-[var(--hover-bg)] outline-none px-2"
                 />
               </PropRow>
             ) : null}
@@ -2263,7 +2261,7 @@ export function CanvasStylePanel({
                 "flex-1 h-7 rounded-[var(--radius-small)] border border-transparent outline-none flex items-center justify-center transition-none cursor-pointer",
                 style.locked
                   ? "bg-[var(--brand-blue)] text-white"
-                  : "bg-[var(--sys-color)] text-[var(--bone-100)] opacity-60 hover:opacity-100 hover:bg-[var(--hover-bg)]"
+                  : "bg-[var(--card-bg)] text-[var(--bone-100)] opacity-60 hover:opacity-100 hover:bg-[var(--hover-bg)]"
               )}
             >
               {style.locked ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
@@ -2273,7 +2271,7 @@ export function CanvasStylePanel({
           <Tooltip content="Duplicate" position="top" delay={300}>
             <button
               onClick={onDuplicateSelection}
-              className="flex-1 h-7 rounded-[var(--radius-small)] border border-transparent outline-none flex items-center justify-center bg-[var(--sys-color)] text-[var(--bone-100)] opacity-60 hover:opacity-100 hover:bg-[var(--hover-bg)] transition-none cursor-pointer"
+              className="flex-1 h-7 rounded-[var(--radius-small)] border border-transparent outline-none flex items-center justify-center bg-[var(--card-bg)] text-[var(--bone-100)] opacity-60 hover:opacity-100 hover:bg-[var(--hover-bg)] transition-none cursor-pointer"
             >
               <Copy className="w-3.5 h-3.5" />
             </button>
@@ -2293,7 +2291,7 @@ export function CanvasStylePanel({
   ) : (
     <>
       <div data-inspector-header className="flex items-center gap-2 border-b border-[var(--bone-10)] px-4 py-2.5">
-        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[var(--radius-small)] bg-[var(--sys-color)] text-[var(--bone-60)]">
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[var(--radius-small)] bg-[var(--card-bg)] text-[var(--bone-60)]">
           <Frame className="w-3.5 h-3.5" />
         </span>
         <span className="flex-1 truncate text-[12px] font-medium text-[var(--bone-100)]">{activePageName || 'Page'}</span>
@@ -2315,13 +2313,13 @@ export function CanvasStylePanel({
         }
       >
         <div className="flex flex-col gap-1 mb-1">
-          <span className="text-[10px] font-ui-label text-[var(--bone-30)] select-none">Color</span>
+          <span className="text-[10.5px] font-ui-label text-[var(--bone-45)] select-none">Color</span>
           <div className="flex items-center gap-2">
             <div className={cn(
               "flex-1 flex items-center h-7 rounded-[var(--radius-small)] border px-2 gap-2 relative transition-all duration-150 focus-within:border-[var(--brand-blue)]",
               activePicker === 'bg'
-                ? "border-[var(--brand-blue)] bg-[var(--sys-color)]"
-                : "border-transparent bg-[var(--sys-color)] [&:not(:focus-within)]:hover:bg-[var(--hover-bg)]"
+                ? "border-[var(--brand-blue)] bg-[var(--card-bg)]"
+                : "border-[var(--bone-10)] bg-[var(--card-bg)] [&:not(:focus-within)]:hover:bg-[var(--hover-bg)]"
             )}>
               {/* Color swatch square */}
               <div className="relative w-3.5 h-3.5 rounded-[3px] border border-[var(--bone-15)] flex-shrink-0 cursor-pointer color-swatch-trigger overflow-hidden">
@@ -2348,7 +2346,7 @@ export function CanvasStylePanel({
                   }
                 }}
                 className={cn(
-                  "w-full bg-transparent border-none outline-none text-[11px] text-[var(--bone-90)] focus:text-[var(--bone-100)] p-0 m-0",
+                  "w-full bg-transparent border-none outline-none text-[11.5px] text-[var(--bone-90)] focus:text-[var(--bone-100)] p-0 m-0",
                   canvasBgColor !== 'default' && "uppercase"
                 )}
               />
@@ -2362,7 +2360,7 @@ export function CanvasStylePanel({
                   const num = Math.min(100, Math.max(0, parseInt(e.target.value.replace(/[^0-9]/g, '')) || 0));
                   onCanvasBgOpacityChange(num / 100);
                 }}
-                className="w-[26px] bg-transparent border-none outline-none text-[11px] text-[var(--bone-90)] focus:text-[var(--bone-100)] p-0 m-0 text-right"
+                className="w-[26px] bg-transparent border-none outline-none text-[11.5px] text-[var(--bone-90)] focus:text-[var(--bone-100)] p-0 m-0 text-right"
               />
               <span
                 onPointerDown={makeScrub(
@@ -2377,7 +2375,7 @@ export function CanvasStylePanel({
           <div className="flex items-center gap-2 mt-1.5">
             <button
               onClick={() => onCaptureBgChange(!captureBg)}
-              className="w-4 h-4 rounded-[4px] border flex items-center justify-center shrink-0 border-[var(--bone-30)] hover:border-[var(--bone-70)] bg-[var(--sys-color)] hover:bg-[var(--hover-bg)] transition-colors duration-200 ease-in-out"
+              className="w-4 h-4 rounded-[4px] border flex items-center justify-center shrink-0 border-[var(--bone-30)] hover:border-[var(--bone-70)] bg-[var(--card-bg)] hover:bg-[var(--hover-bg)] transition-colors duration-200 ease-in-out"
             >
               {captureBg && <Check className="w-[10px] h-[10px] text-[var(--bone-100)] stroke-[3px]" />}
             </button>
@@ -2419,13 +2417,13 @@ export function CanvasStylePanel({
 
         {canvasPattern !== 'none' && (
           <div className="flex flex-col gap-1 mt-2.5">
-            <span className="text-[10px] font-ui-label text-[var(--bone-30)] select-none">Color</span>
+            <span className="text-[10.5px] font-ui-label text-[var(--bone-45)] select-none">Color</span>
             <div className="flex items-center gap-2">
               <div className={cn(
                 "flex-1 flex items-center h-7 rounded-[var(--radius-small)] border px-2 gap-2 relative transition-all duration-150 focus-within:border-[var(--brand-blue)]",
                 activePicker === 'pattern'
-                  ? "border-[var(--bone-30)] bg-[var(--app-dark)]"
-                  : "border-transparent bg-[var(--sys-color)] [&:not(:focus-within)]:hover:bg-[var(--hover-bg)]"
+                  ? "border-[var(--brand-blue)] bg-[var(--card-bg)]"
+                  : "border-[var(--bone-10)] bg-[var(--card-bg)] [&:not(:focus-within)]:hover:bg-[var(--hover-bg)]"
               )}>
                 {/* Color swatch square */}
                 <div className="relative w-3.5 h-3.5 rounded-[3px] border border-[var(--bone-15)] flex-shrink-0 cursor-pointer color-swatch-trigger overflow-hidden">
@@ -2452,7 +2450,7 @@ export function CanvasStylePanel({
                     }
                   }}
                   className={cn(
-                    "w-full bg-transparent border-none outline-none text-[11px] text-[var(--bone-90)] focus:text-[var(--bone-100)] p-0 m-0",
+                    "w-full bg-transparent border-none outline-none text-[11.5px] text-[var(--bone-90)] focus:text-[var(--bone-100)] p-0 m-0",
                     canvasPatternColor !== 'default' && "uppercase"
                   )}
                 />
@@ -2466,7 +2464,7 @@ export function CanvasStylePanel({
                     const num = Math.min(100, Math.max(0, parseInt(e.target.value.replace(/[^0-9]/g, '')) || 0));
                     onCanvasPatternOpacityChange(num / 100);
                   }}
-                  className="w-[26px] bg-transparent border-none outline-none text-[11px] text-[var(--bone-90)] focus:text-[var(--bone-100)] p-0 m-0 text-right"
+                  className="w-[26px] bg-transparent border-none outline-none text-[11.5px] text-[var(--bone-90)] focus:text-[var(--bone-100)] p-0 m-0 text-right"
                 />
                 <span
                   onPointerDown={makeScrub(
@@ -2525,7 +2523,7 @@ export function CanvasStylePanel({
               type="text"
               value={fileName}
               onChange={e => onFileNameChange(e.target.value)}
-              className="flex-[2] h-7 bg-[var(--sys-color)] rounded-[var(--radius-small)] border border-transparent focus:border-[var(--brand-blue)] [&:not(:focus)]:hover:bg-[var(--hover-bg)] px-2 text-[11px] text-[var(--bone-90)] focus:text-[var(--bone-100)] outline-none transition-none"
+              className="flex-[2] h-7 bg-[var(--card-bg)] rounded-[var(--radius-small)] border border-transparent focus:border-[var(--brand-blue)] [&:not(:focus)]:hover:bg-[var(--hover-bg)] px-2 text-[11.5px] text-[var(--bone-90)] focus:text-[var(--bone-100)] outline-none transition-none"
             />
             <ExportSelect
               value={exportFormat}
@@ -2541,7 +2539,7 @@ export function CanvasStylePanel({
 
         <div className="flex gap-2 mt-2">
           <div className="flex-1">
-            <span className="text-[10px] font-ui-label text-[var(--bone-30)] block mb-1">Scale</span>
+            <span className="text-[10.5px] font-ui-label text-[var(--bone-45)] block mb-1">Scale</span>
             <ExportSelect
               value={String(captureScale)}
               onChange={v => onCaptureScaleChange(Number(v))}
@@ -2557,7 +2555,7 @@ export function CanvasStylePanel({
             />
           </div>
           <div className="flex-1">
-            <span className="text-[10px] font-ui-label text-[var(--bone-30)] block mb-1">Ratio</span>
+            <span className="text-[10.5px] font-ui-label text-[var(--bone-45)] block mb-1">Ratio</span>
             <ExportSelect
               value={captureRatio}
               onChange={v => onCaptureRatioChange(v as any)}
@@ -2572,7 +2570,7 @@ export function CanvasStylePanel({
             />
           </div>
           <div className="flex-1">
-            <span className="text-[10px] font-ui-label text-[var(--bone-30)] block mb-1">Orient</span>
+            <span className="text-[10.5px] font-ui-label text-[var(--bone-45)] block mb-1">Orient</span>
             <ExportSelect
               value={captureOrientation}
               onChange={v => onCaptureOrientationChange(v as any)}
@@ -2605,7 +2603,7 @@ export function CanvasStylePanel({
                 "flex-1 h-7 rounded-[var(--radius-small)] text-[11px] font-semibold transition-none cursor-pointer flex items-center justify-center gap-1",
                 copySuccess
                   ? "bg-[#22c55e1a] text-[#22c55e]"
-                  : "bg-[var(--sys-color)] hover:bg-[var(--hover-bg)] text-[var(--bone-60)] hover:text-[var(--bone-100)]"
+                  : "bg-[var(--card-bg)] hover:bg-[var(--hover-bg)] text-[var(--bone-60)] hover:text-[var(--bone-100)]"
               )}
             >
               {copySuccess ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
@@ -2627,7 +2625,7 @@ export function CanvasStylePanel({
                 "flex-1 h-7 rounded-[var(--radius-small)] text-[11px] font-semibold transition-none cursor-pointer flex items-center justify-center gap-1",
                 downloadSuccess
                   ? "bg-[#22c55e1a] text-[#22c55e]"
-                  : "bg-[var(--sys-color)] hover:bg-[var(--hover-bg)] text-[var(--bone-60)] hover:text-[var(--bone-100)]"
+                  : "bg-[var(--card-bg)] hover:bg-[var(--hover-bg)] text-[var(--bone-60)] hover:text-[var(--bone-100)]"
               )}
             >
               {downloadSuccess ? <Check className="w-3.5 h-3.5" /> : <Download className="w-3.5 h-3.5" />}

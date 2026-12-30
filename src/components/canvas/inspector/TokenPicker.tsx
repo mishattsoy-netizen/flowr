@@ -97,7 +97,7 @@ export function TokenPicker({ kind, value, onPick, className }: TokenPickerProps
         aria-expanded={open}
         onClick={toggle}
         className={cn(
-          'flex h-7 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-[var(--radius-small)] border border-transparent bg-[var(--sys-color)] px-2 text-[11px] transition-colors hover:bg-[var(--hover-bg)]',
+          'flex h-7 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-[var(--radius-small)] border border-[var(--bone-10)] bg-[var(--card-bg)] px-2 text-[11px] transition-colors hover:bg-[var(--hover-bg)]',
           value ? 'text-[var(--bone-100)]' : 'text-[var(--bone-40)]',
           open && 'border-[var(--brand-blue)]',
           className,
@@ -115,26 +115,28 @@ export function TokenPicker({ kind, value, onPick, className }: TokenPickerProps
           <div
             ref={menuRef}
             data-token-menu={kind}
-            className="fixed z-[7000] overflow-hidden rounded-[var(--radius-control)] border border-[var(--bone-10)] bg-[var(--sys-color)] p-1 text-[11px] text-[var(--bone-90)] shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
+            className="flowr-menu fixed z-[7000]"
+            data-popup-state="open"
+            data-popup-motion="down-left"
             style={{ left: pos.left, top: pos.top, width: MENU_WIDTH }}
           >
             <button
               type="button"
               onClick={() => pick(undefined)}
-              className={cn(
-                'flex w-full cursor-pointer items-center gap-2 rounded-[var(--radius-small)] px-2 py-1.5 text-left transition-colors hover:bg-[var(--hover-bg)]',
-                !value && 'bg-[var(--bone-10)]',
-              )}
+              aria-selected={!value}
+              className="flowr-menu-item justify-between text-[12px]"
             >
-              <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center text-[var(--bone-35)]">
-                <X className="h-3 w-3" />
+              <span className="flex items-center gap-2.5">
+                <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center text-[var(--bone-35)]">
+                  <X className="h-3 w-3" />
+                </span>
+                <span>{isShadow ? 'No shadow token' : 'Raw value (no token)'}</span>
               </span>
-              <span className="flex-1">{isShadow ? 'No shadow token' : 'Raw value (no token)'}</span>
-              {!value && <Check className="h-3 w-3 text-[var(--brand-blue)]" />}
+              {!value && <Check className="flowr-menu-check" />}
             </button>
-            <div className="my-1 h-px bg-[var(--bone-10)]" />
+            <div className="flowr-menu-divider" />
 
-            <div className="max-h-[300px] overflow-y-auto">
+            <div className="flowr-menu-scroll max-h-[300px] overflow-y-auto">
               {isShadow
                 ? SHADOW_TOKENS.map((t) => (
                     <button
@@ -142,34 +144,36 @@ export function TokenPicker({ kind, value, onPick, className }: TokenPickerProps
                       type="button"
                       data-token-option={t.key}
                       onClick={() => pick(t.key)}
-                      className={cn(
-                        'flex w-full cursor-pointer items-center gap-2 rounded-[var(--radius-small)] px-2 py-1.5 text-left transition-colors hover:bg-[var(--hover-bg)]',
-                        value === t.key && 'bg-[var(--bone-10)]',
-                      )}
+                      aria-selected={value === t.key}
+                      className="flowr-menu-item justify-between text-[12px]"
                     >
-                      {renderSwatch(t.css, true)}
-                      <span className="flex-1 truncate font-mono text-[10.5px]">{t.key}</span>
-                      {value === t.key && <Check className="h-3 w-3 text-[var(--brand-blue)]" />}
+                      <span className="flex items-center gap-2.5">
+                        {renderSwatch(t.css, true)}
+                        <span className="font-mono text-[11px]">{t.key}</span>
+                      </span>
+                      {value === t.key && <Check className="flowr-menu-check" />}
                     </button>
                   ))
                 : COLOR_TOKENS_BY_GROUP.map((g) => (
                     <div key={g.group}>
-                      <div className="px-2 pb-1 pt-1.5 text-[9.5px] font-semibold uppercase tracking-wider text-[var(--bone-35)]">{g.label}</div>
+                      <div className="flowr-menu-label px-2 pt-1.5 pb-0.5">{g.label}</div>
                       {g.tokens.map((t) => (
                         <button
                           key={t.key}
                           type="button"
                           data-token-option={t.key}
                           onClick={() => pick(t.key)}
-                          className={cn(
-                            'flex w-full cursor-pointer items-center gap-2 rounded-[var(--radius-small)] px-2 py-1.5 text-left transition-colors hover:bg-[var(--hover-bg)]',
-                            value === t.key && 'bg-[var(--bone-10)]',
-                          )}
+                          aria-selected={value === t.key}
+                          className="flowr-menu-item justify-between gap-2 text-[12px]"
                         >
-                          {renderSwatch(t.value)}
-                          <span className="min-w-0 flex-1 truncate font-mono text-[10.5px]">{t.key}</span>
-                          <span className="shrink-0 font-mono text-[9px] text-[var(--bone-35)]">{t.value.replace(/^rgba?\(|\)$/g, '').slice(0, 18)}</span>
-                          {value === t.key && <Check className="h-3 w-3 shrink-0 text-[var(--brand-blue)]" />}
+                          <span className="flex min-w-0 items-center gap-2.5">
+                            {renderSwatch(t.value)}
+                            <span className="min-w-0 truncate font-mono text-[11px]">{t.key}</span>
+                          </span>
+                          <span className="flex shrink-0 items-center gap-2">
+                            <span className="font-mono text-[9.5px] text-[var(--bone-35)]">{t.value.replace(/^rgba?\(|\)$/g, '').slice(0, 18)}</span>
+                            {value === t.key && <Check className="flowr-menu-check" />}
+                          </span>
                         </button>
                       ))}
                     </div>

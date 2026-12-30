@@ -8,7 +8,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
-import { ChevronLeft, ChevronRight, Layers, Maximize2, Minimize2, PanelRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Layers, PanelRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Tooltip } from '@/components/layout/Tooltip';
 import { useCanvasEditorApi, useEditor } from './CanvasEditorContext';
@@ -33,10 +33,8 @@ interface CanvasShellProps {
   layers: ReactNode;
   /** Expands in the right rail (Inspector panel, embedded variant). */
   inspector: ReactNode;
-  /** Top bar, left cluster (pages chip). */
-  topLeft?: ReactNode;
-  /** Top bar, right cluster before the focus toggle (save state, snapping, export, copy). */
-  topRight?: ReactNode;
+  /** Page switcher rendered at the top of the Layers rail (no canvas-wide header bar any more). */
+  layersChrome?: ReactNode;
   /** In-flow notice above the top bar (remote-changed banner) — never covers the canvas. */
   banner?: ReactNode;
   /** The stage: the canvas surface + its in-stage overlays/toolbar. */
@@ -54,7 +52,7 @@ export function canvasTopbarBtn(active?: boolean, extra?: string): string {
 
 const RAIL_HEADER = 'flex h-9 shrink-0 items-center justify-between gap-1 border-b border-[var(--rule-10)] pl-3 pr-1.5 text-[11px] font-medium tracking-[0.02em] text-[var(--bone-70)] select-none';
 
-export function CanvasShell({ layers, inspector, topLeft, topRight, banner, children }: CanvasShellProps) {
+export function CanvasShell({ layers, inspector, layersChrome, banner, children }: CanvasShellProps) {
   const editor = useCanvasEditorApi();
   const layersWidth = useEditor((s) => s.layersWidth);
   const layersCollapsed = useEditor((s) => s.layersCollapsed);
@@ -184,6 +182,11 @@ export function CanvasShell({ layers, inspector, topLeft, topRight, banner, chil
           </div>
         ) : (
           <>
+            {isLayers && layersChrome && (
+              <div className="flex h-10 shrink-0 items-center border-b border-[var(--rule-10)] px-2">
+                {layersChrome}
+              </div>
+            )}
             <div className={RAIL_HEADER}>
               <span className="truncate">{label}</span>
               <Tooltip content={`Hide ${label.toLowerCase()}`} position={isLayers ? 'right' : 'left'} delay={300}>
@@ -228,26 +231,6 @@ export function CanvasShell({ layers, inspector, topLeft, topRight, banner, chil
       className="relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-[var(--app-background)]"
     >
       {banner}
-      <header
-        data-canvas-topbar
-        className="flex h-9 shrink-0 items-center gap-2 border-b border-[var(--rule-10)] bg-[var(--surface)] px-2 select-none"
-      >
-        <div className="flex min-w-0 items-center gap-1.5">{topLeft}</div>
-        <div className="ml-auto flex items-center gap-0.5">
-          {topRight}
-          <Tooltip content={focusMode ? 'Exit focus mode (Esc)' : 'Focus mode (⌘.)'} position="bottom" delay={300}>
-            <button
-              type="button"
-              aria-label={focusMode ? 'Exit focus mode' : 'Focus mode'}
-              aria-pressed={focusMode}
-              onClick={() => editor.getState().toggleFocusMode()}
-              className={canvasTopbarBtn(focusMode)}
-            >
-              {focusMode ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
-            </button>
-          </Tooltip>
-        </div>
-      </header>
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
         {renderRail('layers', layersR, layers)}
         <main data-canvas-stage className="relative min-h-0 min-w-0 flex-1 overflow-hidden">

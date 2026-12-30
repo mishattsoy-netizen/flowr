@@ -18,6 +18,7 @@ import { reloadCanvasFromVault } from '@/data/vaultSync';
 import { getCanvasClipboard, setCanvasClipboard, collectBlocksForClipboard, pasteOffsetFor } from '@/lib/canvas/clipboard';
 import { CanvasLayersPanel } from './CanvasLayersPanel';
 import { stepLayerOrder, selectionAfterClick } from '@/lib/canvas/selection';
+import { scaleSelection } from '@/lib/canvas/scale';
 import { CanvasStylePanel } from './CanvasStylePanel';
 import { CanvasConnections } from './CanvasConnections';
 import { CanvasShapeLayer } from './CanvasShapeLayer';
@@ -1046,16 +1047,6 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
     setBgMenu({ x: e.clientX, y: e.clientY });
   }, []);
 
-  const bgMenuItems = useMemo<BgMenuItem[]>(() => [
-    { key: 'select-all', label: 'Select all', shortcut: 'Ctrl+A', run: () => { handleSelectAll(); } },
-    { key: 'paste', label: 'Paste', shortcut: 'Ctrl+V', run: () => { handlePaste(); } },
-    { key: 'fit', label: 'Zoom to fit', shortcut: 'Shift+1', run: () => { handleZoomToFit('all'); } },
-    { key: 'find', label: 'Find on page…', shortcut: 'Ctrl+F', run: () => { handleOpenFind(); } },
-    { key: 'add-page', label: 'Add page', run: () => { engine.getState().addPage(); } },
-    { key: 'grid', label: 'Toggle grid snap', shortcut: "Ctrl+'", run: () => setGridSnap(v => !v) },
-    { key: 'viewonly', label: viewOnly ? 'Exit view-only' : 'View only', run: () => setViewOnly(v => !v) },
-    { key: 'shortcuts', label: 'Keyboard shortcuts', shortcut: '?', run: () => setShortcutsOpen(true) },
-  ], [handleSelectAll, handlePaste, handleZoomToFit, handleOpenFind, engine, viewOnly]);
 
   const handleToggleViewOnly = useCallback((): boolean => { setViewOnly(v => !v); return true; }, []);
 
@@ -1092,6 +1083,58 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
   const commitHistory = useCallback(() => {
     history.push(engine.getState().blocks.filter(x => x.canvasId === entity.id));
   }, [history, entity.id]);
+
+  /**
+   * Scale tool (S7): dragging a selection handle scales the whole selection around the handle's
+   * opposite corner. Corner handles scale uniformly, edge handles scale their axis only; frame
+   * descendants follow, fonts/strokes scale too (`scaleSelection`). One history step on release.
+   */
+  const handleScaleStart = useCallback((handle: HandlePosition, e: React.PointerEvent) => {
+    if (!selectionBoundingBox || selectedBlocks.length === 0) return;
+    e.stopPropagation();
+    e.preventDefault();
+    const box = selectionBoundingBox;
+    const toCanvas = (clientX: number, clientY: number) => {
+      const r = canvasContainerRef.current?.getBoundingClientRect();
+      const v = viewportRef.current;
+      return { x: (clientX - (r?.left ?? 0) - v.x) / v.scale, y: (clientY - (r?.top ?? 0) - v.y) / v.scale };
+    };
+    const anchor = {
+      x: handle.includes('w') ? box.x + box.w : box.x,
+      y: handle.includes('n') ? box.y + box.h : box.y,
+    };
+    const start = toCanvas(e.clientX, e.clientY);
+    const startDx = start.x - anchor.x;
+    const startDy = start.y - anchor.y;
+    const uniform = handle.length === 2;
+    const selIds = new Set(selectedBlocks.map(b => b.id));
+    // Scale from the ORIGINAL blocks on every move (scaleSelection is absolute, not incremental —
+    // feeding it the live blocks would compound the factor once per pointermove event).
+    const baseBlocks = engine.getState().blocks.filter(b => b.canvasId === entity.id);
+    const onMove = (ev: PointerEvent) => {
+      const pt = toCanvas(ev.clientX, ev.clientY);
+      let fx = 1, fy = 1;
+      if (handle.includes('e') || handle.includes('w')) fx = Math.abs(startDx) > 0.5 ? (pt.x - anchor.x) / startDx : 1;
+      if (handle.includes('n') || handle.includes('s')) fy = Math.abs(startDy) > 0.5 ? (pt.y - anchor.y) / startDy : 1;
+      if (uniform) {
+        const f = Math.abs(startDx) > 0.5 && Math.abs(startDy) > 0.5 ? (fx + fy) / 2 : (handle.includes('e') || handle.includes('w') ? fx : fy);
+        fx = f; fy = f;
+      }
+      fx = Math.max(0.02, Math.min(50, fx));
+      fy = Math.max(0.02, Math.min(50, fy));
+      const updates = scaleSelection(baseBlocks, selIds, anchor, fx, fy);
+      if (updates.length > 0) updateCanvasBlocks(updates as { id: string; updates: Partial<EditorBlock> }[]);
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      commitHistory();
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  }, [selectionBoundingBox, selectedBlocks, engine, entity.id, updateCanvasBlocks, commitHistory]);
 
   const handleGroupResizeStart = useCallback((handle: HandlePosition, e: React.PointerEvent) => {
     if (selectedBlocks.length < 2 || !selectionBoundingBox) return;
@@ -1824,7 +1867,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
     if (mediaPopover) { setMediaPopover(null); return; }
 
     // Ignore background click handler if clicking a block (only in selection/move mode)
-    const isSelectionTool = activeTool === 'select' || activeTool === 'move';
+    const isSelectionTool = activeTool === 'select' || activeTool === 'move' || activeTool === 'scale';
     if (
       target.closest('.ResizeHandle') ||
       (isSelectionTool && target.closest('[id]') && pageBlocks.some(b => b.id === target.closest('[id]')?.id))
@@ -1864,7 +1907,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
       return;
     }
 
-    if (activeTool === 'select' && e.button === 0) {
+    if ((activeTool === 'select' || activeTool === 'scale') && e.button === 0) {
       setSelectedIds(new Set());
       const { x, y } = screenToCanvas(e.clientX, e.clientY);
       multiSelect.startSelection(x, y);
@@ -2304,6 +2347,23 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
     setTimeout(() => setCopySuccess(false), 1500);
   }, [copySuccess, resolvedBgColor]);
 
+  // Canvas background context menu — also home to the former top-bar controls (S7: no header):
+  // snapping, focus mode, PNG export and copy-as-image.
+  const bgMenuItems = useMemo<BgMenuItem[]>(() => [
+    { key: 'select-all', label: 'Select all', shortcut: 'Ctrl+A', run: () => { handleSelectAll(); } },
+    { key: 'paste', label: 'Paste', shortcut: 'Ctrl+V', run: () => { handlePaste(); } },
+    { key: 'fit', label: 'Zoom to fit', shortcut: 'Shift+1', run: () => { handleZoomToFit('all'); } },
+    { key: 'find', label: 'Find on page…', shortcut: 'Ctrl+F', run: () => { handleOpenFind(); } },
+    { key: 'add-page', label: 'Add page', run: () => { engine.getState().addPage(); } },
+    { key: 'focus', label: editorApi.getState().focusMode ? 'Exit focus mode' : 'Focus mode', shortcut: 'Ctrl+.', run: () => { editorApi.getState().toggleFocusMode(); } },
+    { key: 'snap', label: snapEnabled ? 'Snapping: on' : 'Snapping: off', run: () => setSnapEnabled(v => !v) },
+    { key: 'grid', label: 'Toggle grid snap', shortcut: "Ctrl+'", run: () => setGridSnap(v => !v) },
+    { key: 'export-png', label: 'Export PNG (2x)', run: () => { void handleExportPng(); } },
+    { key: 'copy-image', label: 'Copy board as image', run: () => { void handleCopyBoard(); } },
+    { key: 'viewonly', label: viewOnly ? 'Exit view-only' : 'View only', run: () => setViewOnly(v => !v) },
+    { key: 'shortcuts', label: 'Keyboard shortcuts', shortcut: '?', run: () => setShortcutsOpen(true) },
+  ], [handleSelectAll, handlePaste, handleZoomToFit, handleOpenFind, engine, viewOnly, editorApi, snapEnabled, handleExportPng, handleCopyBoard]);
+
   return (
     <CanvasEngineContext.Provider value={entity.id}>
     <div className="flex-1 relative overflow-hidden flex flex-col bg-[var(--app-background)]" onContextMenu={handleCanvasContextMenu}>
@@ -2323,7 +2383,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
             </button>
           </div>
         ) : null}
-        topLeft={<CanvasPagesMenu
+        layersChrome={<CanvasPagesMenu
           pages={pageInfos}
           activePageId={engineActivePageId}
           onSwitch={handleSwitchPage}
@@ -2332,36 +2392,6 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
           onDuplicate={handleDuplicatePage}
           onRemove={handleRemovePage}
         />}
-        topRight={(
-          <>
-            {/* Save state dot — blue while a vault write is pending, green once the file is written */}
-            <Tooltip content={saved ? 'All changes saved' : 'Saving…'} position="bottom" delay={300}>
-              <span
-                role="status"
-                aria-label={saved ? 'All changes saved' : 'Saving changes'}
-                data-save-state={saved ? 'saved' : 'saving'}
-                className="flex h-7 w-5 flex-shrink-0 items-center justify-center"
-              >
-                <span className={cn('h-[7px] w-[7px] rounded-full transition-colors duration-200', saved ? 'bg-[var(--tone-green)]' : 'bg-[var(--brand-blue)]')} />
-              </span>
-            </Tooltip>
-            <Tooltip content={snapEnabled ? 'Snapping is ON (aligns to other shapes)' : 'Snapping is OFF (smooth movement)'} position="bottom" delay={300}>
-              <button aria-label="Snap to objects" aria-pressed={snapEnabled} onClick={() => setSnapEnabled(!snapEnabled)} className={canvasTopbarBtn(snapEnabled)}>
-                <Magnet className="w-3.5 h-3.5" />
-              </button>
-            </Tooltip>
-            <Tooltip content={exportSuccess ? 'Exported!' : 'Export PNG (2x)'} position="bottom" delay={300}>
-              <button aria-label="Export PNG" onClick={handleExportPng} className={canvasTopbarBtn(exportSuccess, exportSuccess ? 'text-[#22c55e]' : undefined)}>
-                {exportSuccess ? <Check className="w-3.5 h-3.5 text-[#22c55e]" /> : <Download className="w-3.5 h-3.5" />}
-              </button>
-            </Tooltip>
-            <Tooltip content={copySuccess ? 'Copied!' : 'Copy to clipboard (2x)'} position="bottom" delay={300}>
-              <button aria-label="Copy board as image" onClick={handleCopyBoard} className={canvasTopbarBtn(copySuccess, copySuccess ? 'text-[#22c55e]' : undefined)}>
-                {copySuccess ? <Check className="w-3.5 h-3.5 text-[#22c55e]" /> : <Copy className="w-3.5 h-3.5" />}
-              </button>
-            </Tooltip>
-          </>
-        )}
         layers={
           <CanvasLayersPanel
             embedded
@@ -2641,13 +2671,23 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
                   />
                 ))}
 
-                {/* Multi-selection unified bounding box */}
-                <MultiSelectionBox
-                  boundingBox={selectionBoundingBox}
-                  selectedCount={selectedBlocks.length}
-                  onResizeStart={handleGroupResizeStart}
-                  onRotateStart={handleGroupRotateStart}
-                />
+                {/* Multi-selection unified bounding box / Scale tool handle frame (S7) */}
+                {activeTool === 'scale' && selectionBoundingBox && selectedBlocks.length > 0 ? (
+                  <MultiSelectionBox
+                    force
+                    hideRotate
+                    boundingBox={selectionBoundingBox}
+                    selectedCount={selectedBlocks.length}
+                    onResizeStart={handleScaleStart}
+                  />
+                ) : (
+                  <MultiSelectionBox
+                    boundingBox={selectionBoundingBox}
+                    selectedCount={selectedBlocks.length}
+                    onResizeStart={handleGroupResizeStart}
+                    onRotateStart={handleGroupRotateStart}
+                  />
+                )}
 
                 {/* Sticky clone handle: one click drops a copy at +28/+28 and selects it */}
                 {activeTool === 'select' && selectionBoundingBox && selectedBlocks.length === 1
@@ -2763,28 +2803,11 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
         strokeWidth={activeStyle.strokeWidth ?? 2}
         strokeColor={activeStyle.stroke}
         onStrokeWidthChange={applyStrokeWidth}
-        viewportScale={viewport.scale}
-        onZoomIn={() => setViewport(p => ({ ...p, scale: Math.min(MAX_ZOOM, p.scale + ZOOM_STEP) }))}
-        onZoomOut={() => setViewport(p => ({ ...p, scale: Math.max(MIN_ZOOM, p.scale - ZOOM_STEP) }))}
-        onZoomReset={() => {
-          const rect = canvasContainerRef.current?.getBoundingClientRect();
-          const w = rect?.width || window.innerWidth;
-          const h = rect?.height || window.innerHeight;
-          const centered = computeCenteredViewport(pageBlocks, pageBlocks, w, h, 1.0);
-          if (centered) setViewport(centered);
-          else setViewport({ x: 0, y: 0, scale: 1.0 });
-        }}
-        onUndo={handleUndo}
-        onRedo={handleRedo}
-        canUndo={history.canUndo}
-        canRedo={history.canRedo}
         onAskAi={() => {
           // S8.3: keep the board as the agent's view context after switching to the chat.
           setAskCanvasContext({ id: entity.id, title: entity.title, path: entity.filePath });
           useStore.getState().setActiveEntityId('chat');
         }}
-        toolLock={toolLock}
-        onToggleToolLock={() => setToolLock(v => !v)}
       />
         </>
       </CanvasShell>

@@ -48,7 +48,7 @@ export function CanvasFindBar({ query, onQueryChange, count, index, onPrev, onNe
             onClose();
           }
         }}
-        className="h-8 w-[190px] rounded-[8px] border border-[var(--bone-12)] bg-[var(--sys-color)] px-2 text-[12.5px] text-[var(--bone-90)] outline-none transition-colors duration-100 focus:border-[var(--brand-blue)]"
+        className="h-8 w-[190px] rounded-[8px] border border-[var(--bone-12)] bg-[var(--card-bg)] px-2 text-[12.5px] text-[var(--bone-90)] outline-none transition-colors duration-100 focus:border-[var(--brand-blue)]"
       />
       <span className="min-w-[44px] text-center text-[11.5px] tabular-nums text-[var(--bone-60)]" aria-live="polite">
         {query.trim() ? (count > 0 ? `${index + 1} / ${count}` : '0 / 0') : ''}
