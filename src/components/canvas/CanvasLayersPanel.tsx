@@ -47,7 +47,7 @@ import { isGeoShapeKind } from '@/lib/canvas/geoShapes';
 interface Props {
   canvasId: string;
   selectedIds: Set<string>;
-  onSelect: (id: string, addToSelection: boolean) => void;
+  onSelect: (id: string, addToSelection: boolean, opts?: { deep?: boolean }) => void;
   /** Replace the selection with an explicit id list (Shift-click ranges in the tree, S5). */
   onSelectRange?: (ids: string[]) => void;
   /** Embedded in the docked shell rail: fills the rail, no floating-card chrome, no internal header. */
@@ -336,7 +336,8 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, onSelectRan
     e.preventDefault();
     e.stopPropagation();
     if (blockId && !selectedIds.has(blockId)) {
-      onSelect(blockId, e.shiftKey);
+      // Right-clicking a row selects exactly that layer (never its whole group).
+      onSelect(blockId, e.shiftKey, { deep: true });
     }
     setContextMenu({ x: e.clientX, y: e.clientY, blockId, groupId });
   }, [selectedIds, onSelect]);
@@ -783,13 +784,20 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, onSelectRan
     setDragTarget(null);
   }, [draggedId, dragTarget, pageBlocks, selectedIds, updateCanvasBlocks, markLayers]);
 
-  // Group selection helper (plain click fallback when no range hook is provided)
+  /**
+   * Plain click on a group row: select every member (replacing the selection). Uses the explicit
+   * id list when available — calling `onSelect(member, true)` per member would now toggle the
+   * whole group on/off under the S6 rules (group-aware additive) and cancel itself out.
+   */
   const selectGroup = useCallback((groupId: string, members: EditorBlock[], e: React.MouseEvent) => {
     e.stopPropagation();
     if (members.length === 0) return;
+    if (onSelectRange) {
+      onSelectRange(members.map((m) => m.id));
+      return;
+    }
     onSelect(members[0].id, e.shiftKey);
-    members.slice(1).forEach(m => onSelect(m.id, true));
-  }, [onSelect]);
+  }, [onSelect, onSelectRange]);
 
   /** Visible rows in DOM order (selectable block ids per row) — the reference for Shift ranges. */
   const visibleRowRefs = useCallback((): LayerRowRef[] => {
@@ -802,21 +810,24 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, onSelectRan
   }, []);
 
   /**
-   * Tree click model (S5, Figma-like): click selects, ⌘/Ctrl-click toggles one row, Shift-click
-   * selects the range of visible rows between the last clicked row and this one (group rows
-   * expand to their members). Without an onSelectRange hook Shift keeps the old additive toggle.
+   * Tree click model (S5, Figma-like): click selects the row's own layer (deep — clicking a
+   * member row inside an expanded group selects just that layer, never the whole group; group
+   * rows keep their own handler), ⌘/Ctrl-click toggles one row, Shift-click selects the range
+   * of visible rows between the last clicked row and this one (group rows expand to their
+   * members). Without an onSelectRange hook Shift keeps the old additive toggle.
    */
   const handleBlockRowClick = useCallback((e: React.MouseEvent, blockId: string) => {
     if (e.shiftKey && anchorRef.current && onSelectRange) {
       const ids = rangeLayerRowIds(visibleRowRefs(), anchorRef.current, blockId);
       if (ids.length > 0) { onSelectRange(ids); return; }
     }
+    const deep = { deep: true };
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey) {
-      onSelect(blockId, true);
+      onSelect(blockId, true, deep);
       anchorRef.current = blockId;
       return;
     }
-    onSelect(blockId, e.shiftKey);
+    onSelect(blockId, e.shiftKey, deep);
     anchorRef.current = blockId;
   }, [onSelect, onSelectRange, visibleRowRefs]);
 
@@ -827,6 +838,20 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, onSelectRan
     if (e.shiftKey && anchorRef.current && onSelectRange) {
       const ids = rangeLayerRowIds(visibleRowRefs(), anchorRef.current, rowKey);
       if (ids.length > 0) { onSelectRange(ids); return; }
+    }
+    if (e.shiftKey && !anchorRef.current) {
+      // First Shift-click in the tree: toggle the whole group in/out of the current selection.
+      const memberIds = members.map((m) => m.id);
+      const allSelected = memberIds.every((id) => selectedIds.has(id));
+      if (onSelectRange) {
+        onSelectRange(allSelected
+          ? [...selectedIds].filter((id) => !memberIds.includes(id))
+          : [...new Set([...selectedIds, ...memberIds])]);
+      } else {
+        onSelect(members[0].id, true);
+      }
+      anchorRef.current = rowKey;
+      return;
     }
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey) {
       const allSelected = members.every((m) => selectedIds.has(m.id));
