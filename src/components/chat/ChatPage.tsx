@@ -2451,10 +2451,10 @@ export default function ChatPage() {
               <div className="mt-6 grid grid-cols-1 gap-2.5 md:grid-cols-2">
                 <div className="grid grid-cols-2 gap-2.5">
                   {[
-                    { label: 'Projects', value: codeProjectCount, hint: 'assigned folders' },
-                    { label: 'Code sessions', value: codeSessionCount, hint: 'all time' },
-                    { label: 'Turns', value: codeTurnCount, hint: 'this session' },
-                    { label: 'Tool steps', value: codeStepCount, hint: 'this session' },
+                    { label: 'Projects', value: codeProjectCount },
+                    { label: 'Code sessions', value: codeSessionCount },
+                    { label: 'Turns', value: codeTurnCount },
+                    { label: 'Tool steps', value: codeStepCount },
                   ].map((stat) => (
                     <div
                       key={stat.label}
@@ -2464,7 +2464,6 @@ export default function ChatPage() {
                       <div className="mt-2 font-mono text-[22px] font-medium leading-none tabular-nums text-[var(--bone-90)]">
                         {stat.value}
                       </div>
-                      <div className="mt-1.5 font-mono text-[10.5px] text-[var(--bone-40)]">{stat.hint}</div>
                     </div>
                   ))}
                 </div>
