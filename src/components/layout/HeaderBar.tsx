@@ -1047,7 +1047,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                   if (!ct) return null;
                   const cw = mainLayout.widths[fullKey] ?? 0;
                   const cactive = isChatMainView && ct.active;
-                  const ChatIcon = ct.kind === 'temp' ? MessageCircleDashed : MessageCircle;
+                  const ChatIcon = ct.kind === 'temp' ? MessageCircleDashed : ct.sessionMode === 'code' ? Code2 : MessageCircle;
                   const chatPreviewTarget = cactive ? null : { kind: 'chat' as const, key: ct.key, title: ct.title };
                   return (
                     <div
@@ -1391,7 +1391,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
               return (
                 <div key={id} className="flex items-center gap-1">
                   <button type="button" role="menuitem" className="flowr-menu-item min-w-0 flex-1" onClick={() => { activateSessionTab(ct); setMainMenu(null); }}>
-                    {ct.dot ? <span className={cn('h-[6px] w-[6px] shrink-0 rounded-full', ct.dot.cls)} /> : <MessageCircle strokeWidth={2} className="shrink-0" />}
+                    {ct.dot ? <span className={cn('h-[6px] w-[6px] shrink-0 rounded-full', ct.dot.cls)} /> : ct.sessionMode === 'code' ? <Code2 strokeWidth={2} className="shrink-0" /> : <MessageCircle strokeWidth={2} className="shrink-0" />}
                     <span className="min-w-0 flex-1 truncate">{ct.title}</span>
                   </button>
                 </div>

@@ -7,7 +7,6 @@ import {
   ArrowUp,
   Check,
   ChevronRight,
-  Code,
   File as FileIcon,
   FileAudio,
   FileImage,
@@ -17,7 +16,6 @@ import {
   FolderOpen,
   GitBranch,
   Loader2,
-  MessageCircle,
   Minimize2,
   Mic,
   Plus,
@@ -539,6 +537,8 @@ export function Composer(props: ComposerProps) {
   const contextBarShape = useChatStore((s) => s.chatSettings.contextBar)
   const contextBarCodeOnly = useChatStore((s) => s.chatSettings.contextBarCodeOnly)
   const chatProcessMode = useChatStore((s) => s.chatSettings.mode)
+  const chatSurface = useChatStore((s) => s.surface)
+  const codeProcessMode = chatProcessMode === 'code' || chatSurface === 'code'
   const hasMessages = useChatStore((s) => s.messages.length > 0)
   const setModelSelection = useChatStore((s) => s.setModelSelection)
   const vaultAgentPreset = useChatStore((s) => s.vaultAgentPreset)
@@ -834,12 +834,6 @@ export function Composer(props: ComposerProps) {
     })
   }
 
-  /** Chat ↔ Code process style (5m.8a): store first for instant UI, then persist to flowr.yaml. */
-  const setProcessMode = (m: 'chat' | 'code') => {
-    useChatStore.getState().setChatSettings({ mode: m })
-    void localClient.patchConfig({ ui: { chat: { mode: m } } }).catch(() => {})
-  }
-
   const pickModel = (provider: string, model: string) => {
     void setModelSelection({ provider, model, effort: null, thinking: null })
     setOpenMenu(null)
@@ -1132,50 +1126,8 @@ export function Composer(props: ComposerProps) {
         </div>
       </div>
 
-      {/* Under the bar: Chat ↔ Code skin toggle (5m.8a) + context ring + model · effort */}
-      <div className="mt-1.5 flex items-center justify-between gap-0.5">
-        <div className="flex items-center">
-          <div
-            role="tablist"
-            aria-label="Process style"
-            className="flex h-8 items-center gap-0.5 rounded-[9px] bg-[var(--bone-5)] p-0.5"
-          >
-            <Tooltip content="Chat shows tucked steps" delay={400} ignoreSuppression>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={chatProcessMode !== 'code'}
-                aria-label="Chat style"
-                onClick={() => setProcessMode('chat')}
-                className={cn(
-                  'flex h-7 w-8 items-center justify-center rounded-[6px] transition-colors',
-                  chatProcessMode !== 'code'
-                    ? 'bg-[var(--bone-10)] text-[var(--bone-100)]'
-                    : 'text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]',
-                )}
-              >
-                <MessageCircle className="h-4 w-4 shrink-0" strokeWidth={2} />
-              </button>
-            </Tooltip>
-            <Tooltip content="Code shows a technical log of writes, edits and runs" delay={400} ignoreSuppression>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={chatProcessMode === 'code'}
-                aria-label="Code style"
-                onClick={() => setProcessMode('code')}
-                className={cn(
-                  'flex h-7 w-8 items-center justify-center rounded-[6px] transition-colors',
-                  chatProcessMode === 'code'
-                    ? 'bg-[var(--bone-10)] text-[var(--bone-100)]'
-                    : 'text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]',
-                )}
-              >
-                <Code className="h-4 w-4 shrink-0" strokeWidth={2} />
-              </button>
-            </Tooltip>
-          </div>
-        </div>
+      {/* Under the bar: context ring + model · effort */}
+      <div className="mt-1.5 flex items-center justify-end gap-0.5">
         <div className="flex min-w-0 items-center gap-0.5">
         <ContextRing
           usage={props.usage}
@@ -1186,7 +1138,7 @@ export function Composer(props: ComposerProps) {
           queued={compressQueued}
           disabled={false}
           shape={contextBarShape === 'off' ? 'linear' : contextBarShape}
-          visible={hasMessages && contextBarShape !== 'off' && (!contextBarCodeOnly || chatProcessMode === 'code')}
+          visible={hasMessages && contextBarShape !== 'off' && (!contextBarCodeOnly || codeProcessMode)}
         />
         {effectivePreset === 'light' ? (
           <Tooltip content="This chat runs the Light agent — no shell, plugins or MCP." delay={400}>

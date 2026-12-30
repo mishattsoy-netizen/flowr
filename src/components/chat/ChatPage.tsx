@@ -16,9 +16,7 @@ import {
   Check,
   ChevronRight,
   Code2,
-  Cpu,
   Folder,
-  FolderInput,
   Pencil,
   RotateCcw,
   Copy,
@@ -69,7 +67,6 @@ import { useComposerDraft } from '@/data/composerDraft'
 import { useStore } from '@/data/store'
 import { DEFAULT_CONTEXT_WINDOW, formatTokens, freshTokensOf } from '@/lib/chat/meter'
 import { StepsBlock } from './StepsBlock'
-import { CodeBackdrop } from './CodeBackdrop'
 import { ProjectPickerModal, projectNameFor } from './ProjectPicker'
 import { WidgetBlock } from './WidgetBlock'
 import { ChangedFilesStrip } from './ChangedFilesStrip'
@@ -365,7 +362,7 @@ function StarterSuggestions({
 
 function CodeStarterSuggestions({ onPick }: { onPick: (prompt: string) => void }) {
   return (
-    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Suggested code prompts">
+    <div className="flex flex-col items-start gap-0.5" role="group" aria-label="Suggested code prompts">
       {CODE_STARTERS.map((s) => {
         const Icon = s.icon
         return (
@@ -373,9 +370,9 @@ function CodeStarterSuggestions({ onPick }: { onPick: (prompt: string) => void }
             key={s.label}
             type="button"
             onClick={() => onPick(s.prompt)}
-            className="inline-flex h-8 items-center gap-2 rounded-[8px] border border-[var(--bone-10)] bg-[color-mix(in_srgb,var(--surface-card)_55%,transparent)] px-2.5 text-[12.5px] font-medium tracking-wide text-[var(--bone-60)] transition-colors hover:border-[var(--bone-20)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+            className="inline-flex items-center gap-3 rounded-[10px] px-3 py-2 text-left text-[14px] font-normal tracking-wide text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
           >
-            <Icon className="h-[14px] w-[14px] shrink-0 opacity-70" strokeWidth={1.9} />
+            <Icon className="h-[17px] w-[17px] shrink-0 opacity-75" strokeWidth={1.8} />
             <span>{s.label}</span>
           </button>
         )
@@ -1040,8 +1037,6 @@ export default function ChatPage() {
   const surface = useChatStore((s) => s.surface)
   const draftProjectRoot = useChatStore((s) => s.draftProjectRoot)
   const draftProjectName = useChatStore((s) => s.draftProjectName)
-  const modelLabel = useChatStore((s) => s.modelLabel)
-  const modelSelection = useChatStore((s) => s.modelSelection)
   const setActiveProject = useChatStore((s) => s.setActiveProject)
   const [projectPickerOpen, setProjectPickerOpen] = useState(false)
   const isCodeSurface = surface === 'code' && mode !== 'temp'
@@ -1659,8 +1654,6 @@ export default function ChatPage() {
   const activeProjectName = mode === 'chat'
     ? (activeConv?.project_root ? (projectNameFor(activeConv.project_root, activeConv.project_name) ?? 'Project') : null)
     : (draftProjectRoot ? (projectNameFor(draftProjectRoot, draftProjectName) ?? 'Project') : null)
-  const codeSessionCount = conversations.filter((c) => c.session_mode === 'code').length
-  const codeProjectCount = new Set(conversations.filter((c) => c.session_mode === 'code' && c.project_root).map((c) => c.project_root)).size
   const codeTurnCount = messages.filter((m) => m.role === 'user' && !m.hidden).length
   const codeStepCount = messages.reduce((n, m) => n + (m.tools?.length ?? 0), 0)
   const branchedFrom = activeConv?.branched_from ?? null
@@ -2102,7 +2095,6 @@ export default function ChatPage() {
         void onFiles(e.dataTransfer.files)
       }}
     >
-      {isCodeSurface ? <CodeBackdrop hero={empty} /> : null}
       {dragActive ? (
         <div className="pointer-events-none absolute inset-0 z-[60] flex items-center justify-center bg-black/55 p-6">
           <div className="rounded-[14px] border border-dashed border-[var(--bone-30)] bg-[var(--surface-card)] px-5 py-3 text-[13.5px] font-medium text-[var(--bone-90)]">
@@ -2167,11 +2159,11 @@ export default function ChatPage() {
               <button
                 type="button"
                 onClick={() => setProjectPickerOpen(true)}
-                className="inline-flex h-8 max-w-[240px] items-center gap-1.5 rounded-[8px] border border-[var(--bone-10)] bg-[color-mix(in_srgb,var(--surface-card)_55%,transparent)] px-2.5 font-mono text-[12px] text-[var(--bone-75)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+                className="inline-flex h-8 max-w-[240px] items-center gap-1.5 rounded-[8px] px-3 text-[13px] font-medium text-[var(--bone-90)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] focus-visible:bg-[var(--hover-bg)] focus-visible:outline-none"
               >
-                <Folder className="h-3.5 w-3.5 shrink-0 text-[var(--brand-blue)]" strokeWidth={2} />
+                <Folder className="h-4 w-4 shrink-0 text-[var(--bone-60)]" strokeWidth={2} />
                 <span className="truncate">{activeProjectName || 'Unsorted'}</span>
-                <ChevronDown className="h-3 w-3 shrink-0 opacity-50" strokeWidth={2} />
+                <ChevronDown className="h-3 w-3 shrink-0 opacity-60" strokeWidth={2} />
               </button>
             </Tooltip>
           ) : null}
@@ -2191,7 +2183,7 @@ export default function ChatPage() {
           ) : null}
         </div>
         <div className="flex shrink-0 items-center gap-0.5">
-          {empty ? (
+          {empty && !isCodeSurface ? (
             <Tooltip content={mode === 'temp' ? 'Exit temporary chat' : 'Temporary chat'}>
               <button
                 type="button"
@@ -2282,58 +2274,31 @@ export default function ChatPage() {
           }}
         >
         {empty ? isCodeSurface ? (
-          <div className="relative z-[1] mx-auto flex min-h-full w-full max-w-[900px] flex-col justify-center px-7 pb-16 pt-24">
-            <div className="mx-auto w-full max-w-[780px]">
-              <div className="mb-5 flex items-center justify-between gap-3 font-mono text-[10.5px] uppercase tracking-[0.18em] text-[var(--bone-40)]">
-                <span className="inline-flex items-center gap-2">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--brand-blue)] shadow-[0_0_0_3px_color-mix(in_srgb,var(--brand-blue)_16%,transparent)]" />
-                  Code session
-                </span>
-                <span>flowr://code/new</span>
+          <div className="relative flex min-h-full flex-col items-center justify-center px-0 pb-14 pt-6">
+            <div className="flex w-full flex-col items-center">
+              <div className="flex flex-col items-center px-7 text-center">
+                <div className="flex items-center justify-center gap-3">
+                  <AIAvatar className="h-8 w-8" />
+                  <h1 className="font-display text-[38px] font-normal leading-tight tracking-tight text-[var(--bone-100)]">
+                    What are we building?
+                  </h1>
+                </div>
               </div>
-              <h1 className="font-display text-[40px] font-normal leading-tight tracking-tight text-[var(--bone-100)]">
-                What are we building?
-              </h1>
-              <div className="mt-5 flex flex-wrap items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setProjectPickerOpen(true)}
-                  className="inline-flex h-9 max-w-[260px] items-center gap-2 rounded-[9px] border border-[var(--bone-12)] bg-[color-mix(in_srgb,var(--surface-card)_62%,transparent)] px-3 font-mono text-[12.5px] text-[var(--bone-85)] transition-colors hover:border-[var(--bone-20)] hover:bg-[var(--hover-bg)]"
-                >
-                  <Folder className="h-4 w-4 shrink-0 text-[var(--brand-blue)]" strokeWidth={2} />
-                  <span className="truncate">{activeProjectName || 'Unsorted'}</span>
-                  <ChevronDown className="h-3 w-3 shrink-0 opacity-50" strokeWidth={2} />
-                </button>
-                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[var(--bone-35)]">
-                  <FolderInput className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
-                  {activeProjectRoot || 'No project yet — stays in Unsorted until assigned'}
-                </span>
-              </div>
-              <div className="mt-4 grid w-full grid-cols-2 overflow-hidden rounded-[12px] border border-[var(--bone-10)] bg-[color-mix(in_srgb,var(--surface-card)_58%,transparent)] backdrop-blur-[2px] sm:grid-cols-4">
-                {[
-                  ['Model', modelLabel || '—'],
-                  ['Effort', modelSelection?.effort ? modelSelection.effort : 'auto'],
-                  ['Sessions', String(codeSessionCount)],
-                  ['Projects', String(codeProjectCount)],
-                ].map(([label, value], i) => (
-                  <div
-                    key={label}
-                    className={cn(
-                      'min-w-0 px-3.5 py-3',
-                      i > 0 && 'border-[var(--bone-8)] max-sm:border-l sm:border-l',
-                      i >= 2 && 'max-sm:border-t sm:border-t-0',
-                    )}
+              <div className="mt-5 flex justify-center px-7">
+                <Tooltip content={activeProjectRoot || 'Choose a project folder'} delay={400}>
+                  <button
+                    type="button"
+                    onClick={() => setProjectPickerOpen(true)}
+                    className="inline-flex h-8 max-w-[360px] items-center gap-2 rounded-full border border-[var(--bone-10)] bg-[var(--surface-card)] pl-3 pr-2.5 text-[13px] text-[var(--bone-70)] transition-colors hover:border-[var(--bone-20)] hover:bg-[var(--surface-hover)] hover:text-[var(--bone-100)]"
                   >
-                    <div className="flex items-center gap-1.5 font-mono text-[9.5px] uppercase tracking-[0.16em] text-[var(--bone-35)]">
-                      {i === 0 ? <Cpu className="h-3 w-3 shrink-0" strokeWidth={1.8} /> : null}
-                      {label}
-                    </div>
-                    <div className="mt-1 truncate font-mono text-[12px] text-[var(--bone-85)]">{value}</div>
-                  </div>
-                ))}
+                    <Folder className="h-3.5 w-3.5 shrink-0 text-[var(--bone-50)]" strokeWidth={2} />
+                    <span className="truncate font-medium text-[var(--bone-90)]">{activeProjectName || 'Unsorted'}</span>
+                    <ChevronDown className="h-3 w-3 shrink-0 opacity-50" strokeWidth={2} />
+                  </button>
+                </Tooltip>
               </div>
-              <div className="mt-4 w-full">{composer}</div>
-              <div className="mt-3">
+              <div className="mt-7 w-full">{composer}</div>
+              <div className="mx-auto -mt-2 w-full max-w-[800px] px-7">
                 <CodeStarterSuggestions onPick={pickStarter} />
               </div>
             </div>
@@ -2456,12 +2421,12 @@ export default function ChatPage() {
 
       {/* Composer — on the empty landing it sits inside the centered hero above */}
       {!empty && isCodeSurface ? (
-        <div className="relative z-10 mx-auto flex w-full max-w-[740px] items-center justify-between gap-3 px-7 pb-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--bone-35)]">
-          <span className="inline-flex min-w-0 items-center gap-2">
-            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--brand-blue)]" />
-            <span className="truncate">code · {activeProjectName || 'unsorted'}</span>
+        <div className="relative z-10 mx-auto flex w-full max-w-[740px] items-center justify-between gap-3 px-7 pb-1.5 text-[11.5px] text-[var(--bone-40)]">
+          <span className="inline-flex min-w-0 items-center gap-1.5">
+            <Folder className="h-3 w-3 shrink-0" strokeWidth={2} />
+            <span className="truncate">{activeProjectName || 'Unsorted'}</span>
           </span>
-          <span className="shrink-0">{codeTurnCount} turns · {codeStepCount} steps</span>
+          <span className="shrink-0 tabular-nums">{codeTurnCount} turns · {codeStepCount} steps</span>
         </div>
       ) : null}
       {!empty ? composer : null}

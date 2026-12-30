@@ -126,7 +126,7 @@ export function ProjectPickerModal({
               Assign project
             </div>
             <p className="mt-1 text-[12.5px] leading-snug text-[var(--bone-60)]">
-              Sessions group under this project folder. Leave it in Unsorted until the project is decided — you can move it anytime.
+              Sessions group under this project folder. You can move them anytime.
             </p>
           </div>
           <button
@@ -203,7 +203,7 @@ export function ProjectPickerModal({
                   applyPath()
                 }
               }}
-              placeholder="C:\\path\\to\\repo or /Users/you/project"
+              placeholder="C:\path\to\repo or /Users/you/project"
               aria-label="Project folder path"
               className="min-w-0 flex-1 rounded-[9px] border border-[var(--bone-12)] bg-[var(--bg-input,transparent)] px-3 py-2 font-mono text-[12.5px] text-[var(--bone-90)] outline-none placeholder:text-[var(--bone-35)] focus:border-[var(--brand-blue)]"
             />
