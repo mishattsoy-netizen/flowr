@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildCodeActivity } from './codeActivity'
+import { buildActivityCalendar, buildCodeActivity, countChatTurnsByDay } from './codeActivity'
 
 function localIso(year: number, monthIndex: number, day: number, hour = 12): string {
   return new Date(year, monthIndex, day, hour).toISOString()
@@ -26,7 +26,7 @@ describe('buildCodeActivity', () => {
     expect(activity.weeks).toHaveLength(22)
     expect(activity.weeks.every((w) => w.length === 7)).toBe(true)
     expect(activity.activeDays).toBe(2)
-    expect(activity.totalUpdates).toBe(6)
+    expect(activity.total).toBe(6)
 
     const allDays = activity.weeks.flat()
     const today = allDays.find((d) => d.key === '2026-12-30')
@@ -55,6 +55,53 @@ describe('buildCodeActivity', () => {
     const labels = activity.monthLabels.filter(Boolean)
     expect(labels.length).toBeGreaterThanOrEqual(4)
     expect(activity.activeDays).toBe(0)
-    expect(activity.totalUpdates).toBe(0)
+    expect(activity.total).toBe(0)
+  })
+})
+
+describe('countChatTurnsByDay + buildActivityCalendar', () => {
+  const now = new Date(2026, 11, 30, 12)
+
+  function turnComment(year: number, monthIndex: number, day: number, hour = 12): string {
+    const at = new Date(year, monthIndex, day, hour).getTime()
+    return `<!-- turn: {"at":${at}} -->`
+  }
+
+  it('lights days from transcript turn timestamps, not just the chat updated date', () => {
+    const body = [
+      '## User',
+      'first question',
+      turnComment(2026, 11, 24, 9),
+      '',
+      '## Flowr',
+      'first answer',
+      turnComment(2026, 11, 24, 10),
+      '',
+      '## User',
+      'follow-up later',
+      turnComment(2026, 11, 28, 15),
+      '',
+      '## Flowr',
+      'second answer',
+      turnComment(2026, 11, 28, 16),
+    ].join('\n')
+
+    const counts = countChatTurnsByDay([
+      { body, updated: localIso(2026, 11, 30, 12) },
+      { body: '', updated: localIso(2026, 11, 29, 12) }, // no turns → updated-date fallback
+      { body: '## User\nno timestamps', created: localIso(2026, 11, 27, 12) },
+    ])
+
+    expect(counts.get('2026-12-24')).toBe(2)
+    expect(counts.get('2026-12-28')).toBe(2)
+    expect(counts.get('2026-12-29')).toBe(1)
+    expect(counts.get('2026-12-27')).toBe(1)
+    expect(counts.get('2026-12-30')).toBeUndefined()
+
+    const activity = buildActivityCalendar(counts, { weeks: 22, now })
+    expect(activity.activeDays).toBe(4)
+    expect(activity.total).toBe(6)
+    expect(activity.unitOne).toBe('turn')
+    expect(activity.weeks.flat().find((d) => d.key === '2026-12-24')?.tooltip).toBe('Dec 24 · 2 turns')
   })
 })

@@ -1,7 +1,7 @@
 'use client'
 
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { buildCodeActivity, type ActivitySource } from '@/lib/chat/codeActivity'
+import { buildActivityCalendar, buildCodeActivity, countChatTurnsByDay, type CodeActivity } from '@/lib/chat/codeActivity'
 import { OverlayScrollbar } from '@/components/tracker/OverlayScrollbar'
 import {
   AlertCircle,
@@ -68,6 +68,7 @@ import { useStore } from '@/data/store'
 import { DEFAULT_CONTEXT_WINDOW, formatTokens, freshTokensOf } from '@/lib/chat/meter'
 import { StepsBlock } from './StepsBlock'
 import { ProjectPickerButton, ProjectPickerMenu, ProjectPickerModal, projectNameFor } from './ProjectPicker'
+import { ProjectGitBadge } from './ProjectGitBadge'
 import { WidgetBlock } from './WidgetBlock'
 import { ChangedFilesStrip } from './ChangedFilesStrip'
 import { CodeSteps } from './CodeSteps'
@@ -99,6 +100,7 @@ import { ChatMarkdown } from './ChatMarkdown'
 import { useSmoothText } from './useSmoothText'
 import { MemoryProposalChip } from './MemoryProposalChip'
 import { memoryClient } from '@/data/memoryClient'
+import { vaultClient } from '@/data/vaultClient'
 import type { MemoryProposal } from '@/lib/memory/types'
 import { uploadAttachment, useModelCapability } from '@/data/attachmentsClient'
 import {
@@ -406,8 +408,7 @@ function CodeStarterSuggestions({ onPick }: { onPick: (prompt: string) => void }
   )
 }
 
-function CodeActivityCard({ conversations }: { conversations: ActivitySource[] }) {
-  const activity = useMemo(() => buildCodeActivity(conversations), [conversations])
+function CodeActivityCard({ activity, accurate }: { activity: CodeActivity; accurate: boolean }) {
   const cellColor = (level: number) =>
     level === 0 ? 'var(--bone-6)' : `color-mix(in srgb, var(--tone-blue) ${level * 22}%, var(--bone-6))`
 
@@ -416,7 +417,9 @@ function CodeActivityCard({ conversations }: { conversations: ActivitySource[] }
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="font-mono text-[10.5px] tracking-[0.10em] text-[var(--bone-45)]">Code activity</div>
-          <div className="mt-1 text-[11.5px] leading-snug text-[var(--bone-45)]">Code sessions touched per day</div>
+          <div className="mt-1 text-[11.5px] leading-snug text-[var(--bone-45)]">
+            {accurate ? 'Turns per day across Code sessions' : 'Code sessions touched per day'}
+          </div>
         </div>
         <div className="shrink-0 text-right font-mono text-[10.5px] text-[var(--bone-40)]">
           <span className="text-[var(--bone-80)]">{activity.activeDays}</span> active{' '}
@@ -433,7 +436,7 @@ function CodeActivityCard({ conversations }: { conversations: ActivitySource[] }
             rowGap: 2,
           }}
           role="img"
-          aria-label={`Code activity over the last ${activity.weeks.length} weeks: ${activity.activeDays} active days, ${activity.totalUpdates} session updates`}
+          aria-label={`Code activity over the last ${activity.weeks.length} weeks: ${activity.activeDays} active days, ${activity.total} ${activity.total === 1 ? activity.unitOne : activity.unitMany}`}
         >
           <div aria-hidden="true" />
           {activity.monthLabels.map((label, i) => (
@@ -468,7 +471,7 @@ function CodeActivityCard({ conversations }: { conversations: ActivitySource[] }
 
       <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-3 font-mono text-[9.5px] text-[var(--bone-40)]">
         <span>
-          {activity.totalUpdates} session {activity.totalUpdates === 1 ? 'update' : 'updates'}
+          {activity.total} {activity.total === 1 ? activity.unitOne : activity.unitMany}
         </span>
         <span className="inline-flex items-center gap-1">
           Less
@@ -1145,6 +1148,7 @@ export default function ChatPage() {
   const setActiveProject = useChatStore((s) => s.setActiveProject)
   const [projectPickerOpen, setProjectPickerOpen] = useState(false)
   const [projectMenuOpen, setProjectMenuOpen] = useState(false)
+  const [activityDays, setActivityDays] = useState<Map<string, number> | null>(null)
   const projectBtnRef = useRef<HTMLButtonElement>(null)
   const isCodeSurface = surface === 'code' && mode !== 'temp'
   const contextWindow = useChatStore((s) => s.contextWindow)
@@ -1763,9 +1767,51 @@ export default function ChatPage() {
     : (draftProjectRoot ? (projectNameFor(draftProjectRoot, draftProjectName) ?? 'Project') : null)
   const codeTurnCount = messages.filter((m) => m.role === 'user' && !m.hidden).length
   const codeStepCount = messages.reduce((n, m) => n + (m.tools?.length ?? 0), 0)
-  const codeConversations = conversations.filter((c) => c.session_mode === 'code')
+  const codeConversations = useMemo(() => conversations.filter((c) => c.session_mode === 'code'), [conversations])
   const codeSessionCount = codeConversations.length
   const codeProjectCount = new Set(codeConversations.map((c) => c.project_root).filter(Boolean)).size
+  const lastCodeConversation = useMemo(() => {
+    if (!codeConversations.length) return null
+    return [...codeConversations].sort(
+      (a, b) => (Date.parse(b.updated || b.created || '') || 0) - (Date.parse(a.updated || a.created || '') || 0),
+    )[0]
+  }, [codeConversations])
+
+  // Real activity: read Code transcripts once when the empty Code landing is shown, count turns per
+  // day from each turn's own timestamp. Falls back to session update dates while loading / on error.
+  useEffect(() => {
+    if (!isCodeSurface || mode !== 'new') return
+    if (codeConversations.length === 0) {
+      setActivityDays(new Map())
+      return
+    }
+    let cancelled = false
+    const cutoff = Date.now() - 180 * 24 * 60 * 60 * 1000
+    const recent = codeConversations.filter((c) => {
+      const t = Date.parse(c.updated || c.created || '')
+      return !Number.isFinite(t) || t >= cutoff
+    })
+    void Promise.all(
+      recent.map(async (c) => {
+        try {
+          const full = await vaultClient.getChat(c.id)
+          return { body: full.body, updated: full.updated || c.updated, created: full.created || c.created }
+        } catch {
+          return { updated: c.updated, created: c.created }
+        }
+      }),
+    ).then((chats) => {
+      if (!cancelled) setActivityDays(countChatTurnsByDay(chats))
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [isCodeSurface, mode, codeConversations])
+
+  const codeActivity = useMemo(
+    () => (activityDays ? buildActivityCalendar(activityDays) : buildCodeActivity(codeConversations)),
+    [activityDays, codeConversations],
+  )
   const branchedFrom = activeConv?.branched_from ?? null
   const [editingId, setEditingId] = useState<string | null>(null)
   const startEdit = useCallback((id: string) => setEditingId(id), [])
@@ -2402,10 +2448,7 @@ export default function ChatPage() {
                     Point Flowr at a project folder, then explore, edit and verify with your local shell.
                   </p>
                 </div>
-                <div className="inline-flex h-8 items-center gap-2 rounded-[8px] bg-[var(--bone-6)] px-3 font-mono text-[11px] text-[var(--bone-60)]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#22C55E]" aria-hidden="true" />
-                  local workspace
-                </div>
+                <ProjectGitBadge root={activeProjectRoot} refreshKey={codeSessionCount} />
               </div>
 
               <div className="mt-6 grid grid-cols-1 gap-2.5 md:grid-cols-2">
@@ -2428,8 +2471,42 @@ export default function ChatPage() {
                     </div>
                   ))}
                 </div>
-                <CodeActivityCard conversations={codeConversations} />
+                <CodeActivityCard activity={codeActivity} accurate={activityDays !== null} />
               </div>
+
+              {lastCodeConversation ? (() => {
+                const updatedMs = Date.parse(lastCodeConversation.updated || lastCodeConversation.created || '')
+                const when = Number.isFinite(updatedMs) ? timeAgo(updatedMs) : ''
+                const project = lastCodeConversation.project_root
+                  ? projectNameFor(lastCodeConversation.project_root, lastCodeConversation.project_name) || 'Project'
+                  : 'Unsorted'
+                return (
+                  <button
+                    type="button"
+                    onClick={() => void useChatStore.getState().openChat(lastCodeConversation.id)}
+                    className="group mt-2.5 flex w-full items-center gap-3 rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] px-3.5 py-3 text-left transition-colors hover:bg-[var(--surface-nested)]"
+                  >
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] bg-[var(--bone-6)] text-[var(--bone-100)] opacity-50 transition-opacity group-hover:opacity-90">
+                      <History className="h-[15px] w-[15px]" strokeWidth={2} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-mono text-[10.5px] tracking-[0.10em] text-[var(--bone-45)]">
+                        Continue last session
+                      </span>
+                      <span className="mt-0.5 block truncate text-[13px] font-medium leading-snug text-[var(--bone-90)]">
+                        {lastCodeConversation.title || 'Untitled session'}
+                      </span>
+                    </span>
+                    <span className="hidden shrink-0 font-mono text-[10px] text-[var(--bone-40)] sm:block">
+                      {project}{when ? ` · ${when}` : ''}
+                    </span>
+                    <ArrowRight
+                      className="h-4 w-4 shrink-0 text-[var(--bone-35)] transition-colors group-hover:text-[var(--bone-90)]"
+                      strokeWidth={2}
+                    />
+                  </button>
+                )
+              })() : null}
 
               <div className="mt-7">
                 <div className="mb-2.5 font-mono text-[11px] tracking-[0.08em] text-[var(--bone-45)]">

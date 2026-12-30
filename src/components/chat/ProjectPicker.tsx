@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type Ref, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { Check, ChevronDown, Folder, FolderInput, FolderOpen, Inbox, X } from 'lucide-react'
+import { Check, ChevronDown, Copy, Folder, FolderInput, FolderOpen, Inbox, Terminal, X } from 'lucide-react'
 import { useChatStore } from '@/data/chatStore'
 import { cn } from '@/lib/utils'
 import { useEscapeClose, usePopupLayer, usePopupPresence } from '@/components/ui/menu'
@@ -115,6 +115,8 @@ export function ProjectPickerMenu({
   const presence = usePopupPresence(open)
   const rootRef = useRef<HTMLDivElement>(null)
   const [hasPicker, setHasPicker] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const [actionError, setActionError] = useState<string | null>(null)
   const recentProjects = useRecentProjects()
 
   usePopupLayer(open, onClose)
@@ -131,7 +133,13 @@ export function ProjectPickerMenu({
   })
 
   useEffect(() => {
-    if (open) setHasPicker(Boolean(getPickFolder()))
+    if (open) {
+      setHasPicker(Boolean(getPickFolder()))
+      setActionError(null)
+    } else {
+      setCopied(false)
+      setActionError(null)
+    }
   }, [open])
 
   useEffect(() => {
@@ -158,6 +166,49 @@ export function ProjectPickerMenu({
       }
     } catch {
       /* picker unavailable — the Assign project dialog keeps the path field editable */
+    }
+  }
+
+  const copyPath = async () => {
+    if (!currentRoot) return
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(currentRoot)
+      } else {
+        const ta = document.createElement('textarea')
+        ta.value = currentRoot
+        ta.style.position = 'fixed'
+        ta.style.opacity = '0'
+        document.body.appendChild(ta)
+        ta.select()
+        document.execCommand('copy')
+        ta.remove()
+      }
+      setActionError(null)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1600)
+    } catch {
+      setActionError('Could not copy the path.')
+    }
+  }
+
+  const runProjectAction = async (action: 'open-folder' | 'open-terminal') => {
+    if (!currentRoot) return
+    setActionError(null)
+    try {
+      const res = await fetch('/api/workspace/actions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ root: currentRoot, action }),
+      })
+      const data = (await res.json().catch(() => ({}))) as { error?: string }
+      if (!res.ok) {
+        setActionError(data.error || 'Could not open that folder.')
+        return
+      }
+      onClose()
+    } catch {
+      setActionError('Could not open that folder.')
     }
   }
 
@@ -230,6 +281,48 @@ export function ProjectPickerMenu({
           </p>
         )}
       </div>
+
+      {currentRoot ? (
+        <>
+          <div className="flowr-menu-divider" />
+          <div className="grid grid-cols-3 gap-1 px-2 py-1.5">
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => void runProjectAction('open-folder')}
+              className="flex h-8 min-w-0 items-center justify-center gap-1.5 rounded-[8px] bg-[var(--bone-6)] px-1.5 text-[11.5px] font-medium text-[var(--bone-70)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)] focus-visible:bg-[var(--bone-10)] focus-visible:outline-none"
+            >
+              <FolderOpen className="h-3.5 w-3.5 shrink-0 opacity-65" strokeWidth={2} />
+              <span className="truncate">Open folder</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => void runProjectAction('open-terminal')}
+              className="flex h-8 min-w-0 items-center justify-center gap-1.5 rounded-[8px] bg-[var(--bone-6)] px-1.5 text-[11.5px] font-medium text-[var(--bone-70)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)] focus-visible:bg-[var(--bone-10)] focus-visible:outline-none"
+            >
+              <Terminal className="h-3.5 w-3.5 shrink-0 opacity-65" strokeWidth={2} />
+              <span className="truncate">Terminal</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => void copyPath()}
+              className="flex h-8 min-w-0 items-center justify-center gap-1.5 rounded-[8px] bg-[var(--bone-6)] px-1.5 text-[11.5px] font-medium text-[var(--bone-70)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)] focus-visible:bg-[var(--bone-10)] focus-visible:outline-none"
+            >
+              {copied ? (
+                <Check className="h-3.5 w-3.5 shrink-0 text-[var(--tone-green)]" strokeWidth={2.4} />
+              ) : (
+                <Copy className="h-3.5 w-3.5 shrink-0 opacity-65" strokeWidth={2} />
+              )}
+              <span className="truncate">{copied ? 'Copied' : 'Copy path'}</span>
+            </button>
+          </div>
+          {actionError ? (
+            <p className="px-3 pb-1.5 text-[11px] leading-snug text-[var(--tone-red)]">{actionError}</p>
+          ) : null}
+        </>
+      ) : null}
 
       <div className="flowr-menu-divider" />
       <div className="py-1">
