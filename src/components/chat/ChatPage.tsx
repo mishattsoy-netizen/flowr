@@ -408,20 +408,17 @@ function CodeStarterSuggestions({ onPick }: { onPick: (prompt: string) => void }
   )
 }
 
-function CodeActivityCard({ activity, accurate }: { activity: CodeActivity; accurate: boolean }) {
+function CodeActivityCard({ activity }: { activity: CodeActivity }) {
   const cellColor = (level: number) =>
     level === 0 ? 'var(--bone-6)' : `color-mix(in srgb, var(--tone-blue) ${level * 22}%, var(--bone-6))`
 
   return (
     <div className="flex min-w-0 flex-col rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] px-3.5 py-3">
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="font-mono text-[10.5px] tracking-[0.10em] text-[var(--bone-45)]">Code activity</div>
-          <div className="mt-1 text-[11.5px] leading-snug text-[var(--bone-45)]">
-            {accurate ? 'Turns per day across Code sessions' : 'Code sessions touched per day'}
-          </div>
-        </div>
-        <div className="shrink-0 text-right font-mono text-[10.5px] text-[var(--bone-40)]">
+              <div className="min-w-0">
+                <div className="font-mono text-[10.5px] tracking-[0.10em] text-[var(--bone-45)]">Code activity</div>
+              </div>
+              <div className="shrink-0 text-right font-mono text-[10.5px] text-[var(--bone-40)]">
           <span className="text-[var(--bone-80)]">{activity.activeDays}</span> active{' '}
           {activity.activeDays === 1 ? 'day' : 'days'}
         </div>
@@ -2471,7 +2468,7 @@ export default function ChatPage() {
                     </div>
                   ))}
                 </div>
-                <CodeActivityCard activity={codeActivity} accurate={activityDays !== null} />
+                <CodeActivityCard activity={codeActivity} />
               </div>
 
               {lastCodeConversation ? (() => {
