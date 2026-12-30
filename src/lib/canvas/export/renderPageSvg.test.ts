@@ -109,6 +109,33 @@ describe('renderPageSvg (S8.1 board export)', () => {
     expect(guided.svg).toContain('>Poster<');
   });
 
+  it('S4 token bindings: fillToken / strokeToken / textToken / fontRole / shadowToken resolve in export', () => {
+    const rect = shape({
+      id: 'TK', x: 100, y: 100, width: 200, height: 100,
+      canvasStyleExt: { fill: '#111111', fillOpacity: 0.2, fillToken: 'brand-blue', stroke: '#222222', strokeToken: 'ink', shadowToken: 'menu' },
+    });
+    const label = text({
+      id: 'TKL', content: 'Token label', containerId: 'TK', x: 150, y: 140, width: 60, height: 25,
+      canvasStyleExt: { stroke: '#333333', textToken: 'bone-90' },
+    });
+    const free = text({
+      id: 'TKF', content: 'Serif heading', x: 0, y: 300, width: 200, height: 30, fontSize: 24, fontFamily: 'sans',
+      canvasStyleExt: { stroke: '#444444', textToken: 'ink', fontRole: 'display' },
+    });
+    const r = renderPageSvg({ shapes: [rect, label, free] });
+    // fillToken wins over the raw fill (and its opacity); strokeToken wins over raw stroke
+    expect(r.svg).toContain('fill="#2A78D6"');
+    expect(r.svg).not.toContain('fill="#111111"');
+    expect(r.svg).toContain('stroke="#eeeee8"');
+    // textToken drives text ink over the raw stroke
+    expect(r.svg).toMatch(/<text[^>]*fill="rgba\(233,233,226,0\.90?\)"[^>]*>Token label<\/text>/);
+    expect(r.svg).toMatch(/<text[^>]*fill="#eeeee8"[^>]*>Serif heading<\/text>/);
+    // fontRole=display wins over fontFamily=sans → serif export stack
+    expect(r.svg).toContain('Libertinus Serif');
+    // shadowToken=menu becomes a drop-shadow filter
+    expect(r.svg).toContain('feDropShadow');
+  });
+
   it('svgHtmlDocument wraps the svg for headless capture, with page size for PDF', () => {
     const html = svgHtmlDocument('<svg/>', 300, 200, '#141413', true);
     expect(html).toContain('@page { size: 300px 200px; margin: 0; }');

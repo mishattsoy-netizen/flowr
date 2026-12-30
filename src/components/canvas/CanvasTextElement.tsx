@@ -4,6 +4,7 @@ import type { EditorBlock } from '@/data/store';
 import { useCanvasStore } from './CanvasEngineContext';
 import { cn } from '@/lib/utils';
 import { textFontCss } from '@/lib/canvas/textFonts';
+import { resolveBlockFontFamily, resolveCanvasStyle } from '@/lib/canvas/tokenBindings';
 import { shadowCss } from '@/lib/canvas/effects';
 
 export const TEXT_FONT_FAMILY = 'inherit'; // app font
@@ -78,9 +79,11 @@ export function CanvasTextElement({ block, isEditing, onStartEdit, onEndEdit }: 
   const deleteCanvasBlock = useCanvasStore(s => s.deleteCanvasBlock);
   const taRef = useRef<HTMLTextAreaElement>(null);
   const fontSize = block.fontSize ?? DEFAULT_FONT_SIZE;
-  const color = block.canvasStyleExt?.stroke || 'var(--bone-90)';
+  const textStyleResolved = resolveCanvasStyle(block.canvasStyleExt, { text: true });
+  const color = textStyleResolved.stroke || 'var(--bone-90)';
   const align = block.textAlign ?? 'left';
-  const fontFamily = textFontCss(block.fontFamily);
+  const resolvedFamily = resolveBlockFontFamily(block);
+  const fontFamily = textFontCss(resolvedFamily);
   // Fixed-width box (S5): wraps at block.width and only grows in height. Requires a real width.
   const fixedWidth = !!block.fixedWidth && (block.width ?? 0) > 1;
 
@@ -90,15 +93,15 @@ export function CanvasTextElement({ block, isEditing, onStartEdit, onEndEdit }: 
   // every keystroke can nest React updates deep enough to trip "Maximum update depth exceeded".
   useLayoutEffect(() => {
     if (fixedWidth) {
-      const { height } = measureWrappedTextSize(block.content ?? '', fontSize, block.width ?? 0, block.fontFamily);
+      const { height } = measureWrappedTextSize(block.content ?? '', fontSize, block.width ?? 0, resolvedFamily);
       if (Math.abs((block.height ?? 0) - height) > 0.5) updateCanvasBlock(block.id, { height });
       return;
     }
-    const { width, height } = measureTextSize(block.content ?? '', fontSize, block.fontFamily);
+    const { width, height } = measureTextSize(block.content ?? '', fontSize, resolvedFamily);
     if (Math.abs((block.width ?? 0) - width) > 0.5 || Math.abs((block.height ?? 0) - height) > 0.5) {
       updateCanvasBlock(block.id, { width, height });
     }
-  }, [block.content, fontSize, block.fontFamily, fixedWidth, block.width]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [block.content, fontSize, resolvedFamily, fixedWidth, block.width]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useLayoutEffect(() => {
     if (isEditing) {
@@ -109,10 +112,10 @@ export function CanvasTextElement({ block, isEditing, onStartEdit, onEndEdit }: 
 
   const applyValue = (v: string) => {
     if (fixedWidth) {
-      const { height } = measureWrappedTextSize(v, fontSize, block.width ?? 0, block.fontFamily);
+      const { height } = measureWrappedTextSize(v, fontSize, block.width ?? 0, resolvedFamily);
       updateCanvasBlock(block.id, { content: v, height });
     } else {
-      updateCanvasBlock(block.id, { content: v, ...measureTextSize(v, fontSize, block.fontFamily) });
+      updateCanvasBlock(block.id, { content: v, ...measureTextSize(v, fontSize, resolvedFamily) });
     }
   };
 
@@ -123,7 +126,7 @@ export function CanvasTextElement({ block, isEditing, onStartEdit, onEndEdit }: 
     wordBreak: fixedWidth ? 'break-word' : undefined,
     ...(block.fontWeight ? { fontWeight: block.fontWeight } : {}),
     ...(block.letterSpacing ? { letterSpacing: block.letterSpacing } : {}),
-    ...(shadowCss(block.canvasStyleExt?.shadow) ? { filter: shadowCss(block.canvasStyleExt?.shadow) } : {}),
+    ...(shadowCss(textStyleResolved.shadow) ? { filter: shadowCss(textStyleResolved.shadow) } : {}),
   };
 
   if (isEditing) {

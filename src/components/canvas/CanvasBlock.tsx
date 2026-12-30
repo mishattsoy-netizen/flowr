@@ -17,6 +17,7 @@ import { textFontCss } from '@/lib/canvas/textFonts';
 import { getBoundText, layoutLabelInShape, layoutLabelOnPath } from '@/lib/canvas/boundText';
 import { labelColorForFill, effectiveLabelColor } from '@/lib/canvas/labelColor';
 import { shadowCss } from '@/lib/canvas/effects';
+import { resolveBlockFontFamily, resolveCanvasStyle } from '@/lib/canvas/tokenBindings';
 import { resolvePoints } from '@/lib/geometry/resolvePoints';
 import { computeRenderPoints } from '@/lib/geometry/arrowPath';
 import { canvasSvgGroupForBlock } from '@/lib/canvas/canvasDom';
@@ -191,9 +192,9 @@ export function CanvasBlock({ block, activeTool, viewport, isSelected, selectedI
           return b ? { x: b.x ?? 0, y: b.y ?? 0, width: b.width ?? 280, height: b.height ?? 100 } : null;
         },
       );
-      labelLayout = layoutLabelOnPath(rendered, block.fontSize ?? 16, block.content ?? '', block.fontFamily);
+      labelLayout = layoutLabelOnPath(rendered, block.fontSize ?? 16, block.content ?? '', resolveBlockFontFamily(block));
     } else {
-      labelLayout = layoutLabelInShape(labelContainer, block.fontSize ?? 20, block.content ?? '', { fontFamily: block.fontFamily, verticalAlign: block.verticalAlign, align: block.textAlign });
+      labelLayout = layoutLabelInShape(labelContainer, block.fontSize ?? 20, block.content ?? '', { fontFamily: resolveBlockFontFamily(block), verticalAlign: block.verticalAlign, align: block.textAlign });
     }
   }
 
@@ -630,7 +631,7 @@ export function CanvasBlock({ block, activeTool, viewport, isSelected, selectedI
         x: (block.x ?? 0) + (block.width ?? 0) / 2, y: (block.y ?? 0) + (block.height ?? 0) / 2,
         width: 20, height: 26, fontSize: 20, textAlign: 'center',
         // Contrast: default light shape fill (#e8e8e1) needs dark text, not the light default.
-        canvasStyleExt: { stroke: labelColorForFill(block.canvasStyleExt?.fill, block.canvasStyleExt?.fillOpacity) },
+        canvasStyleExt: { stroke: labelColorForFill(resolveCanvasStyle(block.canvasStyleExt).fill, block.canvasStyleExt?.fillOpacity) },
       });
       onRequestLabelEdit?.(id);
     }
@@ -903,7 +904,7 @@ export function CanvasBlock({ block, activeTool, viewport, isSelected, selectedI
           block={block}
           isEditing={isEditing}
           isChip={isArrowContainer}
-          containerFill={labelContainer?.canvasStyleExt?.fill}
+          containerFill={resolveCanvasStyle(labelContainer?.canvasStyleExt).fill}
           containerFillOpacity={labelContainer?.canvasStyleExt?.fillOpacity}
           onStartEdit={() => { setIsEditing(true); onSelect?.(block.id, false); }}
           onEndEdit={() => { setIsEditing(false); onEditingEnded?.(); }}
@@ -982,15 +983,19 @@ export function CanvasBlock({ block, activeTool, viewport, isSelected, selectedI
               events so clicks over the interior pass through to members underneath; only the
               border strips + label (above) are part of the frame's click surface. */}
           {(() => {
-            const hasFill = block.canvasStyleExt?.fill && block.canvasStyleExt.fill !== 'transparent';
+            const frameStyle = resolveCanvasStyle(block.canvasStyleExt);
+            const hasFill = !!frameStyle.fill && frameStyle.fill !== 'transparent';
+            // Hex fills get an alpha suffix; rgba token fills already carry their own alpha.
             const fillColor = hasFill
-              ? `${block.canvasStyleExt!.fill}${Math.round((block.canvasStyleExt!.fillOpacity ?? 1) * 255).toString(16).padStart(2, '0')}`
+              ? (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(frameStyle.fill!)
+                ? `${frameStyle.fill}${Math.round((frameStyle.fillOpacity ?? 1) * 255).toString(16).padStart(2, '0')}`
+                : frameStyle.fill!)
               : 'transparent';
             const isFrameHovered = hoveredFrameId === block.id;
-            const strokeStyle = block.canvasStyleExt?.strokeStyle === 'dashed' ? 'dashed' : 'solid';
+            const strokeStyle = frameStyle.strokeStyle === 'dashed' ? 'dashed' : 'solid';
             let borderStyle: string;
-            if (block.canvasStyleExt?.stroke) {
-              borderStyle = `${block.canvasStyleExt.strokeWidth ?? 1.5}px ${strokeStyle} ${block.canvasStyleExt.stroke}`;
+            if (frameStyle.stroke) {
+              borderStyle = `${frameStyle.strokeWidth ?? 1.5}px ${strokeStyle} ${frameStyle.stroke}`;
             } else if (isFrameHovered) {
               borderStyle = `2px solid rgba(255,255,255,0.5)`; // highlighted drag-over indicator
             } else {
@@ -1045,7 +1050,8 @@ function BoundTextLabel({ block, isEditing, isChip, containerFill, containerFill
   const taRef = useRef<HTMLTextAreaElement>(null);
   const fontSize = block.fontSize ?? (isChip ? 16 : 20);
   // Default light label text flips to dark on a light container fill (white-on-white bug).
-  const color = effectiveLabelColor(block.canvasStyleExt?.stroke, containerFill, containerFillOpacity);
+  const labelStyle = resolveCanvasStyle(block.canvasStyleExt, { text: true });
+  const color = effectiveLabelColor(labelStyle.stroke, containerFill, containerFillOpacity);
 
   useLayoutEffect(() => {
     if (isEditing) {
@@ -1055,11 +1061,11 @@ function BoundTextLabel({ block, isEditing, isChip, containerFill, containerFill
   }, [isEditing]);
 
   const textStyle: React.CSSProperties = {
-    fontSize, lineHeight: 1.25, color, textAlign: block.textAlign ?? 'center', fontFamily: textFontCss(block.fontFamily),
+    fontSize, lineHeight: 1.25, color, textAlign: block.textAlign ?? 'center', fontFamily: textFontCss(resolveBlockFontFamily(block)),
     whiteSpace: 'pre-wrap', wordBreak: 'break-word', width: '100%', height: '100%',
     ...(block.fontWeight ? { fontWeight: block.fontWeight } : {}),
     ...(block.letterSpacing ? { letterSpacing: block.letterSpacing } : {}),
-    ...(shadowCss(block.canvasStyleExt?.shadow) ? { filter: shadowCss(block.canvasStyleExt?.shadow) } : {}),
+    ...(shadowCss(labelStyle.shadow) ? { filter: shadowCss(labelStyle.shadow) } : {}),
   };
 
   const content = isEditing ? (

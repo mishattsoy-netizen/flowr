@@ -15,6 +15,7 @@ import { resolveArrowStroke, arrowDashArray, DEFAULT_ARROW_STROKE } from '@/lib/
 import { arrowheadStrokeWidth } from '@/lib/geometry/arrowheads';
 import { exportFontCss } from '@/lib/canvas/textFonts';
 import { effectiveLabelColor } from '@/lib/canvas/labelColor';
+import { resolveBlockFontFamily, resolveCanvasStyle } from '@/lib/canvas/tokenBindings';
 import { iconPaths } from '@/lib/canvas/icons';
 import { gradientVector, shadowSpec } from '@/lib/canvas/effects';
 import { DEFAULT_FONT_STACK, FALLBACK_TEXT, canvasBackgroundCss, linearStroke, resolveCanvasColor } from './tokens';
@@ -156,7 +157,7 @@ function rectOfShape(block: EditorBlock): { x: number; y: number; w: number; h: 
 /** Text layout for a free-standing text block (wrap only when fixed-width). */
 function freeTextLayout(block: EditorBlock): { x: number; y: number; width: number; height: number; wrapped: string; fontSize: number } {
   const fontSize = block.fontSize ?? 20;
-  const family = block.fontFamily;
+  const family = resolveBlockFontFamily(block);
   const text = block.content ?? '';
   if (block.fixedWidth) {
     const width = Math.max(block.width ?? 0, fontSize);
@@ -191,7 +192,7 @@ export function renderPageSvg(input: RenderPageInput, opts: RenderPageOptions = 
   let pageBg: string | null = null;
   for (const b of ordered) {
     if (b.type !== 'shape' || isLinear(b) || isHidden(b)) continue;
-    const st = b.canvasStyleExt ?? {};
+    const st = resolveCanvasStyle(b.canvasStyleExt);
     if (st.gradient) continue;
     const kind = b.shapeKind ?? 'rect';
     if (kind !== 'rect' && kind !== 'sticky') continue;
@@ -231,16 +232,18 @@ export function renderPageSvg(input: RenderPageInput, opts: RenderPageOptions = 
   const body: string[] = [];
 
   const drawShapeLabel = (container: EditorBlock, label: EditorBlock, out: string[]): void => {
-    const style = container.canvasStyleExt ?? {};
+    const style = resolveCanvasStyle(container.canvasStyleExt);
+    const labelStyle = resolveCanvasStyle(label.canvasStyleExt, { text: true });
+    const labelFamily = resolveBlockFontFamily(label);
     const fontSize = label.fontSize ?? 20;
     const layout = layoutLabelInShapePure(container, fontSize, label.content ?? '', {
-      fontFamily: label.fontFamily,
+      fontFamily: labelFamily,
       verticalAlign: label.verticalAlign,
       align: label.textAlign,
     });
-    const color = resolveCanvasColor(effectiveLabelColor(label.canvasStyleExt?.stroke, style.fill, style.fillOpacity)) ?? FALLBACK_TEXT;
+    const color = resolveCanvasColor(effectiveLabelColor(labelStyle.stroke, style.fill, style.fillOpacity)) ?? FALLBACK_TEXT;
     out.push(svgTextLines(layout.wrapped, { x: layout.x, y: layout.y, width: layout.width }, {
-      fontSize, family: label.fontFamily, color, anchor: 'middle',
+      fontSize, family: labelFamily, color, anchor: 'middle',
       fontWeight: label.fontWeight, letterSpacing: label.letterSpacing,
       href: label.link || undefined,
     }));
@@ -259,7 +262,7 @@ export function renderPageSvg(input: RenderPageInput, opts: RenderPageOptions = 
   };
 
   const drawShape = (block: EditorBlock): void => {
-    const style: CanvasStyleExt = block.canvasStyleExt ?? {};
+    const style: CanvasStyleExt = resolveCanvasStyle(block.canvasStyleExt);
     const kind = block.shapeKind ?? 'rect';
     const { x, y, w, h } = rectOfShape(block);
     const sw = style.strokeWidth ?? 1.5;
@@ -338,7 +341,7 @@ export function renderPageSvg(input: RenderPageInput, opts: RenderPageOptions = 
   };
 
   const drawLinear = (block: EditorBlock): void => {
-    const style: CanvasStyleExt = block.canvasStyleExt ?? {};
+    const style: CanvasStyleExt = resolveCanvasStyle(block.canvasStyleExt);
     const pts = resolvePoints(block, blocks);
     const op = style.opacity ?? 1;
     if (pts.length < 2) return;
@@ -374,14 +377,14 @@ export function renderPageSvg(input: RenderPageInput, opts: RenderPageOptions = 
   };
 
   const drawText = (block: EditorBlock): void => {
-    const style: CanvasStyleExt = block.canvasStyleExt ?? {};
+    const style: CanvasStyleExt = resolveCanvasStyle(block.canvasStyleExt, { text: true });
     const color = resolveCanvasColor(style.stroke) ?? FALLBACK_TEXT;
     const layout = freeTextLayout(block);
     const align = block.textAlign ?? 'left';
     const anchor = align === 'center' ? 'middle' : align === 'right' ? 'end' : 'start';
     const shadowId = ensureShadow(block.id, style);
     const parts = [svgTextLines(layout.wrapped, layout, {
-      fontSize: layout.fontSize, family: block.fontFamily, color, anchor,
+      fontSize: layout.fontSize, family: resolveBlockFontFamily(block), color, anchor,
       fontWeight: block.fontWeight, letterSpacing: block.letterSpacing,
       filterId: shadowId ?? undefined, href: block.link || undefined,
     })];
@@ -409,7 +412,7 @@ export function renderPageSvg(input: RenderPageInput, opts: RenderPageOptions = 
     const { x, y, w, h } = rectOfShape(block);
     const op = block.canvasStyleExt?.opacity ?? 1;
     const uri = opts.resolveMedia?.(block) ?? null;
-    const shadowId = ensureShadow(block.id, block.canvasStyleExt ?? {});
+    const shadowId = ensureShadow(block.id, resolveCanvasStyle(block.canvasStyleExt, { text: block.type === 'text' }));
     const filterAttr = shadowId ? ` filter="url(#${shadowId})"` : '';
     const link = linkOf(block);
     const img = uri && block.type === 'image'

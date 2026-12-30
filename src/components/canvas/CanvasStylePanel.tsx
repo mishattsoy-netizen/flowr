@@ -5,6 +5,8 @@ import { useEscapeClose, usePopupLayer, usePopupPresence } from '@/components/ui
 import { EditorBlock, CanvasStyleExt } from '@/data/store';
 import { useCanvasStore, useCanvasEngineApi } from './CanvasEngineContext';
 import { InspectorField } from './inspector/InspectorField';
+import { TokenPicker } from './inspector/TokenPicker';
+import { FONT_ROLE_OPTIONS } from '@/lib/canvas/tokenBindings';
 import { getBlockLabel } from '@/lib/canvas/blockLabel';
 import { getCornerRadius } from '@/lib/geometry/outline';
 import { isGeoShapeKind } from '@/lib/canvas/geoShapes';
@@ -1203,6 +1205,7 @@ export function CanvasStylePanel({
     updateStyle({
       fill: copiedFill.fill,
       fillOpacity: copiedFill.fillOpacity,
+      fillToken: undefined,
     });
   }, [copiedFill, hasSelection, updateStyle]);
 
@@ -1223,6 +1226,8 @@ export function CanvasStylePanel({
       strokeWidth: copiedStroke.strokeWidth,
       strokeStyle: copiedStroke.strokeStyle,
       strokeOpacity: copiedStroke.strokeOpacity,
+      strokeToken: undefined,
+      textToken: undefined,
     });
   }, [copiedStroke, hasSelection, updateStyle]);
 
@@ -1654,6 +1659,13 @@ export function CanvasStylePanel({
               </div>
             </div>
 
+            <div className="mt-2 flex flex-col gap-1">
+              <span className="text-[10px] font-ui-label text-[var(--bone-30)] select-none">Shadow token</span>
+              <div className="flex items-center gap-2">
+                <TokenPicker kind="shadow" value={style.shadowToken} onPick={tok => updateStyle({ shadowToken: tok }, 'Shadow token')} />
+              </div>
+            </div>
+
             {isArrowMode && (
               <div className="mt-2">
                 <div className="text-[10px] font-ui-label text-[var(--bone-30)] mb-1">Path</div>
@@ -1738,10 +1750,27 @@ export function CanvasStylePanel({
               <SliderGroup
                 options={['sans', 'serif', 'mono'] as const}
                 value={ref.fontFamily ?? 'sans'}
-                onChange={fam => updateField({ fontFamily: fam }, 'Font')}
+                onChange={fam => {
+                  updateField({ fontFamily: fam }, 'Font');
+                  // A manual family pick detaches the design-system font role (the role wins over fontFamily).
+                  if (style.fontRole) updateStyle({ fontRole: undefined }, 'Font');
+                }}
                 getTooltip={fam => fam === 'sans' ? 'Sans' : fam === 'serif' ? 'Serif' : 'Mono'}
                 renderLabel={fam => (
                   <span style={{ fontFamily: textFontCss(fam), fontSize: 12, lineHeight: 1 }}>Aa</span>
+                )}
+              />
+            </div>
+
+            <div className="text-[10px] font-ui-label text-[var(--bone-30)] mb-1">Font role</div>
+            <div className="mb-2">
+              <SliderGroup
+                options={['display', 'sans', 'mono'] as const}
+                value={style.fontRole ?? (ref.fontFamily === 'serif' ? 'display' : ref.fontFamily === 'mono' ? 'mono' : 'sans')}
+                onChange={role => updateStyle({ fontRole: role }, 'Font role')}
+                getTooltip={role => FONT_ROLE_OPTIONS.find(o => o.role === role)?.hint ?? role}
+                renderLabel={role => (
+                  <span style={{ fontFamily: textFontCss(FONT_ROLE_OPTIONS.find(o => o.role === role)?.family ?? 'sans'), fontSize: 12, lineHeight: 1 }}>Aa</span>
                 )}
               />
             </div>
@@ -1786,6 +1815,11 @@ export function CanvasStylePanel({
               </>
             )}
 
+            <div className="text-[10px] font-ui-label text-[var(--bone-30)] mb-1">Colour token</div>
+            <div className="mb-2 flex items-center gap-2">
+              <TokenPicker kind="text" value={style.textToken} onPick={tok => updateStyle({ textToken: tok }, 'Text token')} />
+            </div>
+
             <div className="text-[10px] font-ui-label text-[var(--bone-30)] mb-1">Color</div>
             <div className="flex items-center gap-2">
               <div className={cn(
@@ -1806,7 +1840,7 @@ export function CanvasStylePanel({
                   value={!style.stroke || style.stroke === 'transparent' ? 'BONE90' : style.stroke.replace('#', '').toUpperCase()}
                   onChange={e => {
                     const hex = e.target.value.replace(/[^0-9a-fA-F]/g, '');
-                    if (hex.length <= 6) updateStyle({ stroke: '#' + hex });
+                    if (hex.length <= 6) updateStyle({ stroke: '#' + hex, strokeToken: undefined, textToken: undefined });
                   }}
                   className="w-full bg-transparent border-none outline-none text-[11px] text-[var(--bone-90)] focus:text-[var(--bone-100)] p-0 m-0 uppercase"
                 />
@@ -1856,6 +1890,12 @@ export function CanvasStylePanel({
           />
         }
       >
+        <div className="mb-2 flex flex-col gap-1">
+          <span className="text-[10px] font-ui-label text-[var(--bone-30)] select-none">Token</span>
+          <div className="flex items-center gap-2">
+            <TokenPicker kind="fill" value={style.fillToken} onPick={tok => updateStyle({ fillToken: tok }, 'Fill token')} />
+          </div>
+        </div>
         <div className="flex flex-col gap-1 mb-1">
           <span className="text-[10px] font-ui-label text-[var(--bone-30)] select-none">Color</span>
           <div className="flex items-center gap-2">
@@ -1879,11 +1919,11 @@ export function CanvasStylePanel({
                 onChange={e => {
                   const val = e.target.value;
                   if (val.toLowerCase() === 'none') {
-                    updateStyle({ fill: 'transparent' });
+                    updateStyle({ fill: 'transparent', fillToken: undefined });
                   } else {
                     const hex = val.replace(/[^0-9a-fA-F]/g, '');
                     if (hex.length <= 6) {
-                      updateStyle({ fill: '#' + hex });
+                      updateStyle({ fill: '#' + hex, fillToken: undefined });
                     }
                   }
                 }}
@@ -1919,7 +1959,7 @@ export function CanvasStylePanel({
                     // Hide fill — save current and set transparent
                     prevFillRef.current = style.fill && style.fill !== 'transparent' ? style.fill : '#ffffff';
                     prevFillOpacityRef.current = style.fillOpacity ?? 1;
-                    updateStyle({ fill: 'transparent', fillOpacity: 0 });
+                    updateStyle({ fill: 'transparent', fillOpacity: 0, fillToken: undefined });
                   } else {
                     // Show fill — restore saved
                     updateStyle({ fill: prevFillRef.current, fillOpacity: prevFillOpacityRef.current });
@@ -1950,6 +1990,12 @@ export function CanvasStylePanel({
           />
         }
       >
+        <div className="mb-2 flex flex-col gap-1">
+          <span className="text-[10px] font-ui-label text-[var(--bone-30)] select-none">Token</span>
+          <div className="flex items-center gap-2">
+            <TokenPicker kind="stroke" value={style.strokeToken} onPick={tok => updateStyle({ strokeToken: tok }, 'Stroke token')} />
+          </div>
+        </div>
         <div className="flex flex-col gap-1 mb-1">
           <span className="text-[10px] font-ui-label text-[var(--bone-30)] select-none">Color</span>
           <div className="flex items-center gap-2">
@@ -1973,11 +2019,11 @@ export function CanvasStylePanel({
                 onChange={e => {
                   const val = e.target.value;
                   if (val.toLowerCase() === 'none') {
-                    updateStyle({ stroke: 'transparent' });
+                    updateStyle({ stroke: 'transparent', strokeToken: undefined, textToken: undefined });
                   } else {
                     const hex = val.replace(/[^0-9a-fA-F]/g, '');
                     if (hex.length <= 6) {
-                      updateStyle({ stroke: '#' + hex });
+                      updateStyle({ stroke: '#' + hex, strokeToken: undefined, textToken: undefined });
                     }
                   }
                 }}
@@ -2013,7 +2059,7 @@ export function CanvasStylePanel({
                     // Hide border — save current and set transparent
                     prevStrokeRef.current = style.stroke && style.stroke !== 'transparent' ? style.stroke : '#ffffff';
                     prevStrokeOpacityRef.current = style.strokeOpacity ?? 1;
-                    updateStyle({ stroke: 'transparent', strokeOpacity: 0 });
+                    updateStyle({ stroke: 'transparent', strokeOpacity: 0, strokeToken: undefined, textToken: undefined });
                   } else {
                     // Show border — restore saved
                     updateStyle({ stroke: prevStrokeRef.current, strokeOpacity: prevStrokeOpacityRef.current });
@@ -2611,9 +2657,9 @@ export function CanvasStylePanel({
           }
           onChange={(color, opacity) => {
             if (activePicker === 'fill') {
-              updateStyle({ fill: color, fillOpacity: opacity });
+              updateStyle({ fill: color, fillOpacity: opacity, fillToken: undefined });
             } else if (activePicker === 'border') {
-              updateStyle({ stroke: color, strokeOpacity: opacity });
+              updateStyle({ stroke: color, strokeOpacity: opacity, strokeToken: undefined, textToken: undefined });
             } else if (activePicker === 'bg') {
               onCanvasBgColorChange(color);
               onCanvasBgOpacityChange(opacity);

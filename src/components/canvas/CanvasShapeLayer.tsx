@@ -10,6 +10,7 @@ import { roundedRectPath, type CornerRadii } from '@/lib/canvas/roundedRect';
 import { geoOverlayPaths, geoPathData, isGeoShapeKind } from '@/lib/canvas/geoShapes';
 import { iconPaths } from '@/lib/canvas/icons';
 import { gradientVector, shadowCss } from '@/lib/canvas/effects';
+import { resolveCanvasStyle } from '@/lib/canvas/tokenBindings';
 import { byZIndexAscending } from '@/lib/canvas/zOrder';
 import type { CanvasTool } from './CanvasToolbar';
 
@@ -34,7 +35,9 @@ function shapeStroke(style: CanvasStyleExt): string {
 }
 function shapeFill(style: CanvasStyleExt): string {
   const fill = style.fill ?? 'transparent';
-  if (fill === 'transparent') return 'transparent';
+  if (fill === 'transparent' || fill === 'none') return 'transparent';
+  // Token colours (rgba bones) and CSS colour functions carry their own alpha — pass them through.
+  if (!fill.startsWith('#')) return fill;
   const op = style.fillOpacity ?? 0.15;
   // Convert hex to rgba
   const r = parseInt(fill.slice(1,3), 16);
@@ -52,7 +55,7 @@ function ShapeEl({ block, isSelected, activeTool, gradientId, onPointerDown, onC
   block: EditorBlock; isSelected: boolean; activeTool?: CanvasTool; gradientId?: string; onPointerDown: (e: React.PointerEvent) => void;
   onContextMenu?: (e: React.MouseEvent) => void;
 }) {
-  const style = block.canvasStyleExt ?? {};
+  const style = resolveCanvasStyle(block.canvasStyleExt);
   const x = block.x ?? 0, y = block.y ?? 0;
   const w = block.width ?? 100, h = block.height ?? 60;
   const sw = style.strokeWidth ?? 1.5;
