@@ -66,7 +66,7 @@ import { useComposerDraft } from '@/data/composerDraft'
 import { useStore } from '@/data/store'
 import { DEFAULT_CONTEXT_WINDOW, formatTokens, freshTokensOf } from '@/lib/chat/meter'
 import { StepsBlock } from './StepsBlock'
-import { ProjectPickerButton, ProjectPickerModal, projectNameFor } from './ProjectPicker'
+import { ProjectPickerButton, ProjectPickerMenu, ProjectPickerModal, projectNameFor } from './ProjectPicker'
 import { WidgetBlock } from './WidgetBlock'
 import { ChangedFilesStrip } from './ChangedFilesStrip'
 import { CodeSteps } from './CodeSteps'
@@ -1063,6 +1063,8 @@ export default function ChatPage() {
   const draftProjectName = useChatStore((s) => s.draftProjectName)
   const setActiveProject = useChatStore((s) => s.setActiveProject)
   const [projectPickerOpen, setProjectPickerOpen] = useState(false)
+  const [projectMenuOpen, setProjectMenuOpen] = useState(false)
+  const projectBtnRef = useRef<HTMLButtonElement>(null)
   const isCodeSurface = surface === 'code' && mode !== 'temp'
   const contextWindow = useChatStore((s) => s.contextWindow)
   const lastUsage = useChatStore((s) => s.lastUsage)
@@ -2081,7 +2083,9 @@ export default function ChatPage() {
           <Tooltip content={activeProjectRoot || 'Choose a project folder'} delay={400}>
             <ProjectPickerButton
               name={activeProjectName}
-              onClick={() => setProjectPickerOpen(true)}
+              open={projectMenuOpen}
+              buttonRef={projectBtnRef}
+              onClick={() => setProjectMenuOpen((o) => !o)}
             />
           </Tooltip>
         ) : undefined
@@ -2474,6 +2478,17 @@ export default function ChatPage() {
         </div>
       ) : null}
       {!empty || isCodeSurface ? composer : null}
+      <ProjectPickerMenu
+        open={projectMenuOpen && isCodeSurface}
+        anchorRef={projectBtnRef}
+        currentRoot={activeProjectRoot}
+        onClose={() => setProjectMenuOpen(false)}
+        onApply={(p) => {
+          void setActiveProject(p)
+          setProjectMenuOpen(false)
+        }}
+        onOpenAssign={() => setProjectPickerOpen(true)}
+      />
       <ProjectPickerModal
         open={projectPickerOpen && isCodeSurface}
         currentRoot={activeProjectRoot}
