@@ -408,79 +408,60 @@ function CodeStarterSuggestions({ onPick }: { onPick: (prompt: string) => void }
   )
 }
 
-function CodeActivityCard({ activity }: { activity: CodeActivity }) {
+function CodeOverviewWidget({
+  activity,
+  projectCount,
+  sessionCount,
+}: {
+  activity: CodeActivity
+  projectCount: number
+  sessionCount: number
+}) {
   const cellColor = (level: number) =>
     level === 0 ? 'var(--bone-6)' : `color-mix(in srgb, var(--tone-blue) ${level * 22}%, var(--bone-6))`
 
-  return (
-    <div className="flex min-w-0 flex-col rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] px-3.5 py-3">
-      <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <div className="font-mono text-[10.5px] tracking-[0.10em] text-[var(--bone-45)]">Code activity</div>
-              </div>
-              <div className="shrink-0 text-right font-mono text-[10.5px] text-[var(--bone-40)]">
-          <span className="text-[var(--bone-80)]">{activity.activeDays}</span> active{' '}
-          {activity.activeDays === 1 ? 'day' : 'days'}
-        </div>
-      </div>
+  const stats = [
+    { label: 'Projects', value: projectCount },
+    { label: 'Sessions', value: sessionCount },
+    { label: 'Active days', value: activity.activeDays },
+    { label: 'Turns', value: activity.total },
+  ]
 
-      <div className="mt-3 overflow-x-auto">
-        <div
-          className="grid w-max"
-          style={{
-            gridTemplateColumns: `18px repeat(${activity.weeks.length}, 11px)`,
-            columnGap: 2,
-            rowGap: 2,
-          }}
-          role="img"
-          aria-label={`Code activity over the last ${activity.weeks.length} weeks: ${activity.activeDays} active days, ${activity.total} ${activity.total === 1 ? activity.unitOne : activity.unitMany}`}
-        >
-          <div aria-hidden="true" />
-          {activity.monthLabels.map((label, i) => (
-            <div key={`m-${i}`} className="relative h-3">
-              {label ? (
-                <span className="absolute -left-px top-0 font-mono text-[9px] leading-none text-[var(--bone-40)]">
-                  {label}
-                </span>
-              ) : null}
+  return (
+    <div className="mt-6 rounded-[14px] border border-[var(--bone-10)] bg-[var(--surface-card)] p-3.5">
+      <div className="flex flex-wrap items-center gap-3.5">
+        <div className="grid min-w-[280px] flex-1 grid-cols-2 gap-2">
+          {stats.map((stat) => (
+            <div key={stat.label} className="rounded-[10px] bg-[var(--bone-4)] px-3 py-2.5">
+              <div className="font-mono text-[10px] tracking-[0.10em] text-[var(--bone-45)]">{stat.label}</div>
+              <div className="mt-1.5 font-mono text-[19px] font-medium leading-none tabular-nums text-[var(--bone-90)]">
+                {stat.value}
+              </div>
             </div>
           ))}
-          {activity.weekdayLabels.map((label, row) => (
-            <Fragment key={`r-${row}`}>
-              <div className="flex h-[11px] items-center font-mono text-[9px] leading-none text-[var(--bone-35)]">
-                {label}
-              </div>
-              {activity.weeks.map((week, wi) => {
-                const day = week[row]
-                return (
-                  <div
-                    key={`${wi}-${row}`}
-                    title={day.future ? undefined : day.tooltip}
-                    className="h-[11px] w-[11px] rounded-[2.5px]"
-                    style={{ backgroundColor: day.future ? 'transparent' : cellColor(day.level) }}
-                  />
-                )
-              })}
-            </Fragment>
-          ))}
         </div>
-      </div>
-
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-3 font-mono text-[9.5px] text-[var(--bone-40)]">
-        <span>
-          {activity.total} {activity.total === 1 ? activity.unitOne : activity.unitMany}
-        </span>
-        <span className="inline-flex items-center gap-1">
-          Less
-          {[0, 1, 2, 3, 4].map((level) => (
-            <span
-              key={level}
-              className="h-2.5 w-2.5 rounded-[2px]"
-              style={{ backgroundColor: cellColor(level) }}
-            />
-          ))}
-          More
-        </span>
+        <div
+          className="grid shrink-0"
+          style={{
+            gridTemplateRows: 'repeat(7, 12px)',
+            gridAutoFlow: 'column',
+            columnGap: 3,
+            rowGap: 3,
+          }}
+          role="img"
+          aria-label={`Code activity over the last ${activity.weeks.length} weeks: ${activity.activeDays} active ${activity.activeDays === 1 ? 'day' : 'days'}, ${activity.total} ${activity.total === 1 ? activity.unitOne : activity.unitMany}`}
+        >
+          {activity.weeks.map((week, wi) =>
+            week.map((day, di) => (
+              <div
+                key={`${wi}-${di}`}
+                title={day.future ? undefined : day.tooltip}
+                className="h-[12px] w-[12px] rounded-[3px]"
+                style={{ backgroundColor: day.future ? 'transparent' : cellColor(day.level) }}
+              />
+            )),
+          )}
+        </div>
       </div>
     </div>
   )
@@ -2448,27 +2429,7 @@ export default function ChatPage() {
                 <ProjectGitBadge root={activeProjectRoot} refreshKey={codeSessionCount} />
               </div>
 
-              <div className="mt-6 grid grid-cols-1 gap-2.5 md:grid-cols-2">
-                <div className="grid grid-cols-2 gap-2.5">
-                  {[
-                    { label: 'Projects', value: codeProjectCount },
-                    { label: 'Code sessions', value: codeSessionCount },
-                    { label: 'Turns', value: codeTurnCount },
-                    { label: 'Tool steps', value: codeStepCount },
-                  ].map((stat) => (
-                    <div
-                      key={stat.label}
-                      className="rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] px-3.5 py-3"
-                    >
-                      <div className="font-mono text-[10.5px] tracking-[0.10em] text-[var(--bone-45)]">{stat.label}</div>
-                      <div className="mt-2 font-mono text-[22px] font-medium leading-none tabular-nums text-[var(--bone-90)]">
-                        {stat.value}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                <CodeActivityCard activity={codeActivity} />
-              </div>
+              <CodeOverviewWidget activity={codeActivity} projectCount={codeProjectCount} sessionCount={codeSessionCount} />
 
               {lastCodeConversation ? (() => {
                 const updatedMs = Date.parse(lastCodeConversation.updated || lastCodeConversation.created || '')
