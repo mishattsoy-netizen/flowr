@@ -2373,6 +2373,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
             canvasId={entity.id}
             selectedIds={selectedIds}
             onSelect={selectBlock}
+            onSelectRange={(ids) => setSelectedIds(new Set(ids))}
           />
         }
         inspector={(

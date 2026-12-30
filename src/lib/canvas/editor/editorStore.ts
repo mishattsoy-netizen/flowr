@@ -22,6 +22,8 @@ export interface EditorUiState {
   focusMode: boolean;
   layersWidth: number;
   layersCollapsed: boolean;
+  /** Layers tree keys (frame ids / group ids) the user collapsed. Absent = expanded (S5). */
+  treeCollapsed: string[];
   inspectorWidth: number;
   inspectorCollapsed: boolean;
 }
@@ -40,6 +42,7 @@ export const DEFAULT_EDITOR_UI: EditorUiState = {
   focusMode: false,
   layersWidth: RAILS.layers.default,
   layersCollapsed: false,
+  treeCollapsed: [],
   inspectorWidth: RAILS.inspector.default,
   inspectorCollapsed: false,
 };
@@ -59,6 +62,10 @@ export interface CanvasEditorState extends EditorUiState {
   setInspectorWidth(px: number): void;
   toggleLayersCollapsed(collapsed?: boolean): void;
   toggleInspectorCollapsed(collapsed?: boolean): void;
+  /** Collapse/expand one Layers tree node (frame or group key). */
+  toggleTreeCollapsed(key: string): void;
+  /** Re-open the given tree keys (selection reveal from the canvas). */
+  expandTreeKeys(keys: string[]): void;
   /** Drop selection/hover/editing ids that no longer exist (or after a page switch). */
   reconcile(): void;
   /** Engine `run(label, fn)` as ONE labelled undo step + reconcile. */
@@ -148,6 +155,18 @@ export function createCanvasEditorStore(engine: CanvasEngineStore): CanvasEditor
 
     toggleInspectorCollapsed(collapsed) {
       set({ inspectorCollapsed: collapsed ?? !get().inspectorCollapsed });
+    },
+
+    toggleTreeCollapsed(key) {
+      const cur = get().treeCollapsed;
+      set({ treeCollapsed: cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key] });
+    },
+
+    expandTreeKeys(keys) {
+      if (keys.length === 0) return;
+      const cur = get().treeCollapsed;
+      const next = cur.filter((k) => !keys.includes(k));
+      if (next.length !== cur.length) set({ treeCollapsed: next });
     },
 
     reconcile() {

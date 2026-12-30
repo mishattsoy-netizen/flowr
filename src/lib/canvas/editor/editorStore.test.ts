@@ -116,6 +116,24 @@ describe('canvas editor store (S1b)', () => {
     expect(editor.getState()).toMatchObject({ focusMode: false, layersCollapsed: false, inspectorCollapsed: false, selection: [] });
   });
 
+  it('layers tree collapse state is per document, toggles one key and re-expands keys (S5)', () => {
+    const { editor } = setup([shape('a')]);
+    expect(editor.getState().treeCollapsed).toEqual([]);
+    editor.getState().toggleTreeCollapsed('frame1');
+    editor.getState().toggleTreeCollapsed('group1');
+    expect(editor.getState().treeCollapsed).toEqual(['frame1', 'group1']);
+    editor.getState().expandTreeKeys(['frame1']);
+    expect(editor.getState().treeCollapsed).toEqual(['group1']);
+    editor.getState().expandTreeKeys(['group1', 'not-collapsed']);
+    expect(editor.getState().treeCollapsed).toEqual([]);
+    editor.getState().toggleTreeCollapsed('frame1');
+    editor.getState().toggleTreeCollapsed('frame1');
+    expect(editor.getState().treeCollapsed).toEqual([]);
+    editor.getState().toggleTreeCollapsed('frame1');
+    editor.getState().reset();
+    expect(editor.getState().treeCollapsed).toEqual([]);
+  });
+
   it('dispose stops reconciliation (no store updates after the canvas closes)', () => {
     const { engine, editor } = setup([shape('a')]);
     editor.getState().select('a');

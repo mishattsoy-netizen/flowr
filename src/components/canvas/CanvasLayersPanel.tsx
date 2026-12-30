@@ -5,7 +5,9 @@ import { getBlockLabel } from '@/lib/canvas/blockLabel';
 import React, { useMemo, useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { usePopupLayer, usePresenceValue } from '@/components/ui/menu';
-import { useCanvasStore } from './CanvasEngineContext';
+import { useCanvasStore, useCanvasEngineApi } from './CanvasEngineContext';
+import { useCanvasEditorApi, useEditor } from './CanvasEditorContext';
+import { ancestorFrameIds, rangeLayerRowIds, type LayerRowRef } from '@/lib/canvas/layerTree';
 import { EditorBlock } from '@/data/store.types';
 import { cn } from '@/lib/utils';
 import { moveSelectionInZOrder } from '@/lib/canvas/zOrder';
@@ -46,6 +48,8 @@ interface Props {
   canvasId: string;
   selectedIds: Set<string>;
   onSelect: (id: string, addToSelection: boolean) => void;
+  /** Replace the selection with an explicit id list (Shift-click ranges in the tree, S5). */
+  onSelectRange?: (ids: string[]) => void;
   /** Embedded in the docked shell rail: fills the rail, no floating-card chrome, no internal header. */
   embedded?: boolean;
 }
@@ -151,7 +155,7 @@ if (typeof window !== 'undefined') {
   }, { passive: true });
 }
 
-export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, embedded = false }: Props) {
+export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, onSelectRange, embedded = false }: Props) {
   const blocks = useCanvasStore(s => s.blocks);
   const updateCanvasBlock = useCanvasStore(s => s.updateCanvasBlock);
   const updateCanvasBlocks = useCanvasStore(s => s.updateCanvasBlocks);
@@ -160,7 +164,14 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, embedded = 
   const groupBlocks = useCanvasStore(s => s.groupBlocks);
   const ungroupBlocks = useCanvasStore(s => s.ungroupBlocks);
 
-  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const engineApi = useCanvasEngineApi();
+  const editorApi = useCanvasEditorApi();
+  const collapsedTreeKeys = useEditor((s) => s.treeCollapsed);
+  // Tree expansion lives in the per-document editor store (S5): default expanded; a key in
+  // treeCollapsed is closed. The `.has()` shape keeps the tree/drop logic below unchanged.
+  const expanded = useMemo(() => ({ has: (key: string) => !collapsedTreeKeys.includes(key) }), [collapsedTreeKeys]);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const anchorRef = useRef<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState<string>('');
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
@@ -168,6 +179,20 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, embedded = 
   usePopupLayer(contextMenu !== null, () => setContextMenu(null));
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dragTarget, setDragTarget] = useState<DragTargetState | null>(null);
+
+  /** One labelled, coalesced undo step for a Layers-rail edit (S5). */
+  const markLayers = useCallback((label: string, ids?: string[], suffix?: string) => {
+    try {
+      const sel = ids && ids.length > 0 ? ids : [...selectedIds];
+      engineApi.getState().mark({
+        label,
+        key: `layers:${label}:${[...sel].sort().join(',')}${suffix ? ':' + suffix : ''}`,
+        windowMs: 700,
+      });
+    } catch {
+      /* history unavailable in isolated renders */
+    }
+  }, [engineApi, selectedIds]);
 
 
   // Filter blocks for current canvas
@@ -219,19 +244,31 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, embedded = 
     return map;
   }, [pageBlocks]);
 
-  // Auto-expand all containers on initial load
-  const hasInitializedExpansion = useRef(false);
+  // Reveal selection in the tree when it comes from the canvas (S5): open ancestor frames (never
+  // group rows — clicking a collapsed group in the tree must not pop it open) and scroll the
+  // first selected row into view.
   useEffect(() => {
-    if (!hasInitializedExpansion.current && pageBlocks.length > 0) {
-      hasInitializedExpansion.current = true;
-      const initialExpanded = new Set<string>();
-      pageBlocks.forEach(b => {
-        if (b.type === 'frame') initialExpanded.add(b.id);
-        if (b.groupId) initialExpanded.add(b.groupId);
-      });
-      setExpanded(initialExpanded);
-    }
-  }, [pageBlocks]);
+    if (selectedIds.size === 0) return;
+    const parents = new Set<string>();
+    selectedIds.forEach((id) => ancestorFrameIds(id, pageBlocks).forEach((p) => parents.add(p)));
+    const collapsed = editorApi.getState().treeCollapsed;
+    const reopen = [...parents].filter((p) => collapsed.includes(p));
+    if (reopen.length > 0) editorApi.getState().expandTreeKeys(reopen);
+    const raf = requestAnimationFrame(() => {
+      const root = contentRef.current;
+      if (!root) return;
+      for (const id of selectedIds) {
+        const own = root.querySelector<HTMLElement>(`[data-layer-row="${id}"]`);
+        if (own) { own.scrollIntoView({ block: 'nearest' }); return; }
+        const b = pageBlocks.find((x) => x.id === id);
+        if (b?.groupId) {
+          const groupRow = root.querySelector<HTMLElement>(`[data-layer-row="group-${b.groupId}"]`);
+          if (groupRow) { groupRow.scrollIntoView({ block: 'nearest' }); return; }
+        }
+      }
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [selectedIds, pageBlocks, editorApi]);
 
   // Close context menu on outside click or escape
   useEffect(() => {
@@ -253,12 +290,8 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, embedded = 
 
   const toggleExpand = useCallback((id: string, e?: React.MouseEvent) => {
     e?.stopPropagation();
-    setExpanded(prev => {
-      const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
-      return next;
-    });
-  }, []);
+    editorApi.getState().toggleTreeCollapsed(id);
+  }, [editorApi]);
 
   const toggleVisibility = useCallback((block: EditorBlock, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -266,7 +299,8 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, embedded = 
     updateCanvasBlock(block.id, {
       canvasStyleExt: { ...block.canvasStyleExt, opacity: isHidden ? 1 : 0 },
     });
-  }, [updateCanvasBlock]);
+    markLayers(isHidden ? 'Show layer' : 'Hide layer', [block.id]);
+  }, [updateCanvasBlock, markLayers]);
 
   const toggleLock = useCallback((block: EditorBlock, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -274,7 +308,8 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, embedded = 
     updateCanvasBlock(block.id, {
       canvasStyleExt: { ...block.canvasStyleExt, locked: !isLocked },
     });
-  }, [updateCanvasBlock]);
+    markLayers(isLocked ? 'Unlock layer' : 'Lock layer', [block.id]);
+  }, [updateCanvasBlock, markLayers]);
 
   // Inline renaming
   const startRename = useCallback((id: string, currentLabel: string, e?: React.MouseEvent) => {
@@ -291,9 +326,10 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, embedded = 
       updateCanvasBlock(editingId, {
         canvasStyleExt: { ...targetBlock.canvasStyleExt, name: trimmed || undefined },
       });
+      markLayers('Rename layer', [editingId]);
     }
     setEditingId(null);
-  }, [editingId, editingName, pageBlocks, updateCanvasBlock]);
+  }, [editingId, editingName, pageBlocks, updateCanvasBlock, markLayers]);
 
   // Context Menu handlers
   const handleContextMenu = useCallback((e: React.MouseEvent, blockId: string | null = null, groupId: string | null = null) => {
@@ -319,13 +355,20 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, embedded = 
         }
         break;
       case 'duplicate':
-        if (activeIds.length > 0) duplicateBlocks(activeIds, { dx: 20, dy: 20 });
+        if (activeIds.length > 0) {
+          duplicateBlocks(activeIds, { dx: 20, dy: 20 });
+          markLayers('Duplicate layers', activeIds);
+        }
         break;
       case 'delete':
         activeIds.forEach(id => deleteCanvasBlock(id));
+        markLayers('Delete layers', activeIds);
         break;
       case 'group':
-        if (activeIds.length > 0) groupBlocks(activeIds);
+        if (activeIds.length > 0) {
+          groupBlocks(activeIds);
+          markLayers('Group layers', activeIds);
+        }
         break;
       case 'ungroup':
         if (groupId) {
@@ -336,15 +379,18 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, embedded = 
             if (b?.groupId) ungroupBlocks(b.groupId);
           });
         }
+        markLayers('Ungroup layers', activeIds.length ? activeIds : undefined, groupId ?? undefined);
         break;
       case 'bring-front': {
         const maxZ = Math.max(...pageBlocks.map(b => b.zIndex ?? 0), 0);
         updateCanvasBlocks(activeIds.map((id, idx) => ({ id, updates: { zIndex: maxZ + 1 + idx } })));
+        markLayers('Bring to front', activeIds);
         break;
       }
       case 'send-back': {
         const minZ = Math.min(...pageBlocks.map(b => b.zIndex ?? 0), 0);
         updateCanvasBlocks(activeIds.map((id, idx) => ({ id, updates: { zIndex: minZ - 1 - idx } })));
+        markLayers('Send to back', activeIds);
         break;
       }
       case 'bring-forward':
@@ -358,6 +404,7 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, embedded = 
         const updates = moveSelectionInZOrder(pageBlocks, activeIds, action === 'bring-forward' ? 'forward' : 'backward');
         if (updates.length > 0) {
           updateCanvasBlocks(updates.map(u => ({ id: u.id, updates: { zIndex: u.zIndex } })));
+          markLayers(action === 'bring-forward' ? 'Bring forward' : 'Send backward', activeIds);
         }
         break;
       }
@@ -367,6 +414,7 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, embedded = 
           const b = pageBlocks.find(x => x.id === id);
           return { id, updates: { canvasStyleExt: { ...(b?.canvasStyleExt ?? {}), locked: anyUnlocked } } };
         }));
+        markLayers(anyUnlocked ? 'Lock layers' : 'Unlock layers', activeIds);
         break;
       }
       case 'toggle-hide': {
@@ -375,11 +423,12 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, embedded = 
           const b = pageBlocks.find(x => x.id === id);
           return { id, updates: { canvasStyleExt: { ...(b?.canvasStyleExt ?? {}), opacity: anyVisible ? 0 : 1 } } };
         }));
+        markLayers(anyVisible ? 'Hide layers' : 'Show layers', activeIds);
         break;
       }
     }
     setContextMenu(null);
-  }, [contextMenu, selectedIds, pageBlocks, duplicateBlocks, deleteCanvasBlock, groupBlocks, ungroupBlocks, updateCanvasBlocks, startRename]);
+  }, [contextMenu, selectedIds, pageBlocks, duplicateBlocks, deleteCanvasBlock, groupBlocks, ungroupBlocks, updateCanvasBlocks, startRename, markLayers]);
 
   // Adaptive Context Menu Capabilities
   const selectedList = useMemo(() => Array.from(selectedIds), [selectedIds]);
@@ -729,17 +778,73 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, embedded = 
       }
     }
 
+    markLayers('Reorder layers', [draggedId ?? 'x', dragTarget?.targetId ?? ''], 'drop');
     setDraggedId(null);
     setDragTarget(null);
-  }, [draggedId, dragTarget, pageBlocks, selectedIds, updateCanvasBlocks]);
+  }, [draggedId, dragTarget, pageBlocks, selectedIds, updateCanvasBlocks, markLayers]);
 
-  // Group selection helper
+  // Group selection helper (plain click fallback when no range hook is provided)
   const selectGroup = useCallback((groupId: string, members: EditorBlock[], e: React.MouseEvent) => {
     e.stopPropagation();
     if (members.length === 0) return;
     onSelect(members[0].id, e.shiftKey);
     members.slice(1).forEach(m => onSelect(m.id, true));
   }, [onSelect]);
+
+  /** Visible rows in DOM order (selectable block ids per row) — the reference for Shift ranges. */
+  const visibleRowRefs = useCallback((): LayerRowRef[] => {
+    const root = contentRef.current;
+    if (!root) return [];
+    return [...root.querySelectorAll<HTMLElement>('[data-layer-row]')].map((el) => ({
+      key: el.dataset.layerRow ?? '',
+      ids: (el.dataset.rowIds ?? '').split(',').filter(Boolean),
+    }));
+  }, []);
+
+  /**
+   * Tree click model (S5, Figma-like): click selects, ⌘/Ctrl-click toggles one row, Shift-click
+   * selects the range of visible rows between the last clicked row and this one (group rows
+   * expand to their members). Without an onSelectRange hook Shift keeps the old additive toggle.
+   */
+  const handleBlockRowClick = useCallback((e: React.MouseEvent, blockId: string) => {
+    if (e.shiftKey && anchorRef.current && onSelectRange) {
+      const ids = rangeLayerRowIds(visibleRowRefs(), anchorRef.current, blockId);
+      if (ids.length > 0) { onSelectRange(ids); return; }
+    }
+    if ((e.metaKey || e.ctrlKey) && !e.shiftKey) {
+      onSelect(blockId, true);
+      anchorRef.current = blockId;
+      return;
+    }
+    onSelect(blockId, e.shiftKey);
+    anchorRef.current = blockId;
+  }, [onSelect, onSelectRange, visibleRowRefs]);
+
+  const handleGroupRowClick = useCallback((e: React.MouseEvent, groupId: string, members: EditorBlock[]) => {
+    if (members.length === 0) return;
+    e.stopPropagation();
+    const rowKey = `group-${groupId}`;
+    if (e.shiftKey && anchorRef.current && onSelectRange) {
+      const ids = rangeLayerRowIds(visibleRowRefs(), anchorRef.current, rowKey);
+      if (ids.length > 0) { onSelectRange(ids); return; }
+    }
+    if ((e.metaKey || e.ctrlKey) && !e.shiftKey) {
+      const allSelected = members.every((m) => selectedIds.has(m.id));
+      if (onSelectRange) {
+        const memberIds = new Set(members.map((m) => m.id));
+        const base = allSelected
+          ? [...selectedIds].filter((id) => !memberIds.has(id))
+          : [...selectedIds, ...members.filter((m) => !selectedIds.has(m.id)).map((m) => m.id)];
+        onSelectRange(base);
+      } else {
+        onSelect(members[0].id, true);
+      }
+      anchorRef.current = rowKey;
+      return;
+    }
+    selectGroup(groupId, members, e);
+    anchorRef.current = rowKey;
+  }, [onSelect, onSelectRange, selectedIds, selectGroup, visibleRowRefs]);
 
   // Multi-nesting Layer Row Renderer (Recursive for nested frames & groups inside frames)
   const renderLayerRow = (block: EditorBlock, depth: number = 0, isDragOverlay = false) => {
@@ -792,7 +897,7 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, embedded = 
           )}
 
           <div
-            id={block.id} draggable={!isBeingEdited}
+            id={block.id} data-layer-row={block.id} data-row-ids={block.id} draggable={!isBeingEdited}
             onDragStart={(e) => handleDragStart(e, block.id)}
             onDrag={(e) => {
               if (e.clientX !== 0 || e.clientY !== 0) {
@@ -805,7 +910,7 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, embedded = 
             onDrop={(e) => handleDrop(e, { id: block.id, kind: block.type === 'frame' ? 'frame' : 'block', block, zIndex: block.zIndex ?? 0 })}
             onDragEnd={() => { setDraggedId(null); setDragTarget(null); }}
             onContextMenu={(e) => handleContextMenu(e, block.id)}
-            onClick={(e) => onSelect(block.id, e.shiftKey)}
+            onClick={(e) => handleBlockRowClick(e, block.id)}
             onDoubleClick={(e) => startRename(block.id, getBlockLabel(block), e)}
             className={cn(
               "group relative h-7 flex items-center gap-1.5 px-2 mx-1 rounded-[var(--radius-small)] cursor-grab active:cursor-grabbing select-none border border-transparent transition-all duration-150 ease-in-out text-[var(--bone-100)]",
@@ -949,6 +1054,8 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, embedded = 
 
           <div
             id={groupDragId}
+            data-layer-row={groupDragId}
+            data-row-ids={members.map(m => m.id).join(',')}
             draggable
             onDragStart={(e) => handleDragStart(e, groupDragId)}
             onDrag={(e) => {
@@ -962,7 +1069,7 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, embedded = 
             onDrop={(e) => handleDrop(e, { id: groupDragId, kind: 'group', groupId, members, zIndex: Math.max(...members.map(m => m.zIndex ?? 0), 0) })}
             onDragEnd={() => { setDraggedId(null); setDragTarget(null); }}
             onContextMenu={(e) => handleContextMenu(e, null, groupId)}
-            onClick={(e) => selectGroup(groupId, members, e)}
+            onClick={(e) => handleGroupRowClick(e, groupId, members)}
             className={cn(
               "group relative h-7 flex items-center gap-1.5 px-2 mx-1 rounded-[var(--radius-small)] cursor-grab active:cursor-grabbing select-none border border-transparent transition-all duration-150 ease-in-out text-[var(--bone-100)]",
               isDraggingGroup && !isDragOverlay
@@ -1045,6 +1152,7 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, embedded = 
 
       {/* Main Panel Content */}
       <div 
+        ref={contentRef}
         className={`flex-1 min-h-0 overflow-y-auto py-1 scrollbar-thin scrollbar-thumb-[rgba(233,233,226,0.1)] flex flex-col gap-[1px] ${embedded ? '' : 'max-h-[460px]'}`}
         onDragOver={(e) => {
           e.preventDefault();
