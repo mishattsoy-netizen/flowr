@@ -242,7 +242,6 @@ export function ProjectPickerMenu({
         >
           <Inbox strokeWidth={2} />
           <span className="min-w-0 flex-1 truncate">Unsorted</span>
-          <span className="menu-muted text-[11px]">No project</span>
           {!currentRoot ? <Check className="flowr-menu-check" strokeWidth={2.4} /> : null}
         </button>
 
@@ -275,11 +274,7 @@ export function ProjectPickerMenu({
               )
             })}
           </>
-        ) : (
-          <p className="px-3 pb-1.5 pt-1 text-[12px] leading-snug text-[var(--bone-45)]">
-            Pick a folder to start grouping Code sessions.
-          </p>
-        )}
+        ) : null}
       </div>
 
       {currentRoot ? (
@@ -325,7 +320,7 @@ export function ProjectPickerMenu({
       ) : null}
 
       <div className="flowr-menu-divider" />
-      <div className="py-1">
+      <div className="pt-1">
         {hasPicker ? (
           <button type="button" role="menuitem" className="flowr-menu-item" onClick={() => void browse()}>
             <Folder strokeWidth={2} />
