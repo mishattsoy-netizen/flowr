@@ -757,8 +757,15 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
     target.style.setProperty('--scroll-bottom-offset', `${bottomOffset}px`);
   }, []);
 
+  const [scrolledLists, setScrolledLists] = useState({ main: false, chat: false, code: false });
   const onScroll = (e: React.UIEvent<HTMLDivElement>) => {
     updateScrollFade(e.currentTarget);
+    const t = e.currentTarget;
+    const key: 'main' | 'chat' | 'code' | null =
+      t === chatScrollRef.current ? 'chat' : t === codeScrollRef.current ? 'code' : t === mainScrollRef.current ? 'main' : null;
+    if (!key) return;
+    const next = t.scrollTop > 2;
+    setScrolledLists(prev => (prev[key] === next ? prev : { ...prev, [key]: next }));
   };
   const [inferredEntityId, setInferredEntityId] = useState<string | null>(initialEntityId || null);
 
@@ -1725,11 +1732,11 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                         )}
                       </div>
                       <span className="ml-[7px] flex-1 text-left text-[15px] tracking-wide">
-                        {isCodeSidebar ? 'New Code Session' : 'New Chat'}
+                        {isCodeSidebar ? 'New Session' : 'New Chat'}
                       </span>
                     </button>
                     {isCodeSidebar && (
-                      <div className="h-px bg-[var(--bone-6)] -mx-[10px] mt-[10px] mb-0" aria-hidden="true" />
+                      <div className={cn("mt-[10px] mb-0 h-px w-full bg-[var(--bone-6)] transition-opacity duration-200 ease-out", scrolledLists.code ? "opacity-100" : "opacity-0")} aria-hidden="true" />
                     )}
                     {!isCodeSidebar && (<>
                     <button
@@ -1785,7 +1792,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                       );
                     })()}
                     {!isCodeSidebar && (
-                      <div className="h-px bg-[var(--bone-6)] -mx-[10px] mt-[10px] mb-0" aria-hidden="true" />
+                      <div className={cn("mt-[10px] mb-0 h-px w-full bg-[var(--bone-6)] transition-opacity duration-200 ease-out", scrolledLists.chat ? "opacity-100" : "opacity-0")} aria-hidden="true" />
                     )}
                   </div>
 
@@ -2277,7 +2284,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                       </div>
                       <span className="ml-[7px] flex-1 text-left text-[15px] tracking-wide">Tasks</span>
                     </button>
-                    <div className="h-px bg-[var(--bone-6)] -mx-[10px] mt-[10px] mb-0" aria-hidden="true" />
+                    <div className={cn("mt-[10px] mb-0 h-px w-full bg-[var(--bone-6)] transition-opacity duration-200 ease-out", scrolledLists.main ? "opacity-100" : "opacity-0")} aria-hidden="true" />
                   </div>
 
                   <ScrollArea
