@@ -5,6 +5,7 @@ import { CARD_DETAIL_MAX_CHARS, isCardPayloadTool, isDeleteRequestTool } from '@
 import { toolStatusLabel } from './toolLabels'
 import type { ToolRegistry } from './registry'
 import { ToolGuard, type GuardrailConfig } from './guards'
+import { MarkupStreamFilter, buildStopSummary, stripToolMarkup } from './protocol'
 import {
   describeOpenPlanSteps,
   diffPlans,
@@ -268,8 +269,18 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
     let lastText = ''
     let nudged = false
     let planNudged = false
+    let markupNudged = false
     let halted: string | null = null
     let aborted = false
+    // Notes appended once to the next tool result (budget warnings + plan reminder).
+    let pendingNotes: string[] = []
+    let notesDelivered = false
+    const budgetWarned = new Set<number>()
+    let planStaleToolCount = 0
+    /** Unfinished visible plan text for a clean stop summary. */
+    const openPlanSummary = (): string | null => (plan && !planIsComplete(plan) ? describeOpenPlanSteps(plan) : null)
+    const stopSummary = (reason: 'budget' | 'markup' | 'empty'): string =>
+      buildStopSummary({ steps, maxHops, openPlan: openPlanSummary(), reason })
     // Once delete_vault_items / ask_user returns a payload for the user, the turn MUST stop and wait.
     let pendingCard: 'delete' | 'ask' | null = null
 
@@ -277,12 +288,13 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
 
     async function callModel(
       tools: typeof toolSchemas,
-    ): Promise<{ res: ModelResponse | null; aborted: boolean; hopText: string }> {
+    ): Promise<{ res: ModelResponse | null; aborted: boolean; hopText: string; leakedMarkup?: boolean }> {
       let attempt = 0
       for (;;) {
         if (signal?.aborted) return { res: null, aborted: true, hopText: '' }
         let hopText = ''
         let deltaEmitted = false
+        const streamFilter = new MarkupStreamFilter()
         let answered = false
         let thinkingSeen = false
         let warned = false
@@ -318,8 +330,11 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
               }
               armSlow(20_000)
               hopText += t
-              deltaEmitted = true
-              emit({ type: 'text', delta: t, hop })
+              const safeDelta = streamFilter.feed(t)
+              if (safeDelta) {
+                deltaEmitted = true
+                emit({ type: 'text', delta: safeDelta, hop })
+              }
             },
             onProgress: (fraction, phase) => {
               emit({ type: 'progress', phase: phase ?? 'prompt', pct: Math.round(Math.min(1, Math.max(0, fraction)) * 100) })
@@ -342,14 +357,23 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
             },
           })
           clearSlow()
+          const flushed = streamFilter.flush()
+          if (flushed) {
+            deltaEmitted = true
+            emit({ type: 'text', delta: flushed, hop })
+          }
           if (!deltaEmitted && res.text) {
             hopText = res.text
-            emit({ type: 'text', delta: res.text, hop })
+            const cleanRes = stripToolMarkup(res.text)
+            if (cleanRes.clean) emit({ type: 'text', delta: cleanRes.clean, hop })
           }
-          return { res: { ...res, text: res.text || hopText }, aborted: false, hopText }
+          const fullRaw = res.text || hopText
+          const checked = stripToolMarkup(fullRaw)
+          const leakedMarkup = streamFilter.leaked || checked.leaked
+          return { res: { ...res, text: checked.clean }, aborted: false, hopText: checked.clean, leakedMarkup }
         } catch (err) {
           clearSlow()
-          if (signal?.aborted) return { res: null, aborted: true, hopText }
+          if (signal?.aborted) return { res: null, aborted: true, hopText: stripToolMarkup(hopText).clean }
           const me =
             err instanceof ModelError
               ? err
@@ -580,6 +604,7 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
     }
 
     async function executeCalls(calls: ModelToolCall[], assistantText: string, assistantSignature?: string): Promise<void> {
+      let planUpdatedThisHop = false
       messages.push({
         role: 'assistant',
         content: assistantText,
@@ -609,6 +634,11 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
           if (g.note) text += g.note
           if (g.halt) halted = g.halt
         }
+        // Budget warnings and plan reminders ride on the next tool result once, not as prompt churn.
+        if (pendingNotes.length && !notesDelivered) {
+          text += `\n\n${pendingNotes.join('\n\n')}`
+          notesDelivered = true
+        }
         // Card payloads: capResult may have swapped the model's copy for a preview; the UI event needs the raw JSON.
         const detailSource = isCardPayloadTool(item.call.name) ? rawText : text
         emit({ type: 'tool_result', id: item.call.id, name: item.call.name, ok, summary: summarizeForEvent(text), detail: detailForEvent(detailSource, item.call.name) })
@@ -621,6 +651,8 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
             // Model-provided change note wins; otherwise describe the structural diff ourselves.
             const change = parsed.plan.change || (prev ? diffPlans(prev, parsed.plan) : '') || undefined
             plan = { ...parsed.plan, ...(change ? { change } : {}) }
+            planStaleToolCount = 0
+            planUpdatedThisHop = true
             nudgeText = null
             emit({
               type: 'plan',
@@ -695,6 +727,19 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
         await finalizeItem(i, out.text)
         i++
       }
+      // Plan hygiene: if the visible plan has been open for a while without an update,
+      // remind the model on the next tool result (one nudge per 4 tool calls).
+      if (plan && !planIsComplete(plan) && !planUpdatedThisHop) {
+        planStaleToolCount += items.length
+        if (planStaleToolCount >= 4) {
+          planStaleToolCount = 0
+          pendingNotes.push(
+            `Plan reminder: your visible plan is still incomplete (${describeOpenPlanSteps(plan)}). Update it with update_plan (full list) and mark finished steps done — do not leave it stale.`,
+          )
+        }
+      }
+      pendingNotes = pendingNotes.filter((n) => !n.startsWith('Budget warning:'))
+      notesDelivered = false
     }
 
     let finalText: string | null = null
@@ -710,7 +755,7 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
         break
       }
       if (maxHops > 0 && hop >= maxHops) {
-        finalText = lastText || `I stopped after ${steps} steps without a final answer.`
+        finalText = lastText || stopSummary('budget')
         break
       }
       const isFinalCall = maxHops > 0 && hop >= maxHops - 1
@@ -720,9 +765,23 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
         aborted = true
         break
       }
+      if (maxHops > 0) {
+        const nextHop = hop + 1
+        for (const threshold of [0.6, 0.75, 0.9]) {
+          const atHop = Math.max(1, Math.ceil(threshold * maxHops))
+          if (nextHop >= atHop && !budgetWarned.has(threshold)) {
+            budgetWarned.add(threshold)
+            const remaining = Math.max(0, maxHops - nextHop)
+            pendingNotes.push(
+              `Budget warning: ${remaining} of ${maxHops} model turns left (${Math.round(threshold * 100)}% used). Stop exploring; make the edits or give the final answer, and report any blocker.`,
+            )
+            break
+          }
+        }
+      }
       const toolsForCall = isFinalCall ? undefined : toolSchemas
       hop++
-      const { res, aborted: didAbort, hopText } = await callModel(toolsForCall)
+      const { res, aborted: didAbort, hopText, leakedMarkup } = await callModel(toolsForCall)
       if (didAbort) {
         aborted = true
         lastText = hopText || lastText
@@ -753,6 +812,20 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
         return id === c.id ? c : { ...c, id }
       })
       if (!toolCalls.length) {
+        // Raw native tool markup (e.g. DeepSeek DSML) is never a valid final answer.
+        if (leakedMarkup && !isFinalCall && !markupNudged) {
+          markupNudged = true
+          lastText = ''
+          nudgeText =
+            'Your previous reply contained raw tool-call markup instead of an actual tool call. Do not print tool markup in your answer — call the tool normally, or answer the user in plain text.'
+          messages = [{ role: 'system', content: composeSystem() }, ...messages.slice(1)]
+          continue
+        }
+        if (isFinalCall && (leakedMarkup || !text.trim())) {
+          lastText = ''
+          finalText = stopSummary(leakedMarkup ? 'markup' : 'empty')
+          break
+        }
         // Pending-step nudge (once): the model tries to answer while its plan still has open steps.
         // Never on the forced final hop (tools are off there; a nudge would waste the answer).
         if (!planNudged && !isFinalCall && plan && !planIsComplete(plan) && text.trim()) {

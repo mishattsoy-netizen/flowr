@@ -150,6 +150,28 @@ describe('ToolGuard — failure streaks', () => {
   })
 })
 
+describe('ToolGuard — repeating call cycles', () => {
+  it('warns once when the same A,B cycle repeats with identical args', () => {
+    const g = new ToolGuard()
+    g.beforeCall('search', { q: 'a' }); expect(g.afterCall('search', { q: 'a' }, true, 'A')).toEqual({})
+    g.beforeCall('read_content', { path: 'x' }); expect(g.afterCall('read_content', { path: 'x' }, true, 'B')).toEqual({})
+    g.beforeCall('search', { q: 'a' }); expect(g.afterCall('search', { q: 'a' }, true, 'A')).toEqual({})
+    g.beforeCall('read_content', { path: 'x' })
+    const note = g.afterCall('read_content', { path: 'x' }, true, 'B')
+    expect(note.note).toContain('repeating the same cycle of 2 tool calls')
+    expect(note.note).toContain('search → read_content')
+  })
+
+  it('does not warn when the second lap uses different args', () => {
+    const g = new ToolGuard()
+    g.beforeCall('search', { q: 'a' }); g.afterCall('search', { q: 'a' }, true, 'A')
+    g.beforeCall('read_content', { path: 'x' }); g.afterCall('read_content', { path: 'x' }, true, 'B')
+    g.beforeCall('search', { q: 'b' }); g.afterCall('search', { q: 'b' }, true, 'A2')
+    g.beforeCall('read_content', { path: 'x' })
+    expect(g.afterCall('read_content', { path: 'x' }, true, 'B')).toEqual({})
+  })
+})
+
 describe('ToolGuard — per-tool call cap (full)', () => {
   it('stubs calls beyond maxCallsPerTool with a hint to continue', () => {
     const g = new ToolGuard({ ...GUARDRAIL_CONFIGS.full, maxCallsPerTool: 2 })

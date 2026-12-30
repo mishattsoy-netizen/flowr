@@ -354,6 +354,106 @@ describe('built-in loop — hop budget', () => {
     expect(calls[1].tools).toBeUndefined()
     expect(events[events.length - 1]).toEqual({ type: 'done', text: 'end', steps: 2 })
   })
+
+  it('wraps raw tool-call markup on the forced final hop instead of leaking it', async () => {
+    const read = vi.fn(async () => 'file body')
+    const { client, calls } = scriptedModel([
+      { toolCalls: [call('c1', 'read_content', { path: 'a.ts' })] },
+      {
+        deltas: [
+          '<｜DSML｜ calls>{"name":"read_content","arguments":{"path":"a.ts"}}',
+          '</｜DSML｜ calls>',
+        ],
+      },
+    ])
+    const events = await run(
+      makeEngine(client, makeTools([{ name: 'read_content', execute: read }]), { maxHops: 2 }),
+      { prompt: 'read a.ts' },
+    )
+    expect(calls).toHaveLength(2)
+    expect(calls[1].tools).toBeUndefined()
+    const streamed = events.filter((e) => e.type === 'text').map((e) => (e.type === 'text' ? e.delta : '')).join('')
+    expect(streamed).toBe('')
+    const done = events.find((e) => e.type === 'done')
+    expect(done && done.type === 'done' && done.text).toContain('invalid tool markup')
+    expect(done && done.type === 'done' && done.text).not.toContain('DSML')
+  })
+
+  it('nudges once when a non-final answer is raw tool markup, then accepts a clean answer', async () => {
+    const { client, snapshots } = scriptedModel([
+      { text: '<｜DSML｜ calls>{"name":"x"}</｜DSML｜ calls>' },
+      { deltas: ['Clean answer'] },
+    ])
+    const events = await run(makeEngine(client, makeTools([])), { prompt: 'go' })
+    expect(snapshots).toHaveLength(2)
+    expect(snapshots[1][0].content).toContain('raw tool-call markup')
+    expect(events.filter((e) => e.type === 'text').map((e) => (e.type === 'text' ? e.delta : '')).join('')).toBe('Clean answer')
+    expect(events[events.length - 1]).toEqual({ type: 'done', text: 'Clean answer', steps: 2 })
+  })
+
+  it('appends a budget warning to the next tool result at 60% of the hop budget', async () => {
+    const read = vi.fn(async (args: Record<string, unknown>) => `body:${String(args.path)}`)
+    const { client, snapshots } = scriptedModel([
+      { toolCalls: [call('c1', 'read_content', { path: 'a' })] },
+      { toolCalls: [call('c2', 'read_content', { path: 'b' })] },
+      { toolCalls: [call('c3', 'read_content', { path: 'c' })] },
+      { deltas: ['Done'] },
+    ])
+    const events = await run(
+      makeEngine(client, makeTools([{ name: 'read_content', execute: read }]), { maxHops: 5 }),
+      { prompt: 'go' },
+    )
+    const flat = (msgs: typeof snapshots[number]) => msgs.filter((m) => m.role === 'tool').map((m) => m.content).join('\n')
+    expect(flat(snapshots[2])).not.toContain('Budget warning:')
+    expect(flat(snapshots[3])).toContain('Budget warning: 2 of 5 model turns left (60% used)')
+    expect(events[events.length - 1]).toEqual({ type: 'done', text: 'Done', steps: 4 })
+  })
+})
+
+describe('built-in loop — plan reminders', () => {
+  const planTool = { name: 'update_plan', execute: async () => 'Plan updated' }
+
+  it('reminds the model after 4 tool calls without a plan update while steps remain open', async () => {
+    const read = vi.fn(async (args: Record<string, unknown>) => `body:${String(args.path)}`)
+    const { client, snapshots } = scriptedModel([
+      {
+        toolCalls: [
+          call('p1', 'update_plan', {
+            steps: [
+              { step: 'Read files', status: 'done' },
+              { step: 'Write fix', status: 'in_progress' },
+            ],
+          }),
+        ],
+      },
+      { toolCalls: [call('r1', 'read_content', { path: 'a' })] },
+      { toolCalls: [call('r2', 'read_content', { path: 'b' })] },
+      { toolCalls: [call('r3', 'read_content', { path: 'c' })] },
+      { toolCalls: [call('r4', 'read_content', { path: 'd' })] },
+      { toolCalls: [call('r5', 'read_content', { path: 'e' })] },
+      {
+        toolCalls: [
+          call('p2', 'update_plan', {
+            steps: [
+              { step: 'Read files', status: 'done' },
+              { step: 'Write fix', status: 'done' },
+            ],
+          }),
+        ],
+      },
+      { deltas: ['Done'] },
+    ])
+    const events = await run(makeEngine(client, makeTools([planTool, { name: 'read_content', execute: read }])), {
+      prompt: 'go',
+    })
+    const toolText = (msgs: typeof snapshots[number]) =>
+      msgs.filter((m) => m.role === 'tool').map((m) => m.content).join('\n')
+    expect(toolText(snapshots[4])).not.toContain('Plan reminder:')
+    expect(toolText(snapshots[5])).not.toContain('Plan reminder:')
+    expect(toolText(snapshots[6])).toContain('Plan reminder: your visible plan is still incomplete')
+    expect(toolText(snapshots[6])).toContain('Write fix')
+    expect(events[events.length - 1]).toEqual({ type: 'done', text: 'Done', steps: 8 })
+  })
 })
 
 describe('built-in loop — tool failures and result caps', () => {

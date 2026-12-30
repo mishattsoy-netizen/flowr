@@ -118,9 +118,27 @@ export class ToolGuard {
   private readonly successes = new Map<string, { count: number; first: string }>()
   private readonly calls = new Map<string, number>()
   private streak: { tool: string; count: number } = { tool: '', count: 0 }
+  /** Last 16 call signatures for short repeating-cycle detection (A,B,A,B…). */
+  private readonly history: Array<{ key: string; ok: boolean }> = []
+  private lastCycleKey = ''
 
   constructor(config: Partial<GuardrailConfig> = {}) {
     this.config = { ...DEFAULT_GUARDRAIL_CONFIG, ...config }
+  }
+
+  /** Returns the repeated-cycle signature when the recent calls form 2+ identical laps. */
+  private repeatedCycle(): { period: number; key: string; names: string[] } | null {
+    for (let period = 2; period <= 4; period++) {
+      if (this.history.length < period * 2) continue
+      const lap = this.history.slice(-period)
+      const prev = this.history.slice(-period * 2, -period)
+      if (!lap.every((h) => h.ok) || !prev.every((h) => h.ok)) continue
+      if (lap.every((h, i) => h.key === prev[i].key)) {
+        const key = lap.map((h) => h.key).join('|')
+        return { period, key, names: lap.map((h) => h.key.split(':')[0]) }
+      }
+    }
+    return null
   }
 
   /** Decide whether a call may run, or replace it with a stub result. */
@@ -153,14 +171,25 @@ export class ToolGuard {
   /** Record the outcome of an executed call; may add a warning or halt. */
   afterCall(name: string, args: unknown, ok: boolean, resultText: string): GuardAfterResult {
     const key = toolCallKey(name, args)
+    this.history.push({ key, ok })
+    if (this.history.length > 16) this.history.shift()
     if (ok) {
       this.failed.delete(key)
       if (this.streak.tool === name) this.streak = { tool: '', count: 0 }
       const prev = this.successes.get(key)
       this.successes.set(key, { count: (prev?.count ?? 0) + 1, first: prev?.first ?? brief(resultText, 300) })
+      const cycle = this.repeatedCycle()
+      if (cycle && cycle.key !== this.lastCycleKey) {
+        this.lastCycleKey = cycle.key
+        return {
+          note: `\n\nNote: you are repeating the same cycle of ${cycle.period} tool calls (${cycle.names.join(' → ')}). Break the cycle — use a different approach or answer with what you have.`,
+        }
+      }
+      if (!cycle) this.lastCycleKey = ''
       return {}
     }
 
+    this.lastCycleKey = ''
     if (!this.failed.has(key)) this.failed.set(key, brief(resultText, 300))
     this.successes.delete(key)
     this.streak = this.streak.tool === name ? { tool: name, count: this.streak.count + 1 } : { tool: name, count: 1 }
