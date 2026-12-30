@@ -290,7 +290,7 @@ export function ActivityIsland() {
       className="rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] p-1"
     >
       <div className="flex items-center justify-between pl-2 pr-2 pb-0.5">
-        <span className="text-[11.5px] font-medium text-[var(--bone-60)]">Activity</span>
+        <span className="text-[11.5px] font-medium text-[var(--bone-90)]">Activity</span>
         <Tooltip
           content={pinned ? "Unpin — closes when the pointer leaves" : "Pin open until empty"}
           delay={400}
@@ -306,7 +306,7 @@ export function ActivityIsland() {
             }}
             className={cn(
               "flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] transition-colors hover:text-[var(--bone-100)]",
-              pinned ? "text-[var(--bone-100)]" : "text-[var(--bone-60)]",
+              pinned ? "text-[var(--bone-100)]" : "text-[var(--bone-90)]",
             )}
           >
             <Pin strokeWidth={2} className={cn("h-3.5 w-3.5", pinned && "fill-current")} />
@@ -329,7 +329,7 @@ export function ActivityIsland() {
                   openItem(item);
                   if (!pinned) setExpanded(false);
                 }}
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] text-[var(--bone-60)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] text-[var(--bone-90)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
               >
                 <ArrowRight strokeWidth={2} className="h-4 w-4" />
               </button>
@@ -361,7 +361,7 @@ export function ActivityIsland() {
                     <div className="truncate text-[12.5px] font-medium leading-[17px] text-[var(--bone-90)]">
                       {item.title}
                     </div>
-                    <div className="truncate text-[11.5px] leading-[15px] text-[var(--bone-60)]">
+                    <div className="truncate text-[11.5px] leading-[15px] text-[var(--bone-90)]">
                       {approvals.length > 1
                         ? `Wants to run ${approvals.length} commands`
                         : "Wants to run a command"}
@@ -448,7 +448,7 @@ export function ActivityIsland() {
                 <div className="truncate text-[12.5px] font-medium leading-[17px] text-[var(--bone-90)]">
                   {item.title}
                 </div>
-                <div className="flex items-center gap-1.5 truncate text-[11.5px] leading-[15px] text-[var(--bone-60)]">
+                <div className="flex items-center gap-1.5 truncate text-[11.5px] leading-[15px] text-[var(--bone-90)]">
                   <span className="truncate">{item.detail}</span>
                   {elapsed && (
                     <span className="shrink-0 tabular-nums text-[var(--bone-35)]">{elapsed}</span>
@@ -464,7 +464,7 @@ export function ActivityIsland() {
                       e.stopPropagation();
                       stopItem(item);
                     }}
-                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] text-[var(--bone-60)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] text-[var(--bone-90)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
                   >
                     <Square strokeWidth={2} className="h-3 w-3 fill-current" />
                   </button>
@@ -482,7 +482,7 @@ export function ActivityIsland() {
               e.stopPropagation();
               setShowAll(true);
             }}
-            className="w-full cursor-pointer rounded-[10px] px-2 pb-1 pt-0.5 text-left text-[11.5px] text-[var(--bone-35)] transition-colors hover:text-[var(--bone-70)]"
+            className="w-full cursor-pointer rounded-[10px] px-2 pb-1 pt-0.5 text-left text-[11.5px] text-[var(--bone-35)] transition-colors hover:text-[var(--bone-90)]"
           >
             +{more} more
           </button>
@@ -517,7 +517,7 @@ export function ActivityIsland() {
       <span className="flex min-w-0 flex-1 items-center gap-1.5 leading-none">
         {readyTop ? (
           <>
-            <span className="shrink-0 text-[12.5px] font-normal leading-none text-[var(--bone-60)]">
+            <span className="shrink-0 text-[12.5px] font-normal leading-none text-[var(--bone-90)]">
               Reply ready
             </span>
             <span className="shrink-0 text-[12.5px] leading-none text-[var(--bone-35)]">·</span>
@@ -533,7 +533,7 @@ export function ActivityIsland() {
             {topStatus && (
               <>
                 <span className="shrink-0 text-[12.5px] leading-none text-[var(--bone-35)]">·</span>
-                <span className="min-w-0 max-w-[45%] shrink-0 truncate text-[12.5px] font-normal leading-none text-[var(--bone-60)]">
+                <span className="min-w-0 max-w-[45%] shrink-0 truncate text-[12.5px] font-normal leading-none text-[var(--bone-90)]">
                   {topStatus}
                 </span>
               </>
@@ -542,11 +542,11 @@ export function ActivityIsland() {
         )}
       </span>
       {orderedItems.length > 1 && (
-        <span className="shrink-0 rounded-[6px] bg-[var(--bone-6)] px-1.5 py-[1px] text-[11px] font-medium leading-none tabular-nums text-[var(--bone-70)]">
+        <span className="shrink-0 rounded-[6px] bg-[var(--bone-6)] px-1.5 py-[1px] text-[11px] font-medium leading-none tabular-nums text-[var(--bone-90)]">
           {orderedItems.length}
         </span>
       )}
-      <ArrowRight strokeWidth={2} className="h-3.5 w-3.5 shrink-0 text-[var(--bone-60)]" />
+      <ArrowRight strokeWidth={2} className="h-3.5 w-3.5 shrink-0 text-[var(--bone-90)]" />
     </button>
     </Tooltip>
   );

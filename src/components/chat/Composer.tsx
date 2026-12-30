@@ -1358,7 +1358,7 @@ export function Composer(props: ComposerProps) {
                             data-flowr-model-submenu
                             data-popup-state="open"
                             data-popup-motion={permissionsPos.side === 'left' ? 'left' : 'right'}
-                            className={cn(PANEL, 'z-[310] w-[272px] max-h-[75vh] overflow-y-auto')}
+                            className={cn(PANEL, 'z-[310] w-[272px] max-h-[75vh] overflow-y-auto overflow-x-hidden')}
                             style={{ left: permissionsPos.left, top: permissionsPos.top }}
                             onMouseEnter={submenuStay}
                             onMouseLeave={submenuLeave}
@@ -1368,7 +1368,7 @@ export function Composer(props: ComposerProps) {
                               data-side={permissionsPos.side}
                               aria-hidden="true"
                             />
-                            <div className="flex flex-col gap-[var(--menu-gap)]">
+                            <div className="flex w-full min-w-0 flex-col gap-[var(--menu-gap)]">
                               {APPROVAL_MODES.map((m) => {
                                 const active = m === effectiveApproval
                                 return (

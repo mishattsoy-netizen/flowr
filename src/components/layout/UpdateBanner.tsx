@@ -194,7 +194,7 @@ export default function UpdateBanner() {
 
   if (phase === 'checking') {
     return (
-      <div className="mx-[10px] mb-3 select-none flex items-center justify-between rounded-[10px] bg-[var(--bone-10)] p-[4px] pr-2 border border-[var(--bone-3)] text-left shrink-0 animate-fade-in">
+      <div className="mx-[10px] w-[calc(100%-20px)] mb-3 select-none flex items-center justify-between rounded-[10px] bg-[var(--bone-10)] p-[4px] pr-2 border border-[var(--bone-3)] text-left shrink-0 animate-fade-in">
         <div className="flex items-center text-left flex-1 min-w-0 gap-2.5 pl-2 pr-1.5 py-1">
           <div className="!w-7 !h-7 rounded-[7px] bg-[var(--bone-15)] flex items-center justify-center shrink-0">
             <RefreshCw className="w-3.5 h-3.5 text-[var(--bone-80)] animate-spin" strokeWidth={2} />
@@ -215,7 +215,7 @@ export default function UpdateBanner() {
   if (phase === 'downloading') {
     const pct = progress !== null ? `${Math.round(progress)}%` : 'Starting...';
     return (
-      <div className="mx-[10px] mb-3 select-none flex items-center justify-between rounded-[10px] bg-[var(--bone-10)] p-[4px] pr-2 border border-[var(--bone-3)] text-left shrink-0 animate-fade-in">
+      <div className="mx-[10px] w-[calc(100%-20px)] mb-3 select-none flex items-center justify-between rounded-[10px] bg-[var(--bone-10)] p-[4px] pr-2 border border-[var(--bone-3)] text-left shrink-0 animate-fade-in">
         <div className="flex items-center text-left flex-1 min-w-0 gap-2.5 pl-2 pr-1.5 py-1">
           <div className="!w-7 !h-7 rounded-[7px] bg-[var(--bone-15)] flex items-center justify-center shrink-0">
             <Download className="w-3.5 h-3.5 text-[var(--bone-80)]" strokeWidth={2} />
@@ -235,7 +235,7 @@ export default function UpdateBanner() {
 
   if (phase === 'available') {
     return (
-      <div className="mx-[10px] mb-3 select-none flex items-center justify-between rounded-[10px] bg-[var(--bone-10)] p-[4px] pr-2 border border-[var(--bone-3)] text-left shrink-0 animate-fade-in">
+      <div className="mx-[10px] w-[calc(100%-20px)] mb-3 select-none flex items-center justify-between rounded-[10px] bg-[var(--bone-10)] p-[4px] pr-2 border border-[var(--bone-3)] text-left shrink-0 animate-fade-in">
         <div className="flex items-center text-left flex-1 min-w-0 gap-2.5 pl-2 pr-1.5 py-1">
           <div className="!w-7 !h-7 rounded-[7px] bg-[var(--bone-15)] flex items-center justify-center shrink-0">
             <Download className="w-3.5 h-3.5 text-[var(--bone-80)]" strokeWidth={2} />
@@ -255,7 +255,7 @@ export default function UpdateBanner() {
 
   if (phase === 'up-to-date') {
     return (
-      <div className="mx-[10px] mb-3 select-none flex items-center justify-between rounded-[10px] bg-[var(--bone-10)] p-[4px] pr-2 border border-[var(--bone-3)] text-left shrink-0 animate-fade-in">
+      <div className="mx-[10px] w-[calc(100%-20px)] mb-3 select-none flex items-center justify-between rounded-[10px] bg-[var(--bone-10)] p-[4px] pr-2 border border-[var(--bone-3)] text-left shrink-0 animate-fade-in">
         <div className="flex items-center text-left flex-1 min-w-0 gap-2.5 pl-2 pr-1.5 py-1">
           <div className="!w-7 !h-7 rounded-[7px] bg-[var(--tone-green-soft)] border border-[var(--tone-green-border)] flex items-center justify-center shrink-0">
             <Check className="w-3.5 h-3.5 text-emerald-400" strokeWidth={2.5} />
@@ -278,7 +278,7 @@ export default function UpdateBanner() {
     return (
       <div
         title={message}
-        className="mx-[10px] mb-3 select-none flex items-center justify-between rounded-[10px] bg-[var(--bone-10)] p-[4px] pr-2 border border-[var(--bone-3)] text-left shrink-0 animate-fade-in"
+        className="mx-[10px] w-[calc(100%-20px)] mb-3 select-none flex items-center justify-between rounded-[10px] bg-[var(--bone-10)] p-[4px] pr-2 border border-[var(--bone-3)] text-left shrink-0 animate-fade-in"
       >
         <div className="flex items-center text-left flex-1 min-w-0 gap-2.5 pl-2 pr-1.5 py-1">
           <div className="!w-7 !h-7 rounded-[7px] bg-[var(--bone-15)] flex items-center justify-center shrink-0">
@@ -301,7 +301,7 @@ export default function UpdateBanner() {
   return (
     <button
       onClick={handleRelaunch}
-      className="mx-[10px] mb-3 select-none flex items-center justify-between rounded-[10px] bg-[var(--bone-10)] p-[4px] pr-2 cursor-pointer border border-[var(--bone-3)] hover:border-[var(--bone-15)] hover:bg-[var(--bone-15)] hover:scale-[1.01] active:scale-[0.99] transition-all duration-200 outline-none group text-left animate-fade-in shrink-0"
+      className="mx-[10px] w-[calc(100%-20px)] mb-3 select-none flex items-center justify-between rounded-[10px] bg-[var(--bone-10)] p-[4px] pr-2 cursor-pointer border border-[var(--bone-3)] hover:border-[var(--bone-15)] hover:bg-[var(--bone-15)] hover:scale-[1.01] active:scale-[0.99] transition-all duration-200 outline-none group text-left animate-fade-in shrink-0"
     >
       <div className="flex items-center text-left flex-1 min-w-0 gap-2.5 pl-2 pr-1.5 py-1">
         <div className="!w-7 !h-7 rounded-[7px] bg-gradient-to-br from-[var(--bone-15)] to-[var(--bone-6)] flex items-center justify-center shrink-0 overflow-hidden relative">

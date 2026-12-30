@@ -96,7 +96,7 @@ function SidebarMainTab({ tab, isActive, onClick }: { tab: any, isActive: boolea
         "sidebar-tab-btn relative z-10 flex-1 flex flex-nowrap items-center justify-center h-8 rounded-[8px] transition-colors duration-150 font-medium text-[15px] tracking-wide whitespace-nowrap",
         isActive
           ? "text-[var(--bone-100)]"
-          : "text-[var(--bone-80)] hover:text-[var(--bone-100)]"
+          : "text-[var(--bone-90)] hover:text-[var(--bone-100)]"
       )}
     >
       <tab.icon className="w-[18px] h-[18px] shrink-0" strokeWidth={2} />
@@ -132,7 +132,7 @@ function RailButton({
           "flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border border-transparent transition-colors duration-150",
           active
             ? "bg-[var(--bone-10)] text-[var(--bone-100)]"
-            : "text-[var(--bone-80)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]"
+            : "text-[var(--bone-90)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]"
         )}
       >
         {iconNode ?? (Icon ? <Icon strokeWidth={2} className="h-[18px] w-[18px]" /> : null)}
@@ -281,7 +281,7 @@ function TrackerFolderItem({
           "sidebar-item-row group relative flex w-full select-none items-center h-8 px-3 rounded-[8px] border border-transparent cursor-pointer",
           isActive
             ? "!bg-[var(--bone-10)] text-[var(--bone-100)]"
-            : "text-[var(--bone-80)] hover:text-[var(--bone-100)] [&:hover:not(:has(.sidebar-actions:hover))]:bg-[var(--bone-6)]",
+            : "text-[var(--bone-90)] hover:text-[var(--bone-100)] [&:hover:not(:has(.sidebar-actions:hover))]:bg-[var(--bone-6)]",
           "text-[15px]"
         )}
         style={{ paddingLeft: '10px', paddingRight: '3px' }}
@@ -319,7 +319,7 @@ function TrackerFolderItem({
 
         <span className="ml-[7px] flex-1 text-left text-[15px] truncate">{ws.title}</span>
         {count > 0 && (
-          <span className="shrink-0 w-[24px] h-[24px] flex items-center justify-center rounded-[4px] bg-[var(--bone-6)] text-[13px] font-ui font-medium text-[var(--bone-80)]">
+          <span className="shrink-0 w-[24px] h-[24px] flex items-center justify-center rounded-[4px] bg-[var(--bone-6)] text-[13px] font-ui font-medium text-[var(--bone-90)]">
             {count}
           </span>
         )}
@@ -375,7 +375,7 @@ function TrackerFolderItem({
                       "sidebar-item-row group relative flex w-full select-none items-center h-8 px-3 rounded-[8px] border border-transparent cursor-pointer",
                       isTagActive
                         ? "!bg-[var(--bone-10)] text-[var(--bone-100)]"
-                        : "text-[var(--bone-80)] hover:text-[var(--bone-100)] [&:hover:not(:has(.sidebar-actions:hover))]:bg-[var(--bone-6)]",
+                        : "text-[var(--bone-90)] hover:text-[var(--bone-100)] [&:hover:not(:has(.sidebar-actions:hover))]:bg-[var(--bone-6)]",
                       "text-[15px]"
                     )}
                     style={{ paddingLeft: '26px', paddingRight: '3px' }}
@@ -388,7 +388,7 @@ function TrackerFolderItem({
                     </div>
                     <span className="ml-[7px] flex-1 text-left text-[15px] tracking-wide truncate">{tag}</span>
                     {tagCount > 0 && (
-                      <span className="shrink-0 w-[24px] h-[24px] flex items-center justify-center rounded-[4px] bg-[var(--bone-6)] text-[13px] font-ui font-medium text-[var(--bone-80)]">
+                      <span className="shrink-0 w-[24px] h-[24px] flex items-center justify-center rounded-[4px] bg-[var(--bone-6)] text-[13px] font-ui font-medium text-[var(--bone-90)]">
                         {tagCount}
                       </span>
                     )}
@@ -1240,13 +1240,13 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
     "px-3 py-[3px] rounded-[8px] ",
     isActive
       ? "bg-[var(--app-dark)] text-[var(--bone-100)]"
-      : "bg-transparent text-[var(--bone-80)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)]"
+      : "bg-transparent text-[var(--bone-90)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)]"
   );
 
   const getSmallIcon = (type: EntityType, entity?: Entity, noMargin: boolean = false) => {
     const isDashboard = sidebarFocusedId === 'dashboard';
     const isActive = sidebarFocusedId === entity?.id && !isDashboard;
-    const cls = cn("w-[18px] h-[18px] shrink-0 ", isActive ? "text-[var(--bone-100)]" : "text-[var(--bone-80)] group-hover:text-[var(--bone-100)]");
+    const cls = cn("w-[18px] h-[18px] shrink-0 ", isActive ? "text-[var(--bone-100)]" : "text-[var(--bone-90)] group-hover:text-[var(--bone-100)]");
 
     const renderIcon = () => {
       if (type === 'folder' && entity?.icon) {
@@ -1369,7 +1369,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                                           ? "bg-[var(--bone-10)] text-[var(--bone-100)]"
                                           : (chatSurfaceActive && activeChatId === conv.id && !isTempChat && !pendingNewChat)
                                             ? "bg-[var(--bone-10)] text-[var(--bone-100)]"
-                                            : "text-[var(--bone-80)] hover:text-[var(--bone-100)] [&:hover:not(:has(.sidebar-actions:hover))]:bg-[var(--bone-6)]"
+                                            : "text-[var(--bone-90)] hover:text-[var(--bone-100)] [&:hover:not(:has(.sidebar-actions:hover))]:bg-[var(--bone-6)]"
                                       )}
                                       onClick={(e) => {
                                         if (e.shiftKey || e.metaKey || e.ctrlKey) {
@@ -1714,7 +1714,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                         "sidebar-item-row flex items-center w-full cursor-pointer select-none rounded-[8px] pl-[10px] pr-[4px] h-8 group border border-transparent",
                         newChatActive
                           ? "bg-[var(--bone-10)] text-[var(--bone-100)]"
-                          : "text-[var(--bone-80)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]"
+                          : "text-[var(--bone-90)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]"
                       )}
                     >
                       <div className="w-[16px] shrink-0 flex items-center justify-center">
@@ -1743,7 +1743,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                         "sidebar-item-row flex items-center w-full cursor-pointer select-none rounded-[8px] pl-[10px] pr-[4px] h-8 group border border-transparent",
                         activeEntityId === 'brain'
                           ? "bg-[var(--bone-10)] text-[var(--bone-100)]"
-                          : "text-[var(--bone-80)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]"
+                          : "text-[var(--bone-90)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]"
                       )}
                     >
                       <LibraryBig strokeWidth={2} className="w-[18px] h-[18px]" />
@@ -1772,7 +1772,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                         "sidebar-item-row flex items-center w-full cursor-pointer select-none rounded-[8px] pl-[10px] pr-[4px] h-8 group border border-transparent",
                         activeEntityId === 'routines'
                           ? "bg-[var(--bone-10)] text-[var(--bone-100)]"
-                          : "text-[var(--bone-80)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]"
+                          : "text-[var(--bone-90)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]"
                       )}
                     >
                       <Clock strokeWidth={2} className="w-[18px] h-[18px]" />
@@ -1828,7 +1828,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                       <h3 className="text-[14px] font-semibold text-[var(--bone-100)] mb-1">
                         {activeEntityId === 'brain' ? "Memory is part of Pro" : activeEntityId === 'routines' ? "Routines is part of Pro" : "Flowr AI is part of Pro"}
                       </h3>
-                      <p className="text-[11.5px] text-[var(--bone-80)] leading-relaxed mb-4 max-w-[190px]">
+                      <p className="text-[11.5px] text-[var(--bone-90)] leading-relaxed mb-4 max-w-[190px]">
                         Upgrade to bring AI capabilities into your workspace.
                       </p>
                       <a
@@ -2035,7 +2035,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                         entityId: trackerFilterEntityIds[0] || undefined,
                         tag: trackerFilterTags.length === 1 ? trackerFilterTags[0] : undefined
                       })}
-                      className="sidebar-item-row flex items-center w-full cursor-pointer select-none rounded-[8px] pl-[10px] pr-[4px] h-8 group border border-transparent text-[var(--bone-80)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]"
+                      className="sidebar-item-row flex items-center w-full cursor-pointer select-none rounded-[8px] pl-[10px] pr-[4px] h-8 group border border-transparent text-[var(--bone-90)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]"
                     >
                       <div className="w-[16px] shrink-0 flex items-center justify-center">
                         <CheckSquare strokeWidth={2} className="w-[18px] h-[18px]" />
@@ -2048,7 +2048,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                         clearTrackerFilterTags();
                       }}
                       className={cn(
-                        "sidebar-item-row flex items-center w-full cursor-pointer select-none rounded-[8px] pl-[10px] pr-[4px] h-8 group border border-transparent text-[var(--bone-80)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]",
+                        "sidebar-item-row flex items-center w-full cursor-pointer select-none rounded-[8px] pl-[10px] pr-[4px] h-8 group border border-transparent text-[var(--bone-90)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]",
                         trackerFilterEntityIds.length === 0 && trackerFilterTags.length === 0 && "!bg-[var(--bone-10)] !text-[var(--bone-100)]"
                       )}
                     >
@@ -2057,7 +2057,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                       </div>
                       <span className="ml-[7px] flex-1 text-left text-[15px] tracking-wide">All tasks</span>
                       {allTasks.filter(t => !t.completed).length > 0 && (
-                        <span className="shrink-0 w-[24px] h-[24px] flex items-center justify-center rounded-[4px] bg-[var(--bone-6)] text-[13px] font-ui font-medium text-[var(--bone-80)]">
+                        <span className="shrink-0 w-[24px] h-[24px] flex items-center justify-center rounded-[4px] bg-[var(--bone-6)] text-[13px] font-ui font-medium text-[var(--bone-90)]">
                           {allTasks.filter(t => !t.completed).length}
                         </span>
                       )}
@@ -2074,7 +2074,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                             setTrackerFilterEntityIds(['__unsorted__']);
                           }}
                           className={cn(
-                            "sidebar-item-row flex items-center w-full cursor-pointer select-none rounded-[8px] pl-[10px] pr-[4px] h-8 group border border-transparent text-[var(--bone-80)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]",
+                            "sidebar-item-row flex items-center w-full cursor-pointer select-none rounded-[8px] pl-[10px] pr-[4px] h-8 group border border-transparent text-[var(--bone-90)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]",
                             trackerFilterEntityIds[0] === '__unsorted__' && trackerFilterTags.length === 0 && "!bg-[var(--bone-10)] !text-[var(--bone-100)]"
                           )}
                         >
@@ -2083,7 +2083,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                           </div>
                           <span className="ml-[7px] flex-1 text-left text-[15px] tracking-wide">Unsorted</span>
                           {unsortedCount > 0 && (
-                            <span className="shrink-0 w-[24px] h-[24px] flex items-center justify-center rounded-[4px] bg-[var(--bone-6)] text-[13px] font-ui font-medium text-[var(--bone-80)]">
+                            <span className="shrink-0 w-[24px] h-[24px] flex items-center justify-center rounded-[4px] bg-[var(--bone-6)] text-[13px] font-ui font-medium text-[var(--bone-90)]">
                               {unsortedCount}
                             </span>
                           )}
@@ -2144,7 +2144,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                                         "sidebar-item-row group relative flex w-full select-none items-center h-8 px-3 rounded-[8px] border border-transparent cursor-pointer",
                                         isTagActive
                                           ? "!bg-[var(--bone-10)] text-[var(--bone-100)]"
-                                          : "text-[var(--bone-80)] hover:text-[var(--bone-100)] [&:hover:not(:has(.sidebar-actions:hover))]:bg-[var(--bone-6)]",
+                                          : "text-[var(--bone-90)] hover:text-[var(--bone-100)] [&:hover:not(:has(.sidebar-actions:hover))]:bg-[var(--bone-6)]",
                                         "text-[15px]"
                                       )}
                                       style={{ paddingLeft: '10px', paddingRight: '3px' }}
@@ -2157,7 +2157,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                                       </div>
                                       <span className="ml-[7px] flex-1 text-left text-[15px] truncate">{tag}</span>
                                       {tagCount > 0 && (
-                                        <span className="shrink-0 w-[24px] h-[24px] flex items-center justify-center rounded-[4px] bg-[var(--bone-6)] text-[13px] font-ui font-medium text-[var(--bone-80)]">
+                                        <span className="shrink-0 w-[24px] h-[24px] flex items-center justify-center rounded-[4px] bg-[var(--bone-6)] text-[13px] font-ui font-medium text-[var(--bone-90)]">
                                           {tagCount}
                                         </span>
                                       )}
@@ -2231,7 +2231,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                       onMouseLeave={scheduleCloseNewPagePopup}
                       className={cn(
                         "sidebar-item-row flex items-center w-full cursor-pointer select-none rounded-[8px] pl-[10px] pr-[4px] h-8 group border border-transparent",
-                        "text-[var(--bone-80)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]",
+                        "text-[var(--bone-90)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]",
                         newPagePopupPos && "!bg-[var(--bone-6)] text-[var(--bone-100)]"
                       )}
                     >
@@ -2243,7 +2243,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                         strokeWidth={2}
                         className={cn(
                           "w-[18px] h-[18px] shrink-0 mr-[3px] transition-colors",
-                          newPagePopupPos ? "text-[var(--bone-80)]" : "text-[var(--bone-30)] group-hover:text-[var(--bone-80)]"
+                          newPagePopupPos ? "text-[var(--bone-90)]" : "text-[var(--bone-30)] group-hover:text-[var(--bone-90)]"
                         )}
                       />
                     </button>
@@ -2253,7 +2253,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                         clearSelectedSidebarIds();
                       }}
                       className={cn(
-                        "sidebar-item-row flex items-center w-full cursor-pointer select-none rounded-[8px] pl-[10px] pr-[4px] h-8 group border border-transparent text-[var(--bone-80)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]",
+                        "sidebar-item-row flex items-center w-full cursor-pointer select-none rounded-[8px] pl-[10px] pr-[4px] h-8 group border border-transparent text-[var(--bone-90)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]",
                         sidebarFocusedId === 'dashboard' && "!bg-[var(--bone-10)] !text-[var(--bone-100)]"
                       )}
                     >
@@ -2268,7 +2268,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                         clearSelectedSidebarIds();
                       }}
                       className={cn(
-                        "sidebar-item-row flex items-center w-full cursor-pointer select-none rounded-[8px] pl-[10px] pr-[4px] h-8 group border border-transparent text-[var(--bone-80)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]",
+                        "sidebar-item-row flex items-center w-full cursor-pointer select-none rounded-[8px] pl-[10px] pr-[4px] h-8 group border border-transparent text-[var(--bone-90)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]",
                         sidebarFocusedId === 'tracker' && "!bg-[var(--bone-10)] !text-[var(--bone-100)]"
                       )}
                     >
@@ -2559,7 +2559,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
       >
         {effectiveCollapsed ? (
           <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[var(--bone-15)] to-[var(--bone-6)] flex items-center justify-center shrink-0 overflow-hidden relative">
-            <span className="text-[10px] font-bold text-[var(--bone-80)] tracking-wide">{sidebarInitial}</span>
+            <span className="text-[10px] font-bold text-[var(--bone-90)] tracking-wide">{sidebarInitial}</span>
             {sidebarAvatarUrl && (
               <img
                 src={sidebarAvatarUrl}
@@ -2571,13 +2571,13 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
           </div>
         ) : (
           <>
-            <span className="flex h-[26px] w-[26px] shrink-0 items-center justify-center text-[var(--bone-80)]">
+            <span className="flex h-[26px] w-[26px] shrink-0 items-center justify-center text-[var(--bone-90)]">
               {(() => {
                 const VaultIcon = getEntityIcon();
                 return <VaultIcon strokeWidth={2} className="w-[18px] h-[18px] translate-y-[0.7px]" />;
               })()}
             </span>
-            <span className="min-w-0 flex-1 truncate text-left text-[15px] tracking-wide text-[var(--bone-80)]">
+            <span className="min-w-0 flex-1 truncate text-left text-[15px] tracking-wide text-[var(--bone-90)]">
               Home
             </span>
           </>
@@ -2595,7 +2595,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                 effectiveCollapsed
                   ? "w-10 h-10 flex items-center justify-center rounded-[var(--radius-8)] text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--bone-6)] transition-colors border border-transparent"
                   : cn(
-                      "flex h-[26px] w-[26px] items-center justify-center rounded-[8px] text-[var(--bone-80)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)] transition-colors duration-200",
+                      "flex h-[26px] w-[26px] items-center justify-center rounded-[8px] text-[var(--bone-90)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)] transition-colors duration-200",
                       contextMenu?.source === 'vault' && "bg-[var(--hover-bg)] text-[var(--bone-100)]"
                     )
               )}

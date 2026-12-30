@@ -1090,8 +1090,8 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
               : isActive
                 ? "!bg-[var(--bone-10)] text-[var(--bone-100)]"
                 : isDraggingLocal
-                  ? "text-[var(--bone-70)] bg-transparent"
-                  : "text-[var(--bone-70)] hover:text-[var(--bone-100)] [&:hover:not(:has(.sidebar-actions:hover))]:bg-[var(--bone-6)]",
+                  ? "text-[var(--bone-90)] bg-transparent"
+                  : "text-[var(--bone-90)] hover:text-[var(--bone-100)] [&:hover:not(:has(.sidebar-actions:hover))]:bg-[var(--bone-6)]",
             isRootFolderRow && !isActive && !isDraggingLocal && "group-hover/rootrow:text-[var(--bone-100)]",
             isFolderDropTarget && "sidebar-folder-drop-target",
             "text-[15px]",
@@ -1128,7 +1128,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
           ) : (
             <span className={cn(
               "ml-[7px] flex-1 text-left truncate",
-              isActive ? "text-[var(--bone-100)]" : "text-[var(--bone-70)] group-hover:text-[var(--bone-100)]"
+              isActive ? "text-[var(--bone-100)]" : "text-[var(--bone-90)] group-hover:text-[var(--bone-100)]"
             )}>
               {stripHtml(entity.title)}
             </span>
@@ -1136,7 +1136,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
 
           {isProject && !isEditing && (
             <Tooltip content="Project — this folder has tasks">
-              <span className="ml-1.5 shrink-0 rounded-[4px] bg-[var(--bone-10)] px-1.5 py-[1px] text-[10px] font-medium leading-[14px] tracking-wide text-[var(--bone-50)] group-hover:text-[var(--bone-80)]">
+              <span className="ml-1.5 shrink-0 rounded-[4px] bg-[var(--bone-10)] px-1.5 py-[1px] text-[10px] font-medium leading-[14px] tracking-wide text-[var(--bone-50)] group-hover:text-[var(--bone-90)]">
                 Project
               </span>
             </Tooltip>
@@ -1263,7 +1263,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
                 }}
                 className="popup-item group w-full flex items-center gap-2 px-3 text-sm transition-none"
               >
-                <opt.icon strokeWidth={2} className="w-[18px] h-[18px] shrink-0 text-[var(--bone-70)] group-hover:text-[var(--bone-100)]" />
+                <opt.icon strokeWidth={2} className="w-[18px] h-[18px] shrink-0 text-[var(--bone-90)] group-hover:text-[var(--bone-100)]" />
                 <span className="flex-1 text-left font-medium tracking-wide">{opt.label}</span>
               </button>
             ))}
