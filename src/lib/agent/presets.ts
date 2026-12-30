@@ -1,5 +1,6 @@
 import type { ToolDef } from './engine'
 import type { GuardrailLevel } from './guards'
+import type { AgentSessionMode } from './modes'
 
 /**
  * Agent presets — Light · Default · Max (docs/agent-loop.md §11).
@@ -248,7 +249,7 @@ export function parseCapabilityRequest(detail: string | null | undefined): Capab
 }
 
 /** Built-in tool present in every preset: asks to switch when a capability is off. */
-export function requestCapabilityTool(config: AgentPresetConfig): ToolDef {
+export function requestCapabilityTool(config: AgentPresetConfig, sessionMode?: AgentSessionMode): ToolDef {
   return {
     name: 'request_capability',
     description:
@@ -274,6 +275,14 @@ export function requestCapabilityTool(config: AgentPresetConfig): ToolDef {
         })
       }
       const capability = raw as AgentCapability
+      if (sessionMode === 'chat' && capability === 'shell') {
+        return JSON.stringify({
+          capability,
+          hint: 'Shell commands are only available in Code sessions — switch to the Code tab for coding work.',
+          switch: [],
+          message: 'Shell is a Code-session capability — tell the user to open the Code tab for shell commands.',
+        })
+      }
       if (config.capabilities[capability]) {
         return `The capability "${capability}" is already available in this chat.`
       }

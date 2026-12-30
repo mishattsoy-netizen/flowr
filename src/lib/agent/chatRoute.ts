@@ -61,6 +61,9 @@ import { renderPdfPageImages } from '@/lib/attachments/pdfPages';
 import { ensureImageTwins } from './imageTwin';
 import { describeViewRow, type ViewContext } from './viewContext'
 import { setChatViewContext } from './workspaceState'
+import { sessionModeFromChat } from './modes'
+import { getWorkspaceBlockCached, seedWorkspaceBlockCache } from './workspaceContext'
+import * as os from 'node:os'
 
 /**
  * Chat route core (task 5.8): POST /api/ai/chat (SSE) and
@@ -596,13 +599,43 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             attachmentText = blocks.join('\n\n').slice(0, 40_000)
           }
 
+          const prefetchedChat = requestedChatId ? await repo.getChat(requestedChatId) : null
+          // Mode lock: an existing chat's stored session_mode wins over the request body.
+          const sessionMode = sessionModeFromChat(prefetchedChat, body.sessionMode)
+          const rawProjectRoot =
+            sessionMode === 'code'
+              ? ((prefetchedChat?.project_root ??
+                  (typeof body.projectRoot === 'string' && body.projectRoot.trim()
+                    ? body.projectRoot
+                    : cfg.agent.project_root ?? '')) ??
+                  ''
+                ).trim()
+              : ''
+          const projectRoot = rawProjectRoot
+            ? path.isAbsolute(rawProjectRoot)
+              ? path.resolve(rawProjectRoot)
+              : path.resolve(rawProjectRoot.startsWith('~') ? rawProjectRoot.replace(/^~(?=$|[\\/])/, os.homedir()) : path.join(vaultDir, rawProjectRoot))
+            : null
+          const workspaceBlock =
+            sessionMode === 'code'
+              ? await getWorkspaceBlockCached(prefetchedChat?.id ?? null, {
+                  projectRoot,
+                  vaultDir,
+                  extraRoots: Array.isArray(cfg.files?.roots) ? cfg.files.roots : [],
+                })
+              : null
           const agentPreset = effectivePresetConfig({
             preset: chatPreset ?? normalizePreset(cfg.agent.preset),
             overrides: cfg.agent.overrides,
             auto_compress_at: chatPreset ? undefined : cfg.agent.auto_compress_at,
           })
           const registry = new ToolRegistry()
-          registerBuiltinTools(registry, { repo, web: { config: webToolsConfig(vaultDir, cfg), env }, preset: agentPreset })
+          registerBuiltinTools(registry, {
+            repo,
+            web: { config: webToolsConfig(vaultDir, cfg), env },
+            preset: agentPreset,
+            sessionMode,
+          })
           const systemPromptBase = await collectSystemPrompt({
             vaultDir,
             repo,
@@ -616,15 +649,19 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             designSystems: designSystemsIndex(vaultDir),
             profiles: profilesIndex(vaultDir),
             vaults: vaultPromptIndex(),
-            toolNames: registry.names(),
+            toolNames: registry.visibleNames(),
+            allToolNames: registry.names(),
+            deferredToolNames: registry.deferredNames(),
+            sessionMode,
+            ...(workspaceBlock ? { workspaceBlock } : {}),
             ...(surface ? { surface } : {}),
           })
-          const viewRow = describeViewRow(viewContext)
+          const viewRow = sessionMode === 'code' ? '' : describeViewRow(viewContext)
           const systemPrompt = viewRow ? `${systemPromptBase}\n\n${viewRow}` : systemPromptBase
 
           // Chat + history. Normal turns append the user message AFTER history is built;
           // continue/retry reuse the existing last user turn and never duplicate it.
-          let chat = requestedChatId ? await repo.getChat(requestedChatId) : null
+          let chat = prefetchedChat
           if (mode !== 'normal' && !chat) {
             return fail(classifyAgentError({ message: `Chat not found: ${requestedChatId}` }))
           }
@@ -745,16 +782,23 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
               model: model.label,
               provider: cfg.model.provider,
               modelId: cfg.model.model,
-              sessionMode: body.sessionMode === 'code' ? 'code' : 'chat',
-              ...(body.sessionMode === 'code' && typeof body.projectRoot === 'string' && body.projectRoot.trim()
+              sessionMode,
+              ...(sessionMode === 'code' && projectRoot
                 ? {
-                    projectRoot: body.projectRoot.trim(),
+                    projectRoot,
                     ...(typeof body.projectName === 'string' && body.projectName.trim() ? { projectName: body.projectName.trim() } : {}),
                   }
                 : {}),
               ...(surface === 'telegram' ? { channel: 'telegram' } : {}),
             })
             if (viewContext && viewContext.kind !== 'chat') setChatViewContext(chat.id, viewContext)
+            if (workspaceBlock) {
+              seedWorkspaceBlockCache(chat.id, {
+                projectRoot,
+                vaultDir,
+                extraRoots: Array.isArray(cfg.files?.roots) ? cfg.files.roots : [],
+              }, workspaceBlock)
+            }
             chatId = chat.id
             chatPath = chat.path
           } else if (!isTemp && chat && typeof repo.setChatModel === 'function') {
@@ -1236,7 +1280,14 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             thinking,
             suppressInitialStatus: true,
             slowFirstTokenMs: localProvider ? 0 : 20_000,
-            context: { vaultDir, approved, approvalMode: turnApprovalMode },
+            context: {
+              vaultDir,
+              approved,
+              approvalMode: turnApprovalMode,
+              ...(sessionMode === 'code'
+                ? { workspaceRoot: projectRoot ?? vaultDir, ...(projectRoot ? { extraRoots: [projectRoot] } : {}) }
+                : {}),
+            },
             ...(maxHops !== undefined ? { maxHops } : {}),
           })) {
             if (ev.type !== 'status') stopPoll()

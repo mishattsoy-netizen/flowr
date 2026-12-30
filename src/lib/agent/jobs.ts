@@ -251,32 +251,17 @@ export function stopJob(vaultDir: string, id: string, opts: StopJobOptions = {})
 // spawning
 // ---------------------------------------------------------------------------
 
+import { spawnShellChild as spawnContractedShell } from './shell/spawn'
+
 /**
  * Spawn one shell command with the same rules as the foreground `runShellCommand`:
- * on Windows multi-line commands go through PowerShell (cmd.exe silently ignores them),
- * everything else uses `shell: true` (`cmd /c` on Windows, `/bin/sh -c` elsewhere).
+ * one deterministic shell per OS (PowerShell on Windows, /bin/sh on POSIX).
  */
 export function spawnShellChild(
   command: string,
   opts: { cwd: string; env?: NodeJS.ProcessEnv; platform?: NodeJS.Platform },
 ): ChildProcess {
-  const isWin = (opts.platform ?? process.platform) === 'win32'
-  const env = opts.env ?? process.env
-  if (isWin && (command.includes('\n') || command.includes('\r'))) {
-    return spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], {
-      cwd: opts.cwd,
-      env,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      windowsHide: true,
-    })
-  }
-  return spawn(command, {
-    shell: true,
-    cwd: opts.cwd,
-    env,
-    stdio: ['ignore', 'pipe', 'pipe'],
-    windowsHide: true,
-  })
+  return spawnContractedShell(command, opts)
 }
 
 export interface StartBackgroundJobOptions {

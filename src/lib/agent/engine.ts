@@ -38,7 +38,21 @@ export interface AgentTurn {
     approved?: (req: ApprovalRequest) => Promise<ApprovalDecision>
     /** Per-chat shell approval mode override (5m.8d) — replaces flowr.yaml `shell.mode` for this turn. */
     approvalMode?: import('./shell/policy').ShellMode
-  }
+    /** Code sessions: the assigned project root — file paths resolve here and shell workdir defaults here. */
+    workspaceRoot?: string
+    /** Extra trusted roots for this turn (the assigned project root), merged with config files.roots. */
+    extraRoots?: string[]
+    /** Registered tools (including deferred catalog names) for discovery tools. */
+    toolRegistry?: unknown
+    /** Real session mode for this turn. */
+    sessionMode?: 'chat' | 'code'
+    /** Workspace snapshot block injected into the Code system prompt. */
+    workspaceBlock?: string | null
+    /** All allowed tool names for prompt rule gating (before deferral). */
+    allToolNames?: string[]
+    /** Names hidden behind the deferred catalog. */
+    deferredToolNames?: string[]
+    }
 }
 
 export type AgentEvent =
@@ -121,6 +135,10 @@ export interface ToolContext {
   emit?: (event: AgentEvent) => void
   /** Per-chat shell approval mode override (5m.8d) — takes precedence over flowr.yaml `shell.mode`. */
   approvalModeOverride?: import('./shell/policy').ShellMode
+  /** Code sessions: assigned project root — relative file paths resolve here and shell workdir defaults here. */
+  workspaceRoot?: string
+  /** Extra trusted roots for this turn (assigned project root), merged with config files.roots. */
+  extraRoots?: string[]
 }
 
 /**

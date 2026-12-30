@@ -31,6 +31,8 @@ function validateTool(tool: ToolDef, label: string): void {
  */
 export class ToolRegistry {
   private readonly tools = new Map<string, ToolDef>()
+  /** Registered tools hidden from the provider schema wall until exposed via tool_describe. */
+  private readonly deferred = new Set<string>()
 
   register(tool: ToolDef): void {
     validateTool(tool, 'register')
@@ -38,6 +40,54 @@ export class ToolRegistry {
       throw new Error(`Tool "${tool.name}" is already registered`)
     }
     this.tools.set(tool.name, tool)
+  }
+
+  /** Keep a registered tool callable but out of the provider-facing schema list. */
+  defer(name: string): void {
+    if (!this.tools.has(name)) throw new Error(`Cannot defer unknown tool "${name}"`)
+    this.deferred.add(name)
+  }
+
+  /** Make a deferred tool visible in the next model request. */
+  expose(name: string): boolean {
+    if (!this.tools.has(name)) return false
+    this.deferred.delete(name)
+    return true
+  }
+
+  isDeferred(name: string): boolean {
+    return this.deferred.has(name)
+  }
+
+  deferredNames(): string[] {
+    return [...this.deferred]
+  }
+
+  visibleNames(): string[] {
+    return [...this.tools.keys()].filter((n) => !this.deferred.has(n))
+  }
+
+  /** Search deferred tools by name + description tokens (used by tool_search). */
+  searchDeferred(query: string, limit = 8): ToolDef[] {
+    const q = query.trim().toLowerCase()
+    if (!q) return []
+    const terms = q.split(/\s+/).filter(Boolean)
+    const scored: Array<{ tool: ToolDef; score: number }> = []
+    for (const name of this.deferred) {
+      const tool = this.tools.get(name)
+      if (!tool) continue
+      const hay = `${name} ${tool.description}`.toLowerCase()
+      let score = 0
+      for (const term of terms) {
+        if (name.toLowerCase() === term) score += 10
+        else if (name.toLowerCase().includes(term)) score += 6
+        if (tool.description.toLowerCase().includes(term)) score += 2
+        if (hay.includes(term)) score += 1
+      }
+      if (score > 0) scored.push({ tool, score })
+    }
+    scored.sort((a, b) => b.score - a.score || a.tool.name.localeCompare(b.tool.name))
+    return scored.slice(0, Math.min(Math.max(1, limit), 20)).map((s) => s.tool)
   }
 
   /**
@@ -72,13 +122,11 @@ export class ToolRegistry {
     return this.tools.has(name)
   }
 
-  /** Provider-facing schemas, in registration order (no execute functions). */
+  /** Provider-facing schemas, in registration order (deferred tools stay hidden). */
   list(): ToolSchema[] {
-    return [...this.tools.values()].map(({ name, description, parameters }) => ({
-      name,
-      description,
-      parameters,
-    }))
+    return [...this.tools.values()]
+      .filter((t) => !this.deferred.has(t.name))
+      .map(({ name, description, parameters }) => ({ name, description, parameters }))
   }
 
   names(): string[] {

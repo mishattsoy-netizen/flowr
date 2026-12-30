@@ -488,4 +488,52 @@ print('MULTILINE-OK')
     expect(props.background.type).toBe('boolean')
   })
 
+  it('uses the documented shell for single-line and multi-line commands', async () => {
+    const repo = makeRepo({ shell: { mode: 'auto' } })
+    const tool = createRunCommandTool({ repo })
+    expect(tool.description).toMatch(process.platform === 'win32' ? /powershell\.exe/i : /\/bin\/sh/)
+    expect(tool.description).not.toContain('(cmd on Windows')
+    const command =
+      process.platform === 'win32'
+        ? "$x = 'line-one'\n$y = 'line-two'\nWrite-Output \"$x|$y\""
+        : "x='line-one'\ny='line-two'\necho \"$x|$y\""
+    const res = JSON.parse(await run(tool, { command }, { vaultDir }))
+    expect(res.exit_code).toBe(0)
+    expect(String(res.stdout).trim()).toBe('line-one|line-two')
+  }, 15_000)
+
+  it('rejects bash/cmd && chaining on Windows with a clear PowerShell hint', async () => {
+    if (process.platform !== 'win32') return
+    const repo = makeRepo({ shell: { mode: 'auto' } })
+    const tool = createRunCommandTool({ repo })
+    const res = JSON.parse(await run(tool, { command: 'echo one && echo two' }, { vaultDir }))
+    expect(res.error).toContain("does not support '&&'")
+    expect(res.error).toContain("Use ';'")
+    // Quoted && inside a script argument is not chaining and must not be flagged.
+    const quoted = JSON.parse(
+      await run(tool, { command: node("process.stdout.write('a && b')") }, { vaultDir }),
+    )
+    expect(quoted.exit_code).toBe(0)
+    expect(quoted.stdout).toBe('a && b')
+  }, 15_000)
+
+  it('defaults workdir to the assigned Code project root and trusts it for this turn', async () => {
+    const project = await fs.mkdtemp(path.join(os.tmpdir(), 'flowr-code-project-'))
+    const repo = makeRepo({ shell: { mode: 'auto' } })
+    const tool = createRunCommandTool({ repo })
+    try {
+      const res = JSON.parse(
+        await run(
+          tool,
+          { command: node('process.stdout.write(process.cwd())') },
+          { vaultDir, workspaceRoot: project, extraRoots: [project] },
+        ),
+      )
+      expect(res.exit_code).toBe(0)
+      expect(res.stdout).toBe(await fs.realpath(project))
+    } finally {
+      await fs.rm(project, { recursive: true, force: true })
+    }
+  }, 15_000)
+
 })

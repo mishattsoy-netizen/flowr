@@ -227,6 +227,8 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
       chatId: turn.chatId,
       requestApproval: turn.context?.approved,
       approvalModeOverride: turn.context?.approvalMode,
+      ...(turn.context?.workspaceRoot ? { workspaceRoot: turn.context.workspaceRoot } : {}),
+      ...(turn.context?.extraRoots?.length ? { extraRoots: turn.context.extraRoots } : {}),
       emit,
     }
 
@@ -248,8 +250,17 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
       if (messages[0].content !== next) messages[0] = { role: 'system', content: next }
     }
 
-    const toolDefs = deps.tools.list()
-    const toolSchemas = toolDefs.length ? toolDefs : undefined
+    let toolDefs = deps.tools.list()
+    let toolSchemas = toolDefs.length ? toolDefs : undefined
+    /** Re-read visible schemas each hop so tool_describe can expose deferred tools mid-turn. */
+    const refreshToolSchemas = (): typeof toolSchemas => {
+      const next = deps.tools.list()
+      if (next.length !== toolDefs.length) {
+        toolDefs = next
+        toolSchemas = next.length ? next : undefined
+      }
+      return toolSchemas
+    }
 
     let messages: ChatMessage[] = [{ role: 'system', content: composeSystem() }]
     for (const h of turn.history ?? []) {
@@ -779,7 +790,7 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
           }
         }
       }
-      const toolsForCall = isFinalCall ? undefined : toolSchemas
+      const toolsForCall = isFinalCall ? undefined : refreshToolSchemas()
       hop++
       const { res, aborted: didAbort, hopText, leakedMarkup } = await callModel(toolsForCall)
       if (didAbort) {

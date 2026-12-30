@@ -110,6 +110,7 @@ describe('registerBuiltinTools', () => {
         'search_assets',
         'search_chats',
         'search_content',
+        'search_files',
         'set_split',
         'stop_process',
         'telegram_send',
@@ -135,7 +136,7 @@ describe('registerBuiltinTools', () => {
         'write_file',
       ].sort(),
     )
-    expect(builtinTools({ repo })).toHaveLength(88)
+    expect(builtinTools({ repo })).toHaveLength(89)
     // every registered tool exposes a provider-safe schema
     for (const schema of reg.list()) {
       expect(schema.name).toMatch(/^[a-zA-Z0-9_-]+$/)
@@ -179,6 +180,7 @@ describe('registerBuiltinTools', () => {
       'search_assets',
       'search_chats',
       'search_content',
+      'search_files',
       'vault_audit',
       'vault_inspect',
       'vault_list',

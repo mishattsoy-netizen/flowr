@@ -7,6 +7,8 @@ import { KNOWN_KEY_NAMES } from '@/lib/vault/env'
 import { defaultRoots } from '@/lib/files/access'
 import { trackProcess, untrackProcess } from '../processRegistry'
 import { listJobs, startBackgroundJob, stopJob } from '../jobs'
+import { spawnShellChild, shellKind } from '../shell/spawn'
+import { shellIdentity } from '../shell/spawn'
 import type { VaultRepo } from '@/lib/vault/repo'
 import {
   classifyCommand,
@@ -96,26 +98,8 @@ export function runShellCommand(opts: {
     let child: ReturnType<typeof spawn>
     try {
       const env = sanitizedEnv(opts.env ?? process.env)
-      // On Windows cmd.exe silently does nothing for multi-line double-quoted commands (e.g.
-      // `python -c "..."` scripts) while exiting 0. Route multi-line commands through PowerShell,
-      // which preserves newlines inside quoted arguments.
-            if (isWin && (opts.command.includes('\n') || opts.command.includes('\r'))) {
-        child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', opts.command], {
-          cwd: opts.cwd,
-          env,
-          stdio: ['ignore', 'pipe', 'pipe'],
-          windowsHide: true,
-        })
-      } else {
-        // shell: true runs `cmd /c` on Windows and `/bin/sh -c` elsewhere with correct quoting.
-        child = spawn(opts.command, {
-          shell: true,
-          cwd: opts.cwd,
-          env,
-          stdio: ['ignore', 'pipe', 'pipe'],
-          windowsHide: true,
-        })
-      }
+      // One deterministic shell per OS: PowerShell on Windows, /bin/sh on POSIX (see shell/spawn.ts).
+      child = spawnShellChild(opts.command, { cwd: opts.cwd, env })
     } catch (e) {
       resolve({ exit_code: null, stdout: '', stderr: '', truncated: false, error: e instanceof Error ? e.message : String(e) })
       return
@@ -207,6 +191,24 @@ export function runShellCommand(opts: {
   })
 }
 
+/** True when a command uses unquoted bash/cmd chaining that Windows PowerShell 5.1 rejects. */
+function hasUnquotedPowerShellChain(command: string): boolean {
+  let quote: '"' | "'" | null = null
+  for (let i = 0; i < command.length; i++) {
+    const ch = command[i]
+    if (quote) {
+      if (ch === quote) quote = null
+      continue
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch
+      continue
+    }
+    if ((ch === '&' && command[i + 1] === '&') || (ch === '|' && command[i + 1] === '|')) return true
+  }
+  return false
+}
+
 interface AuditEntry {
   time: string
   command: string
@@ -253,11 +255,13 @@ async function resolveAllowedWorkdir(
   vaultDir: string,
   workdir: string | undefined,
   extraRoots: string[],
+  defaultDir?: string,
 ): Promise<{ ok: true; dir: string } | { ok: false; error: string }> {
   const w = typeof workdir === 'string' ? workdir.trim() : ''
   if (w.includes('\0')) return { ok: false, error: 'Invalid workdir.' }
   const vaultRoot = path.resolve(vaultDir)
-  const candidate = !w || w === '.' ? vaultRoot : path.isAbsolute(w) ? path.resolve(w) : path.resolve(vaultRoot, w)
+  const baseDir = defaultDir ? path.resolve(defaultDir) : vaultRoot
+  const candidate = !w || w === '.' ? baseDir : path.isAbsolute(w) ? path.resolve(w) : path.resolve(baseDir, w)
   const insideMessage = 'workdir must be inside the vault or an allowed folder.'
 
   // Allowed roots: vault + home (defaultRoots) + configured files.roots, realpath'd when they exist.
@@ -348,6 +352,17 @@ async function runPolicyGate(
     }
   }
 
+  if (shellKind() === 'powershell' && hasUnquotedPowerShellChain(command)) {
+    return {
+      ok: false,
+      output: JSON.stringify({
+        error:
+          "PowerShell (powershell.exe) does not support '&&' or '||'. Use ';' to chain commands (e.g. `npm test; npm run build`) or call run_command separately. Do not use cmd/bash chaining idioms.",
+        shell: 'powershell',
+        syntax: true,
+      }),
+    }
+  }
   // Interactive pages are not implemented yet; don't let the model write an unsupported
   // *.page.html and then tell the user it created a working page.
   if (/\.page\.html\b/i.test(command)) {
@@ -365,16 +380,28 @@ async function runPolicyGate(
   const basePolicy: ShellPolicy = shellPolicyFromConfig(cfg.shell)
   // Per-chat override (5m.8d): only the mode changes; allow/deny lists and timeout stay from flowr.yaml.
   const policy: ShellPolicy = ctx.approvalModeOverride ? { ...basePolicy, mode: ctx.approvalModeOverride } : basePolicy
+  const extraRoots = [
+    ...(Array.isArray(cfg.files?.roots) ? cfg.files.roots : []),
+    ...(ctx.extraRoots ?? []),
+  ]
+  const work = await resolveAllowedWorkdir(
+    vaultDir,
+    typeof args.workdir === 'string' ? args.workdir : undefined,
+    extraRoots,
+    ctx.workspaceRoot,
+  )
+  if (!work.ok) return { ok: false, output: JSON.stringify({ error: work.error }) }
   // Safety: shell deletion/move inside the vault goes through delete_vault_items so the user
-  // confirms in chat. Skipped in `off` mode (no approval restrictions at all).
-  if (policy.mode !== 'off') {
+  // confirms in chat. Skipped in `off` mode and when a Code session works in its assigned project
+  // folder outside the vault (project files are normal code work, not vault content).
+  if (policy.mode !== 'off' && isInsideDir(path.resolve(vaultDir), work.dir)) {
     const mutationReason = vaultMutationCommandReason(command)
     if (mutationReason) {
       await appendShellLog(vaultDir, {
         time: new Date().toISOString(),
         command,
         description,
-        cwd: vaultDir,
+        cwd: work.dir,
         exit: null,
         decision: 'deny',
         decision_source: 'vault delete guard',
@@ -388,11 +415,9 @@ async function runPolicyGate(
       }
     }
   }
-  const extraRoots = Array.isArray(cfg.files?.roots) ? cfg.files.roots : []
-  const work = await resolveAllowedWorkdir(vaultDir, typeof args.workdir === 'string' ? args.workdir : undefined, extraRoots)
-  if (!work.ok) return { ok: false, output: JSON.stringify({ error: work.error }) }
 
-  const cls = classifyCommand(command, policy, vaultDir)
+  const trustedRoots = [ctx.workspaceRoot, ...(ctx.extraRoots ?? [])].filter((r): r is string => typeof r === 'string' && r.trim().length > 0)
+  const cls = classifyCommand(command, policy, vaultDir, trustedRoots)
   if (cls.decision === 'deny') {
     await appendShellLog(vaultDir, {
       time: new Date().toISOString(),
@@ -464,7 +489,11 @@ export function createRunCommandTool(deps: RunCommandDeps): ToolDef {
   return {
     name: 'run_command',
     description:
-      'Run a shell command on the user\'s computer inside the vault folder (cmd on Windows, /bin/sh elsewhere). Use it for coding, git, tests and inspecting files with real tools — NOT for vault content or assets: to list/read/verify notes, tasks, chats or memories use list_content/search_content/read_content/list_tasks/list_chats; to check or copy files under assets/ use list_vault_assets/copy_asset. Always pass a non-interactive command (stdin is closed; interactive prompts time out and are killed). workdir is relative to the vault root (or absolute) and must stay inside the vault, your home folder or another allowed folder. For long-running commands (dev servers, watchers, downloads) pass background: true — the tool returns immediately with a job id, pid and log file; check it with list_processes, stop it with stop_process, and do NOT wait for it. REQUIRED: pass a `description` — one plain-language sentence for a non-programmer explaining what this command does and why; it is shown to the user before approval and in the step list (never put the raw command or jargon in it). Commands may require the user\'s approval based on their shell policy; a denial returns an error — do not retry the same denied command, tell the user it was denied.',
+      `Run a shell command on the user's computer through one deterministic shell: ${shellIdentity()}. ` +
+      (shellKind() === 'powershell'
+        ? 'Use PowerShell syntax for every command (single- or multi-line): `;` to chain, `$LASTEXITCODE`, `$env:NAME`; cmd/bash idioms like `&&`, `||`, `2>nul`, `dir /b` fail. '
+        : 'Use POSIX sh syntax (`;`, `&&`, `$VAR`, newlines). ') +
+      'Use it for coding, git, tests, builds and processes — prefer read_file/search_files/edit_file/write_file/list_files for reading, searching and editing files, and never use it to inspect vault content/assets (use the vault tools). Default workdir is the project root in Code sessions (otherwise the vault root). Always pass a non-interactive command (stdin is closed; interactive prompts time out and are killed). workdir is relative to the default directory (or absolute) and must stay inside the vault, the assigned project root, your home folder or another allowed folder. For long-running commands (dev servers, watchers, downloads) pass background: true — the tool returns immediately with a job id, pid and log file; check it with list_processes, stop it with stop_process, and do NOT wait for it. REQUIRED: pass a `description` — one plain-language sentence for a non-programmer explaining what this command does and why; it is shown to the user before approval and in the step list (never put the raw command or jargon in it). Commands may require the user\'s approval based on their shell policy; a denial returns an error — do not retry the same denied command, tell the user it was denied.',
     parameters: {
       type: 'object',
       properties: {
@@ -477,7 +506,7 @@ export function createRunCommandTool(deps: RunCommandDeps): ToolDef {
         workdir: {
           type: 'string',
           description:
-            'Optional working directory. Relative paths resolve against the vault root; the folder must be inside the vault, your home folder or another allowed folder.',
+            'Optional working directory. Relative paths resolve against the project root in Code sessions (otherwise the vault root); the folder must be inside the vault, the assigned project root, your home folder or another allowed folder.',
         },
         timeout_s: {
           type: 'number',

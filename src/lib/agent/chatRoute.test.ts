@@ -363,7 +363,13 @@ describe('chat route — plain answers and transcripts', () => {
       { text: 'Ran it.' },
     ])
     const { chat } = handlers(m.client, { contextWindow: 32000 })
-    const res = await chat(postJson('http://localhost/api/ai/chat', { prompt: 'run the echo marker', approvalMode: 'auto' }))
+    const res = await chat(
+      postJson('http://localhost/api/ai/chat', {
+        prompt: 'run the echo marker',
+        approvalMode: 'auto',
+        sessionMode: 'code',
+      }),
+    )
     const { frames, done } = await readSse(res)
     expect(done).toBe(true)
     expect(frames.some((f) => f.type === 'approval_request')).toBe(false)
@@ -422,13 +428,21 @@ describe('chat route — plain answers and transcripts', () => {
     expect(chatFile).toContain('title: Hi there')
     expect(chatFile).toContain('## User\n\nHi there')
     expect(chatFile).toContain('## Flowr\n\nHello world')
-    // the model got the full system prompt with the 15 built-in tools offered
-    expect(m.snapshots[0][0].role).toBe('system')
-    expect(m.snapshots[0][0].content).toContain('You are Flowr')
+    // Chat mode exposes the compact vault/visual core plus the deferred catalog bridge — never the shell.
     expect(m.toolLists[0]).toEqual(
-      expect.arrayContaining(['create_task', 'read_content', 'brain_context', 'web_search', 'web_extract']),
+      expect.arrayContaining([
+        'read_content',
+        'create_content',
+        'render_widget',
+        'create_page',
+        'web_search',
+        'web_extract',
+        'tool_search',
+        'tool_describe',
+      ]),
     )
-    expect(m.toolLists[0]).toHaveLength(90)
+    expect(m.toolLists[0]).toHaveLength(20)
+    expect(m.toolLists[0]).not.toContain('run_command')
   })
 
   it('emits narration frames for tool-hop text and persists only the final answer', async () => {
@@ -605,7 +619,7 @@ describe('chat route — plain answers and transcripts', () => {
     const { chat } = handlers(m.client, { retryDelaysMs: [1, 1], contextWindow: 32000 })
     const res = await chat(postJson('http://localhost/api/ai/chat', { prompt: 'go', maxHops: 2, isTempChat: true }))
     const { frames } = await readSse(res)
-    expect(m.toolLists[0]).toHaveLength(90)
+    expect(m.toolLists[0]).toHaveLength(20)
     expect(m.toolLists[1]).toBeNull()
     expect(frames.at(-1)).toMatchObject({ type: 'done', final: 'Final without tools', steps: 2 })
   })
@@ -1428,5 +1442,138 @@ describe('active turn recovery endpoint', () => {
     const data2 = (await res2.json()) as { live: { status: string | null } }
     expect(data2.live.status).toBe('Running the Hermes command')
     sessions.remove(session)
+  })
+})
+
+describe('chat route — real session modes, workspace and deferred tools', () => {
+  it('Code mode gets the coding toolset + workspace snapshot, and its mode stays locked', async () => {
+    const project = await fs.mkdtemp(path.join(os.tmpdir(), 'flowr-code-chat-'))
+    await fs.writeFile(path.join(project, 'package.json'), JSON.stringify({ scripts: { test: 'vitest run' } }))
+    await fs.writeFile(path.join(project, 'README.md'), '# Demo project\n')
+    try {
+      const m = scriptedModel([{ text: 'Workspace inspected.' }])
+      const { chat } = handlers(m.client)
+      await readSse(
+        await chat(
+          postJson('http://localhost/api/ai/chat', {
+            prompt: 'inspect this project',
+            sessionMode: 'code',
+            projectRoot: project,
+            projectName: 'Demo',
+          }),
+        ),
+      )
+      expect(m.toolLists[0]).toEqual(
+        expect.arrayContaining(['read_file', 'search_files', 'edit_file', 'run_command', 'update_plan', 'tool_search', 'tool_describe']),
+      )
+      expect(m.toolLists[0]).not.toContain('render_widget')
+      expect(m.toolLists[0]).not.toContain('design_tokens')
+      expect((m.toolLists[0] ?? []).length).toBeLessThanOrEqual(18)
+      const sys = m.snapshots[0][0].content
+      expect(sys).toContain('You are Flowr in Code mode')
+      expect(sys).toContain('## Workspace snapshot')
+      expect(sys).toContain(path.resolve(project))
+      expect(sys).toMatch(/Shell: (Windows PowerShell|POSIX sh)/)
+      expect(sys).not.toContain('## Interactive pages & widgets')
+
+      const chats = await repo.listChats()
+      expect(chats[0].session_mode).toBe('code')
+      expect(chats[0].project_root).toBe(path.resolve(project))
+
+      // Second turn tries to switch back to Chat + another root: the stored mode/root wins.
+      const m2 = scriptedModel([{ text: 'Still code.' }])
+      const h2 = handlers(m2.client)
+      await readSse(
+        await h2.chat(
+          postJson('http://localhost/api/ai/chat', {
+            prompt: 'again',
+            chatId: chats[0].id,
+            sessionMode: 'chat',
+            projectRoot: path.join(project, 'other'),
+          }),
+        ),
+      )
+      expect(m2.toolLists[0]).toContain('read_file')
+      expect(m2.toolLists[0]).not.toContain('render_widget')
+      expect(m2.snapshots[0][0].content).toContain('You are Flowr in Code mode')
+      expect(m2.snapshots[0][0].content).toContain(path.resolve(project))
+      expect(m2.snapshots[0][0].content).not.toContain(path.join(project, 'other'))
+    } finally {
+      await fs.rm(project, { recursive: true, force: true })
+    }
+  })
+
+  it('Chat mode stays Chat even when the request asks for Code', async () => {
+    const m = scriptedModel([{ text: 'Hello.' }])
+    const { chat } = handlers(m.client)
+    await readSse(await chat(postJson('http://localhost/api/ai/chat', { prompt: 'hi' })))
+    const chats = await repo.listChats()
+    expect(chats[0].session_mode).toBe('chat')
+
+    const m2 = scriptedModel([{ text: 'Still chat.' }])
+    const h2 = handlers(m2.client, { contextWindow: 32000 })
+    await readSse(
+      await h2.chat(
+        postJson('http://localhost/api/ai/chat', {
+          prompt: 'try code',
+          chatId: chats[0].id,
+          sessionMode: 'code',
+          projectRoot: vaultDir,
+        }),
+      ),
+    )
+    expect(m2.toolLists[0]).toHaveLength(20)
+    expect(m2.toolLists[0]).not.toContain('run_command')
+    expect(m2.toolLists[0]).toContain('render_widget')
+    expect(m2.snapshots[0][0].content.startsWith('You are Flowr')).toBe(true)
+    expect(m2.snapshots[0][0].content).not.toContain('## Workspace snapshot')
+  })
+
+  it('loads a deferred schema on demand via tool_search then tool_describe and calls it next hop', async () => {
+    const m = scriptedModel([
+      { toolCalls: [toolCall('s1', 'tool_search', { query: 'task' })] },
+      { toolCalls: [toolCall('d1', 'tool_describe', { names: ['list_tasks'] })] },
+      { toolCalls: [toolCall('t1', 'list_tasks', {})] },
+      { text: 'Done.' },
+    ])
+    const { chat } = handlers(m.client)
+    const { frames, done } = await readSse(
+      await chat(postJson('http://localhost/api/ai/chat', { prompt: 'what tasks?', isTempChat: true })),
+    )
+    expect(done).toBe(true)
+    expect(m.toolLists[0]).not.toContain('list_tasks')
+    expect(m.toolLists[1]).not.toContain('list_tasks')
+    expect(m.toolLists[2]).toContain('list_tasks')
+    const results = frames.filter((f) => f.type === 'tool_result') as Array<{ name?: string; ok?: boolean }>
+    expect(results.some((f) => f.name === 'tool_search' && f.ok)).toBe(true)
+    expect(results.some((f) => f.name === 'tool_describe' && f.ok)).toBe(true)
+    expect(results.some((f) => f.name === 'list_tasks' && f.ok)).toBe(true)
+  })
+
+  it('Code mode edits a relative project file without an outside-vault approval card', async () => {
+    const project = await fs.mkdtemp(path.join(os.tmpdir(), 'flowr-code-write-'))
+    try {
+      const m = scriptedModel([
+        { toolCalls: [toolCall('w1', 'write_file', { path: 'notes/hello.txt', content: 'hello project\n' })] },
+        { text: 'Wrote it.' },
+      ])
+      const { chat } = handlers(m.client, { contextWindow: 32000 })
+      const { frames } = await readSse(
+        await chat(
+          postJson('http://localhost/api/ai/chat', {
+            prompt: 'write a file',
+            sessionMode: 'code',
+            projectRoot: project,
+            approvalMode: 'auto',
+          }),
+        ),
+      )
+      expect(frames.some((f) => f.type === 'approval_request')).toBe(false)
+      const result = frames.find((f) => f.type === 'tool_result') as { name?: string; ok?: boolean } | undefined
+      expect(result).toMatchObject({ name: 'write_file', ok: true })
+      expect(await fs.readFile(path.join(project, 'notes', 'hello.txt'), 'utf8')).toBe('hello project\n')
+    } finally {
+      await fs.rm(project, { recursive: true, force: true })
+    }
   })
 })

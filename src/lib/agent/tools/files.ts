@@ -7,6 +7,7 @@ import {
   NON_TEXT_KINDS,
   classifyFile,
   displayPath,
+  isInsideRoot,
   readTextFile,
   resolveDirTarget,
   resolveFileTarget,
@@ -84,14 +85,42 @@ function notTextError(display: string, kind: FileKind): string {
   )
 }
 
-async function allowedRoots(repo: Pick<VaultRepo, 'getConfig'>, vaultDir: string): Promise<string[]> {
+/** Cap secret files from the agent file tools (project roots must never leak keys). */
+function secretPathReason(display: string): string | null {
+  const base = path.basename(display).toLowerCase()
+  if (base === '.env' || (base.startsWith('.env.') && !/\.(example|sample|template)$/.test(base))) {
+    return 'a secret/environment file'
+  }
+  if (/\.(pem|key|p12|pfx)$/.test(base) || /^id_(rsa|ed25519|ecdsa)/.test(base) || base === '.npmrc' || base === '.netrc') {
+    return 'a secret/key file'
+  }
+  return null
+}
+
+async function allowedRoots(repo: Pick<VaultRepo, 'getConfig'>, vaultDir: string, extraRoots: string[] = []): Promise<string[]> {
   let extra: string[] = []
   try {
     extra = (await repo.getConfig()).files?.roots ?? []
   } catch {
     extra = []
   }
-  return rootsFromConfig(vaultDir, extra)
+  return rootsFromConfig(vaultDir, [...extra, ...extraRoots])
+}
+
+/** Relative file paths resolve against the project root in Code sessions, otherwise the vault. */
+function fileBaseDir(ctx: ToolContext, vaultDir: string): string | undefined {
+  return ctx.workspaceRoot && ctx.workspaceRoot !== vaultDir ? ctx.workspaceRoot : undefined
+}
+
+/** The assigned Code project root is trusted for this turn — no per-file outside-vault approval card. */
+function isTrustedWorkspacePath(ctx: ToolContext, abs: string): boolean {
+  const trusted = [ctx.workspaceRoot, ...(ctx.extraRoots ?? [])].filter((r): r is string => typeof r === 'string' && r.trim().length > 0)
+  if (!trusted.length) return false
+  try {
+    return isInsideRoot(trusted, abs)
+  } catch {
+    return false
+  }
 }
 
 /** Ask the user before writing/editing a file outside the vault. Returns true only on an explicit allow. */
@@ -154,11 +183,13 @@ export function createFileTools(deps: FileToolsDeps): ToolDef[] {
         const vt = await resolveVaultTarget(ctx, args, deps.repo, 'read_file')
         if (!vt.ok) return errorResult(vt.error)
         const vaultDir = vt.dir
-        const roots = await allowedRoots(vt.repo, vaultDir)
-        const res = resolveFileTarget(vaultDir, raw, { roots })
+        const roots = await allowedRoots(vt.repo, vaultDir, ctx.extraRoots)
+        const res = resolveFileTarget(vaultDir, raw, { roots, baseDir: fileBaseDir(ctx, vaultDir) })
         if (!res.ok) return errorResult(res.error)
         const file = res.file
         const display = displayPath(file)
+        const secret = secretPathReason(display)
+        if (secret) return errorResult(`${display} is ${secret} — Flowr's file tools never read secret files.`)
         const kind = classifyFile(file.abs)
         if (isNonTextKind(kind)) return notTextError(display, kind)
 
@@ -215,10 +246,12 @@ export function createFileTools(deps: FileToolsDeps): ToolDef[] {
         const vt = await resolveVaultTarget(ctx, args, deps.repo, 'write_file')
         if (!vt.ok) return errorResult(vt.error)
         const vaultDir = vt.dir
-        const roots = await allowedRoots(vt.repo, vaultDir)
-        const target = resolveWriteTarget(vaultDir, raw, { roots })
+        const roots = await allowedRoots(vt.repo, vaultDir, ctx.extraRoots)
+        const target = resolveWriteTarget(vaultDir, raw, { roots, baseDir: fileBaseDir(ctx, vaultDir) })
         if (!target.ok) return errorResult(target.error)
         const display = target.inVault && target.rel ? target.rel : target.abs
+        const secret = secretPathReason(display)
+        if (secret) return errorResult(`${display} is ${secret} — Flowr's file tools never write secret files.`)
         if (target.inVault && target.rel) {
           const managed = flowrManagedReason(target.rel)
           if (managed) return managedWriteError(display, managed)
@@ -233,7 +266,7 @@ export function createFileTools(deps: FileToolsDeps): ToolDef[] {
           }
         }
 
-        if (!target.inVault) {
+        if (!target.inVault && !isTrustedWorkspacePath(ctx, target.abs)) {
           const ok = await approveOutsideVault(ctx, {
             display: target.abs,
             prefix: 'write_file',
@@ -305,11 +338,13 @@ export function createFileTools(deps: FileToolsDeps): ToolDef[] {
         const vt = await resolveVaultTarget(ctx, args, deps.repo, 'edit_file')
         if (!vt.ok) return errorResult(vt.error)
         const vaultDir = vt.dir
-        const roots = await allowedRoots(vt.repo, vaultDir)
-        const res = resolveFileTarget(vaultDir, raw, { roots })
+        const roots = await allowedRoots(vt.repo, vaultDir, ctx.extraRoots)
+        const res = resolveFileTarget(vaultDir, raw, { roots, baseDir: fileBaseDir(ctx, vaultDir) })
         if (!res.ok) return errorResult(res.error)
         const file = res.file
         const display = displayPath(file)
+        const secret = secretPathReason(display)
+        if (secret) return errorResult(`${display} is ${secret} — Flowr's file tools never edit secret files.`)
         if (file.inVault && file.rel) {
           const managed = flowrManagedReason(file.rel)
           if (managed) return managedWriteError(display, managed)
@@ -348,7 +383,7 @@ export function createFileTools(deps: FileToolsDeps): ToolDef[] {
           )
         }
 
-        if (!file.inVault) {
+        if (!file.inVault && !isTrustedWorkspacePath(ctx, file.abs)) {
           const ok = await approveOutsideVault(ctx, {
             display: file.abs,
             prefix: 'edit_file',
@@ -390,8 +425,8 @@ export function createFileTools(deps: FileToolsDeps): ToolDef[] {
         if (!vt.ok) return errorResult(vt.error)
         const vaultDir = vt.dir
         const rawPath = str(args, 'path')
-        const roots = await allowedRoots(vt.repo, vaultDir)
-        const dirRes = resolveDirTarget(vaultDir, rawPath, { roots })
+        const roots = await allowedRoots(vt.repo, vaultDir, ctx.extraRoots)
+        const dirRes = resolveDirTarget(vaultDir, rawPath, { roots, baseDir: fileBaseDir(ctx, vaultDir) })
         if (!dirRes.ok) return errorResult(dirRes.error)
         const dir = dirRes.dir
         const display = dir.inVault ? dir.rel || '.' : dir.abs
@@ -425,6 +460,119 @@ export function createFileTools(deps: FileToolsDeps): ToolDef[] {
         const lines = [...shown]
         if (files.length > shown.length) lines.push(`… ${files.length - shown.length} more not shown`)
         return lines.join('\n')
+      },
+    },
+    {
+      name: 'search_files',
+      description:
+        'Search file names and text contents under a folder for a regular expression (case-insensitive). `pattern` is a JavaScript regex (e.g. "runTurn\\\\(", "TODO|FIXME", "functionName"). `path` is relative to the project root in Code sessions (otherwise the vault root) or absolute inside an allowed folder; omitted searches the whole base folder. Skips .git, .flowr, node_modules, binary/large files and secret files (.env, keys). Use this instead of run_command grep/findstr/Select-String when searching code or documents. Returns matching paths with line numbers and short snippets, capped at 50 results.',
+      parameters: {
+        type: 'object',
+        required: ['pattern'],
+        additionalProperties: false,
+        properties: {
+          pattern: { type: 'string', description: 'JavaScript regular expression to search for (case-insensitive).' },
+          path: { type: 'string', description: 'Optional folder to search: relative to the project root (Code) or vault root, or absolute under an allowed root.' },
+          max_results: { type: 'number', description: 'Optional maximum matches (1–50, default 30).' },
+          vault: VAULT_TARGET_PROPERTY,
+        },
+      },
+      capability: 'app',
+      parallelSafe: true,
+      async execute(args, ctx) {
+        const pattern = str(args, 'pattern')
+        if (!pattern) return errorResult('pattern is required.')
+        let re: RegExp
+        try {
+          re = new RegExp(pattern, 'i')
+        } catch (e) {
+          return errorResult(`Invalid pattern: ${e instanceof Error ? e.message : String(e)}`)
+        }
+        const vt = await resolveVaultTarget(ctx, args, deps.repo, 'search_files')
+        if (!vt.ok) return errorResult(vt.error)
+        const vaultDir = vt.dir
+        const roots = await allowedRoots(vt.repo, vaultDir, ctx.extraRoots)
+        const rawPath = str(args, 'path')
+        const baseDir = vt.dir === ctx.vaultDir ? fileBaseDir(ctx, vaultDir) : undefined
+        const dirRes = resolveDirTarget(vaultDir, rawPath, { roots, baseDir })
+        if (!dirRes.ok) return errorResult(dirRes.error)
+        const dir = dirRes.dir
+        const display = dir.inVault ? dir.rel || '.' : dir.abs
+        const rawMax = typeof args.max_results === 'number' && Number.isFinite(args.max_results) ? Math.trunc(args.max_results) : 30
+        const maxResults = Math.min(50, Math.max(1, rawMax))
+        const MAX_FILE_BYTES = 1024 * 1024
+        const MAX_FILES_SCANNED = 3000
+        const MAX_DEPTH = 8
+        const hits: string[] = []
+        let truncated = false
+        let filesScanned = 0
+        const walk = (absDir: string, prefix: string, depth: number): void => {
+          if (truncated || depth > MAX_DEPTH) return
+          let entries: fs.Dirent[]
+          try {
+            entries = fs.readdirSync(absDir, { withFileTypes: true })
+          } catch {
+            return
+          }
+          entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+          for (const e of entries) {
+            if (truncated || hits.length >= maxResults) {
+              truncated = true
+              return
+            }
+            if (LIST_SKIP.has(e.name) || secretPathReason(e.name)) continue
+            const rel = prefix ? `${prefix}/${e.name}` : e.name
+            const abs = path.join(absDir, e.name)
+            if (e.isDirectory()) {
+              walk(abs, rel, depth + 1)
+              continue
+            }
+            if (!e.isFile()) continue
+            filesScanned += 1
+            if (filesScanned > MAX_FILES_SCANNED) {
+              truncated = true
+              return
+            }
+            if (re.test(rel)) {
+              hits.push(`${rel} (file name match)`)
+              if (hits.length >= maxResults) {
+                truncated = true
+                return
+              }
+            }
+            let stat: fs.Stats
+            try {
+              stat = fs.statSync(abs)
+            } catch {
+              continue
+            }
+            if (!stat.isFile() || stat.size === 0 || stat.size > MAX_FILE_BYTES) continue
+            let body: string
+            try {
+              body = fs.readFileSync(abs, 'utf8')
+            } catch {
+              continue
+            }
+            if (body.includes('\u0000')) continue
+            const lines = body.split(/\r?\n/)
+            for (let i = 0; i < lines.length; i++) {
+              const line = lines[i]
+              if (!line || line.length > 4000) continue
+              re.lastIndex = 0
+              if (!re.test(line)) continue
+              const snippet = line.trim().slice(0, 240)
+              hits.push(`${rel}:${i + 1}: ${snippet}`)
+              if (hits.length >= maxResults) {
+                truncated = true
+                return
+              }
+            }
+          }
+        }
+        walk(dir.abs, '', 0)
+        if (!hits.length) return `No matches for /${pattern}/ in ${display}.`
+        const tail = truncated ? `\n… stopped at ${maxResults} results` : ''
+        return `Matches for /${pattern}/ in ${display} (${hits.length}):\n${hits.join('\n')}${tail}`
       },
     },
   ]

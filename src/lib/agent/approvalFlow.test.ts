@@ -79,7 +79,7 @@ async function runTurn(opts: {
   const req = new Request('http://localhost/api/ai/chat', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ prompt: 'run it', ...opts.body }),
+    body: JSON.stringify({ prompt: 'run it', sessionMode: 'code', ...opts.body }),
     signal: ctrl.signal,
   })
   const res = await chat(req)

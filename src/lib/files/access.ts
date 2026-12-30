@@ -100,11 +100,11 @@ export type ResolveResult = { ok: true; file: ResolvedFile } | { ok: false; erro
 export function resolveFileTarget(
   vaultDir: string,
   rawPath: string,
-  opts: { roots?: string[] } = {},
+  opts: { roots?: string[]; baseDir?: string } = {},
 ): ResolveResult {
   const raw = (rawPath ?? '').trim().replace(/^["']|["']$/g, '')
   if (!raw) return { ok: false, error: 'path is required' }
-  const candidate = path.isAbsolute(raw) ? raw : path.join(vaultDir, raw)
+  const candidate = path.isAbsolute(raw) ? raw : path.join(opts.baseDir ?? vaultDir, raw)
   let abs: string
   try {
     abs = fs.realpathSync(candidate)
@@ -230,12 +230,12 @@ const PROTECTED_SEGMENTS = new Set(['.git', '.flowr'])
 export function resolveWriteTarget(
   vaultDir: string,
   rawPath: string,
-  opts: { roots?: string[] } = {},
+  opts: { roots?: string[]; baseDir?: string } = {},
 ): ResolveWriteResult {
   const raw = (rawPath ?? '').trim().replace(/^["']|["']$/g, '')
   if (!raw) return { ok: false, error: 'path is required' }
   if (raw.includes('\0')) return { ok: false, error: 'Path contains invalid characters.' }
-  const candidate = path.isAbsolute(raw) ? raw : path.join(vaultDir, raw)
+  const candidate = path.isAbsolute(raw) ? raw : path.join(opts.baseDir ?? vaultDir, raw)
   let cur = path.resolve(candidate)
   const rest: string[] = []
   while (!fs.existsSync(cur)) {
@@ -291,10 +291,11 @@ export type ResolveDirResult = { ok: true; dir: ResolvedDir } | { ok: false; err
 export function resolveDirTarget(
   vaultDir: string,
   rawPath: string | undefined,
-  opts: { roots?: string[] } = {},
+  opts: { roots?: string[]; baseDir?: string } = {},
 ): ResolveDirResult {
   const raw = (rawPath ?? '').trim().replace(/^["']|["']$/g, '')
-  const candidate = raw ? (path.isAbsolute(raw) ? raw : path.join(vaultDir, raw)) : vaultDir
+  const base = opts.baseDir ?? vaultDir
+  const candidate = raw ? (path.isAbsolute(raw) ? raw : path.join(base, raw)) : base
   let abs: string
   let stat: fs.Stats
   try {

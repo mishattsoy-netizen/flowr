@@ -348,6 +348,8 @@ export const FlowrConfig = z
         history_messages: z.number().default(30),
         /** Share of the context window where auto-compression kicks in (0.7–0.95). */
         auto_compress_at: z.number().min(0.7).max(0.95).default(0.9),
+        /** Optional default Code-mode project root used when a new Code chat has no folder picked yet. */
+        project_root: z.string().max(1000).optional(),
       })
       .default({
         preset: 'default',

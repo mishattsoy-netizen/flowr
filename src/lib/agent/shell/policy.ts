@@ -347,15 +347,17 @@ export function vaultMutationCommandReason(command: string): string | null {
   return null
 }
 
-/** Heuristic: does this segment write to an absolute path outside the vault? */
-function writesOutsideVault(segment: string, vaultDir?: string): boolean {
-  const vault = vaultDir ? path.resolve(vaultDir).toLowerCase() : null
+/** Heuristic: does this segment write to an absolute path outside the vault/trusted roots? */
+function writesOutsideVault(segment: string, vaultDir?: string, trustedRoots: string[] = []): boolean {
+  const roots = [vaultDir, ...trustedRoots]
+    .filter((r): r is string => typeof r === 'string' && r.trim().length > 0)
+    .map((r) => path.resolve(r).toLowerCase())
   const isAbs = (p: string) => /^(?:\/|[a-zA-Z]:[\\/]|~[\\/]?)/.test(p)
   const outside = (p: string) => {
     if (!isAbs(p)) return false
-    if (!vault) return true
+    if (!roots.length) return true
     const abs = p.startsWith('~') ? p : path.resolve(p).toLowerCase()
-    return !(abs === vault || abs.startsWith(vault + path.sep))
+    return !roots.some((root) => abs === root || abs.startsWith(root + path.sep))
   }
   // redirections: > /etc/x, >> C:\Windows\x (ignore >/dev/null, 2>&1)
   for (const m of segment.matchAll(/(?:^|\s)\d?>>?\s*([^\s|&;]+)/g)) {
@@ -390,7 +392,12 @@ function writesOutsideVault(segment: string, vaultDir?: string): boolean {
  * Classify one command against the policy. Every segment (including command substitutions)
  * is evaluated: HARD anywhere → deny, ASK-list anywhere → ask, then mode rules apply.
  */
-export function classifyCommand(command: string, policy: ShellPolicy, vaultDir?: string): ShellClassification {
+export function classifyCommand(
+  command: string,
+  policy: ShellPolicy,
+  vaultDir?: string,
+  trustedRoots: string[] = [],
+): ShellClassification {
   const cmd = norm(command)
   const prefix = commandPrefix(cmd)
   if (!cmd) return { decision: 'deny', reason: 'Empty command.', prefix, tier: 'hard' }
@@ -419,9 +426,9 @@ export function classifyCommand(command: string, policy: ShellPolicy, vaultDir?:
   const ask = firstMatch(ASK_RULES, segments)
   if (ask) return { decision: 'ask', reason: `Needs approval (${ask.label}).`, prefix, tier: 'ask' }
 
-  // 4) writes outside the vault → ask in auto / allowlist (ask mode asks anyway).
+  // 4) writes outside the vault (and Code project roots) → ask in auto / allowlist (ask mode asks anyway).
   for (const seg of segments) {
-    if (writesOutsideVault(seg, vaultDir)) {
+    if (writesOutsideVault(seg, vaultDir, trustedRoots)) {
       return { decision: 'ask', reason: 'Writes outside the vault — approval needed.', prefix, tier: 'ask' }
     }
   }

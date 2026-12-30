@@ -50,11 +50,12 @@ afterEach(() => {
 })
 
 describe('tool metadata', () => {
-  it('exposes the four tools in order with capability app and right parallelSafe flags', () => {
-    expect(tools.map((t) => t.name)).toEqual(['read_file', 'write_file', 'edit_file', 'list_files'])
+  it('exposes the five tools in order with capability app and right parallelSafe flags', () => {
+    expect(tools.map((t) => t.name)).toEqual(['read_file', 'write_file', 'edit_file', 'list_files', 'search_files'])
     expect(tools.every((t) => t.capability === 'app')).toBe(true)
     expect(tool('read_file').parallelSafe).toBe(true)
     expect(tool('list_files').parallelSafe).toBe(true)
+    expect(tool('search_files').parallelSafe).toBe(true)
     expect(tool('write_file').parallelSafe).toBeFalsy()
     expect(tool('edit_file').parallelSafe).toBeFalsy()
     for (const t of tools) expect(t.description.length).toBeGreaterThan(20)
@@ -471,6 +472,48 @@ describe('Flowr-managed tool boundary (create_content vs write_file)', () => {
     expect(isError(await call('write_file', { path: 'assets/report.html', content: '<p>x</p>' }))).toBe(false)
     expect(isError(await call('write_file', { path: 'documents/brief.txt', content: 'ok' }))).toBe(false)
     expect(isError(await call('write_file', { path: 'skills/tdd/references/guide.md', content: 'ref' }))).toBe(false)
+  })
+})
+
+describe('Code workspace paths, search_files and secret guards', () => {
+  it('resolves relative paths against workspaceRoot and treats the project root as trusted', async () => {
+    const project = path.join(extraDir, 'project')
+    const ctx = { workspaceRoot: project, extraRoots: [extraDir] }
+    const written = await call('write_file', { path: 'src/new.ts', content: 'export const ok = true\n' }, ctx)
+    expect(written).toContain('Wrote')
+    expect(fs.existsSync(path.join(project, 'src', 'new.ts'))).toBe(true)
+    const read = await call('read_file', { path: 'src/new.ts' }, ctx)
+    expect(read).toContain('export const ok = true')
+    const edited = await call('edit_file', { path: 'src/new.ts', old: 'true', new: 'false' }, ctx)
+    expect(edited).toContain('Replaced 1 occurrence')
+    expect(fs.readFileSync(path.join(project, 'src', 'new.ts'), 'utf8')).toContain('ok = false')
+  })
+
+  it('blocks reading, writing, editing and searching secret files', async () => {
+    const project = path.join(extraDir, 'project')
+    const ctx = { workspaceRoot: project, extraRoots: [extraDir] }
+    fs.writeFileSync(path.join(project, '.env'), 'API_KEY=supersecret\n')
+    expect(errorOf(await call('read_file', { path: '.env' }, ctx))).toMatch(/never read secret files/i)
+    expect(errorOf(await call('write_file', { path: '.env', content: 'X=1', overwrite: true }, ctx))).toMatch(/never write secret files/i)
+    expect(errorOf(await call('edit_file', { path: '.env', old: 'supersecret', new: 'x' }, ctx))).toMatch(/never edit secret files/i)
+    await call('write_file', { path: 'readme.md', content: 'supersecret is mentioned here\n' }, ctx)
+    const search = await call('search_files', { pattern: 'supersecret' }, ctx)
+    expect(search).toContain('readme.md:1')
+    expect(search).not.toContain('.env')
+  })
+
+  it('search_files finds content snippets and file-name matches', async () => {
+    const project = path.join(extraDir, 'project')
+    const ctx = { workspaceRoot: project, extraRoots: [extraDir] }
+    await call('write_file', { path: 'src/alpha.ts', content: 'const needle = 1\nconst other = 2\n' }, ctx)
+    await call('write_file', { path: 'needle-helper.ts', content: 'export const x = 1\n' }, ctx)
+    const content = await call('search_files', { pattern: 'needle' }, ctx)
+    expect(content).toContain('src/alpha.ts:1')
+    expect(content).toContain('needle-helper.ts (file name match)')
+    const none = await call('search_files', { pattern: 'nothing_here_xyz' }, ctx)
+    expect(none).toContain('No matches')
+    const bad = await call('search_files', { pattern: '([' }, ctx)
+    expect(errorOf(bad)).toContain('Invalid pattern')
   })
 })
 

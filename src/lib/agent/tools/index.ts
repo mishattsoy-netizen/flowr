@@ -27,6 +27,8 @@ import { workspaceTools } from './workspace'
 import { choicesTools } from './choices'
 import { maintenanceTools } from './maintenance'
 import { vaultAdminTools } from './vaults'
+import { createToolSearchTool, createToolDescribeTool } from './deferred'
+import { CHAT_EXCLUDED_TOOLS, META_TOOL_NAMES, coreToolNamesForMode, type AgentSessionMode } from '../modes'
 import type { WebEnv } from '../web/types'
 import type { ToolDef } from '../engine'
 
@@ -36,6 +38,8 @@ export interface BuiltinToolDeps {
   web?: { config: WebToolsConfig; env?: WebEnv }
   /** Effective agent preset config (capabilities gate which tools register). Default: Default preset. */
   preset?: AgentPresetConfig
+  /** Real session mode; Chat hides shell entirely, Code keeps all tools behind the deferred catalog. */
+  sessionMode?: AgentSessionMode
 }
 
 /**
@@ -51,13 +55,26 @@ export function builtinTools(deps: BuiltinToolDeps): ToolDef[] {
   }
   if (preset.capabilities.shell) tools.push(createRunCommandTool({ repo }), ...createProcessTools({ repo }))
   if (preset.capabilities.app) tools.push(...createFileTools({ repo }), ...createPaneTools({ repo }), ...createExportTools({ repo }), ...canvasTools({ repo }), ...createConvertTools({ repo }))
-  tools.push(requestCapabilityTool(preset))
-  return tools.filter((t) => !t.capability || preset.capabilities[t.capability])
+  tools.push(requestCapabilityTool(preset, deps.sessionMode))
+  let result = tools.filter((t) => !t.capability || preset.capabilities[t.capability])
+  if (deps.sessionMode === 'chat') {
+    result = result.filter((t) => !CHAT_EXCLUDED_TOOLS.includes(t.name))
+  }
+  return result
 }
 
 /** Register the built-in tools into a registry (names are final — no prefix). */
 export function registerBuiltinTools(registry: ToolRegistry, deps: BuiltinToolDeps): string[] {
   const tools = builtinTools(deps)
   for (const t of tools) registry.register(t)
+  if (deps.sessionMode) {
+    const core = coreToolNamesForMode(deps.sessionMode)
+    for (const t of tools) {
+      if (!core.has(t.name)) registry.defer(t.name)
+    }
+    registry.register(createToolSearchTool(registry))
+    registry.register(createToolDescribeTool(registry))
+    return [...tools.map((t) => t.name), ...META_TOOL_NAMES]
+  }
   return tools.map((t) => t.name)
 }
