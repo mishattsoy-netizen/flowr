@@ -2431,10 +2431,10 @@ export default function ChatPage() {
         >
         {empty ? isCodeSurface ? (
           <div
-            className="relative flex min-h-full flex-col px-7 pb-10"
+            className="relative flex min-h-full flex-col justify-start px-7 pb-10"
             style={{ paddingTop: headerPad + headerRowH + 20 }}
           >
-            <div className="mx-auto flex w-full max-w-[920px] flex-1 flex-col">
+            <div className="mx-auto flex w-full max-w-[800px] flex-col">
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div className="min-w-0">
                   <div className="inline-flex items-center gap-2 font-mono text-[11px] tracking-[0.08em] text-[var(--bone-45)]">
