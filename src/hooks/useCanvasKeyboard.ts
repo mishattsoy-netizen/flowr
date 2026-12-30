@@ -22,6 +22,8 @@ export interface UseCanvasKeyboardArgs {
   handleGroup: () => void;
   handleUngroup: () => void;
   handleDuplicateSelection: () => void;
+  /** S6: z-order — Ctrl+] forward / Ctrl+Shift+] front, Ctrl+[ backward / Ctrl+Shift+[ back. */
+  onLayerOrder?: (direction: 'front' | 'forward' | 'backward' | 'back') => void;
   /** Sticky notes: Tab / Shift+Tab jumps to a new note beside the selected one. Return false to let Tab through. */
   onStickyTab?: (dir: 1 | -1) => boolean;
   /** Flowchart keyboard (S4): Ctrl+Arrow spawns a connected node ('extend'), Alt+Arrow hops to the connected node in that direction ('navigate'). Return true when handled. */
@@ -71,6 +73,7 @@ export function useCanvasKeyboard({
   handleGroup,
   handleUngroup,
   handleDuplicateSelection,
+  onLayerOrder,
   onStickyTab,
   onFlowchartArrow,
   onToggleTextWidth,
@@ -93,8 +96,8 @@ export function useCanvasKeyboard({
   onToggleTextWidthRef.current = onToggleTextWidth;
   const onLinkEditRef = useRef(onLinkEdit);
   onLinkEditRef.current = onLinkEdit;
-  const s6Ref = useRef({ onSelectAll, onCopy, onCut, onPaste, onZoomToFit, onToggleGridSnap, onToggleToolLock, onFind, onShortcuts });
-  s6Ref.current = { onSelectAll, onCopy, onCut, onPaste, onZoomToFit, onToggleGridSnap, onToggleToolLock, onFind, onShortcuts };
+  const s6Ref = useRef({ onSelectAll, onCopy, onCut, onPaste, onZoomToFit, onToggleGridSnap, onToggleToolLock, onFind, onShortcuts, onLayerOrder });
+  s6Ref.current = { onSelectAll, onCopy, onCut, onPaste, onZoomToFit, onToggleGridSnap, onToggleToolLock, onFind, onShortcuts, onLayerOrder };
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
@@ -134,6 +137,15 @@ export function useCanvasKeyboard({
       }
 
       if (e.ctrlKey || e.metaKey) {
+        // Z-order (S6): use e.code so Shift+] ('}') still reads as the bracket key.
+        if (e.code === 'BracketRight' || e.code === 'BracketLeft') {
+          e.preventDefault();
+          const dir = e.code === 'BracketRight'
+            ? (e.shiftKey ? 'front' : 'forward')
+            : (e.shiftKey ? 'back' : 'backward');
+          s6Ref.current.onLayerOrder?.(dir);
+          return;
+        }
         if (e.key === 'z' && !e.shiftKey) { e.preventDefault(); handleUndo(); return; }
         if (e.key === 'y' || (e.shiftKey && e.key === 'z')) { e.preventDefault(); handleRedo(); return; }
         if (e.key === 'g') {

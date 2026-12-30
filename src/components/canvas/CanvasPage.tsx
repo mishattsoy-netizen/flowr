@@ -17,6 +17,7 @@ import { setAskCanvasContext } from '@/data/askContext';
 import { reloadCanvasFromVault } from '@/data/vaultSync';
 import { getCanvasClipboard, setCanvasClipboard, collectBlocksForClipboard, pasteOffsetFor } from '@/lib/canvas/clipboard';
 import { CanvasLayersPanel } from './CanvasLayersPanel';
+import { stepLayerOrder, selectionAfterClick } from '@/lib/canvas/selection';
 import { CanvasStylePanel } from './CanvasStylePanel';
 import { CanvasConnections } from './CanvasConnections';
 import { CanvasShapeLayer } from './CanvasShapeLayer';
@@ -620,18 +621,24 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
     history.push(engine.getState().blocks.filter(x => x.canvasId === entity.id));
   }, [selectedBlocks, duplicateBlocks, entity.id, history]);
 
-  const handleLayerOrder = useCallback((direction: 'front' | 'back') => {
+  /** Z-order commands (S6 keyboard): front/back jump to the extremes, forward/backward step one sibling. */
+  const handleLayerOrder = useCallback((direction: 'front' | 'forward' | 'backward' | 'back') => {
     if (selectedBlocks.length === 0) return;
     const canvasBlocks = pageBlocks;
-    const zIndexes = canvasBlocks.map(b => b.zIndex ?? 0);
-    const maxZ = Math.max(...zIndexes, 0);
-    const minZ = Math.min(...zIndexes, 0);
-
     const batchUpdates: { id: string; updates: Partial<EditorBlock> }[] = [];
-    selectedBlocks.forEach((b, idx) => {
-      const newZ = direction === 'front' ? maxZ + 1 + idx : minZ - 1 - (selectedBlocks.length - 1 - idx);
-      batchUpdates.push({ id: b.id, updates: { zIndex: newZ } });
-    });
+    if (direction === 'forward' || direction === 'backward') {
+      const steps = stepLayerOrder(canvasBlocks, new Set(selectedBlocks.map(b => b.id)), direction);
+      if (steps.length === 0) return;
+      steps.forEach(u => batchUpdates.push({ id: u.id, updates: { zIndex: u.zIndex } }));
+    } else {
+      const zIndexes = canvasBlocks.map(b => b.zIndex ?? 0);
+      const maxZ = Math.max(...zIndexes, 0);
+      const minZ = Math.min(...zIndexes, 0);
+      selectedBlocks.forEach((b, idx) => {
+        const newZ = direction === 'front' ? maxZ + 1 + idx : minZ - 1 - (selectedBlocks.length - 1 - idx);
+        batchUpdates.push({ id: b.id, updates: { zIndex: newZ } });
+      });
+    }
 
     updateCanvasBlocks(batchUpdates);
     history.push(engine.getState().blocks.filter(x => x.canvasId === entity.id));
@@ -1492,6 +1499,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
     handleGroup,
     handleUngroup,
     handleDuplicateSelection,
+    onLayerOrder: handleLayerOrder,
     onStickyTab: handleStickyTab,
     onFlowchartArrow: handleFlowchartArrow,
     onToggleTextWidth: handleToggleTextWidth,
@@ -2167,42 +2175,13 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
     createTextAt(x, y);
   };
 
-  function selectBlock(id: string, addToSelection: boolean) {
-    const block = blocks.find(b => b.id === id);
-    if (addToSelection) {
-      // When shift-clicking a group member, add/toggle the entire group
-      if (block?.groupId) {
-        const groupMembers = blocks.filter(b => b.groupId === block.groupId);
-        setSelectedIds(prev => {
-          const next = new Set(prev);
-          const allSelected = groupMembers.every(m => next.has(m.id));
-          groupMembers.forEach(m => allSelected ? next.delete(m.id) : next.add(m.id));
-          // Also toggle the clicked block
-          next.has(id) ? next.delete(id) : next.add(id);
-          return next;
-        });
-      } else {
-        setSelectedIds(prev => {
-          const next = new Set(prev);
-          next.has(id) ? next.delete(id) : next.add(id);
-          return next;
-        });
-      }
-    } else {
-      if (block?.groupId) {
-        const groupMembers = blocks.filter(b => b.groupId === block.groupId);
-        const allSelected = selectedIds.size > 0 && groupMembers.every(m => selectedIds.has(m.id));
-        if (allSelected) {
-          // Group is fully selected → clicking an individual selects just that item
-          setSelectedIds(new Set([id]));
-        } else {
-          // Select all group members
-          setSelectedIds(new Set(groupMembers.map(m => m.id)));
-        }
-      } else {
-        setSelectedIds(new Set([id]));
-      }
-    }
+  /**
+   * Canvas click model (S6, same as the Layers tree): plain click selects, Shift-click toggles
+   * the object (whole group atomically), ⌘/Ctrl-click deep-selects a single layer. The rules
+   * live in `lib/canvas/selection.ts` so they are unit-tested without React.
+   */
+  function selectBlock(id: string, addToSelection: boolean, opts?: { deep?: boolean }) {
+    setSelectedIds(prev => selectionAfterClick(prev, id, blocks, { additive: addToSelection, deep: opts?.deep }));
   }
 
   // Group overlay: click anywhere in the group bounding box to select & drag all members
@@ -2210,11 +2189,27 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
     if (e.button !== 0) return;
     e.stopPropagation();
     e.preventDefault();
+    if (e.metaKey || e.ctrlKey || e.shiftKey) {
+      // Modifier clicks on the group overlay never start a drag (S6): Shift toggles the whole
+      // group in/out of the selection; ⌘/Ctrl deep-selects the topmost member under the pointer
+      // (⌘⇧ toggles just that member).
+      const { x, y } = screenToCanvas(e.clientX, e.clientY);
+      const hit = [...members]
+        .sort((a, b) => (b.zIndex ?? 0) - (a.zIndex ?? 0))
+        .find(m => x >= (m.x ?? 0) && x <= (m.x ?? 0) + (m.width ?? 0) && y >= (m.y ?? 0) && y <= (m.y ?? 0) + (m.height ?? 0));
+      const targetId = hit?.id ?? members[0].id;
+      if (e.metaKey || e.ctrlKey) {
+        setSelectedIds(prev => selectionAfterClick(prev, targetId, blocks, { additive: e.shiftKey, deep: true }));
+      } else {
+        setSelectedIds(prev => selectionAfterClick(prev, targetId, blocks, { additive: true }));
+      }
+      return;
+    }
     // Select all group members immediately
     setSelectedIds(new Set(members.map(m => m.id)));
     // Start drag on the first member; fix #12 in useDrag ensures all group members are included
     startDrag(e, members[0]);
-  }, [startDrag]);
+  }, [startDrag, screenToCanvas, blocks]);
 
   const handleBlockContextMenu = useCallback((e: React.MouseEvent, blockId: string) => {
     e.preventDefault();

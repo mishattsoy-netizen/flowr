@@ -28,7 +28,7 @@ interface CanvasBlockProps {
   viewport: { x: number; y: number; scale: number };
   isSelected?: boolean;
   selectedIds?: Set<string>;
-  onSelect?: (id: string, addToSelection: boolean) => void;
+  onSelect?: (id: string, addToSelection: boolean, opts?: { deep?: boolean }) => void;
   onCommit?: () => void;
   snapWithObjects?: (x: number, y: number, w: number, h: number, excludeId: string) => { x: number; y: number; guides: { type: 'h' | 'v'; coord: number; start: number; end: number }[] };
   snapForResize?: (x: number, y: number, w: number, h: number, handle: string, excludeId: string) => { x: number; y: number; width: number; height: number; guides: { type: 'h' | 'v'; coord: number; start: number; end: number }[] };
@@ -220,8 +220,9 @@ export function CanvasBlock({ block, activeTool, viewport, isSelected, selectedI
 
     const canMove = activeTool === 'move' || activeTool === 'select';
     const isAlreadySelected = selectedIds?.has(block.id) ?? false;
-    if (!isInput && canMove && (!isAlreadySelected || block.groupId)) {
-      onSelect?.(block.id, e.shiftKey);
+    const isDeep = e.metaKey || e.ctrlKey;
+    if (!isInput && canMove && (!isAlreadySelected || block.groupId || isDeep)) {
+      onSelect?.(block.id, e.shiftKey, isDeep ? { deep: true } : undefined);
     }
 
     if (!canMove) return;
@@ -970,9 +971,9 @@ export function CanvasBlock({ block, activeTool, viewport, isSelected, selectedI
                 className="text-[11px] font-medium truncate max-w-[180px] block cursor-default"
                 style={{ color: 'var(--bone-60)', lineHeight: '1' }}
                 onPointerDown={(e) => {
-                  // Clicking the label selects the frame itself.
+                  // Clicking the label selects the frame itself (⌘/Ctrl-click keeps deep-select semantics).
                   e.stopPropagation();
-                  onSelect?.(block.id, e.shiftKey);
+                  onSelect?.(block.id, e.shiftKey, (e.metaKey || e.ctrlKey) ? { deep: true } : undefined);
                 }}
               >
                 {block.content || 'Section'}

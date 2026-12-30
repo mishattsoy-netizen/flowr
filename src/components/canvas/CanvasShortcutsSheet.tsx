@@ -19,12 +19,14 @@ const GROUPS: { title: string; items: [string, string][] }[] = [
       ['Ctrl+Z', 'Undo'], ['Ctrl+Y', 'Redo'], ['Ctrl+A', 'Select all'],
       ['Ctrl+C / X / V', 'Copy / Cut / Paste'], ['Ctrl+D', 'Duplicate'], ['Delete', 'Delete selection'],
       ['Ctrl+G', 'Group'], ['Ctrl+Shift+G', 'Ungroup'], ['Arrows', 'Nudge 1 px (Shift 10 px)'],
+      ['Ctrl+] / [', 'Bring forward / send backward'], ['Ctrl+Shift+] / [', 'Bring to front / send to back'],
       ['Ctrl+K', 'Link selected text'], ['W / Alt+W', 'Auto ↔ fixed text width'],
     ],
   },
   {
     title: 'Canvas',
     items: [
+      ['Click / Shift+click', 'Select / add or remove from selection'], ['Ctrl+click', 'Deep-select one layer in a group'],
       ['Space + drag', 'Pan'], ['Ctrl+wheel', 'Zoom'], ['Shift+1', 'Zoom to fit'],
       ['Shift+2', 'Zoom to selection'], ["Ctrl+'", 'Grid snap'], ['Ctrl+F', 'Find in canvas'],
       ['?', 'This sheet'], ['Esc', 'Exit editing / close'],
