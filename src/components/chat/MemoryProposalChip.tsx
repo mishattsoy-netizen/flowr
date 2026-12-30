@@ -96,7 +96,7 @@ export function MemoryProposalChip({
                 disabled={busy !== null}
                 onClick={() => void discard(p.id)}
                 aria-label={`Discard ${p.title}`}
-                className="btn-icon flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] disabled:opacity-35"
+                className="btn-icon flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] text-[var(--bone-100)] opacity-60 hover:bg-[var(--hover-bg)] hover:opacity-100 disabled:opacity-35"
               >
                 <X className="h-3.5 w-3.5" strokeWidth={2} />
               </button>

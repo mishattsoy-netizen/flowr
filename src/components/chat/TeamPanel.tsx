@@ -50,7 +50,7 @@ export function TeamPanel({
   return (
     <div className="w-full max-w-[560px] rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] px-3 py-2.5">
       <div className="flex items-center gap-2 pb-2">
-        <Users className="h-3.5 w-3.5 text-[var(--bone-60)]" strokeWidth={2} />
+        <Users className="h-3.5 w-3.5 text-[var(--bone-100)] opacity-60" strokeWidth={2} />
         <span className="text-[12.5px] font-medium text-[var(--bone-90)]">Team</span>
         <span className="text-[12px] text-[var(--bone-60)]">
           {workers.filter((w) => !['done', 'failed', 'cancelled'].includes(w.status)).length} active · {workers.length} total

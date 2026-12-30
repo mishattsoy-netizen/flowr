@@ -294,7 +294,7 @@ const MediaCell = React.memo(function MediaCell({
               className={cn(
                 "mt-0.5 flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] bg-[var(--bone-5)] text-xs font-medium cursor-pointer transition-all duration-200 ease-in-out select-none whitespace-nowrap",
                 hasFilledCell
-                  ? "text-[var(--bone-40)] opacity-50 hover:opacity-100 hover:text-[var(--bone-100)] hover:bg-[var(--bone-10)]"
+                  ? "text-[var(--bone-100)] opacity-20 hover:opacity-100 hover:bg-[var(--bone-10)]"
                   : "text-[var(--bone-70)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-10)]"
               )}
             >

@@ -10,6 +10,7 @@ import { useIslandEnabled, loadIslandSetting } from "@/data/islandSettings";
 import {
   attentionKey,
   buildIslandItems,
+  filterStaleIslandFailures,
   islandSummary,
   topIslandItems,
   type IslandItem,
@@ -167,9 +168,20 @@ export function ActivityIsland() {
     [readyChats],
   );
 
+  // Slow clock so stale (24h+) failed / interrupted rows age out while the page stays open.
+  const [staleClock, setStaleClock] = useState(() => Date.now());
+  useEffect(() => {
+    const t = window.setInterval(() => setStaleClock(Date.now()), 60_000);
+    return () => window.clearInterval(t);
+  }, []);
+
   const items = useMemo(
-    () => buildIslandItems({ sessions, conversations, readyChats: readyList }),
-    [sessions, conversations, readyList],
+    () =>
+      filterStaleIslandFailures(
+        buildIslandItems({ sessions, conversations, readyChats: readyList }),
+        staleClock,
+      ),
+    [sessions, conversations, readyList, staleClock],
   );
   const hasRunning = items.some((i) => i.kind === "running");
   const attention = attentionKey(items);

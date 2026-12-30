@@ -10,6 +10,19 @@
 
 export type IslandItemKind = 'approval' | 'input' | 'error' | 'running' | 'ready'
 
+/**
+ * Error title the chat store stamps on a session whose unfinished turn journal was
+ * recovered after a crash/quit. Such rows are "interrupted" failures for the island:
+ * they stay visible while fresh, then drop out after {@link ISLAND_FAILURE_MAX_AGE_MS}.
+ */
+export const INTERRUPTED_ERROR_TITLE = 'Interrupted reply'
+
+/** Failed / interrupted rows older than this are hidden from the island. */
+export const ISLAND_FAILURE_MAX_AGE_MS = 24 * 60 * 60 * 1000
+
+/** Item status the island uses for a recovered (crash/quit) interrupted turn. */
+export const ISLAND_STATUS_INTERRUPTED = 'interrupted'
+
 /** Structural subset of ChatSessionState the island needs. */
 export interface IslandSession {
   key: string
@@ -138,7 +151,14 @@ export function buildIslandItems(input: {
     }
 
     if (session.error) {
-      items.push({ ...base, kind: 'error', priority: ISLAND_PRIORITY.error, detail: errorDetail(session.error), status: null })
+      const interrupted = session.error.title?.trim() === INTERRUPTED_ERROR_TITLE
+      items.push({
+        ...base,
+        kind: 'error',
+        priority: ISLAND_PRIORITY.error,
+        detail: errorDetail(session.error),
+        status: interrupted ? ISLAND_STATUS_INTERRUPTED : session.status,
+      })
       if (chatId) covered.add(chatId)
       continue
     }
@@ -185,6 +205,32 @@ export function buildIslandItems(input: {
 
   items.sort((a, b) => a.priority - b.priority || b.updatedAt - a.updatedAt || a.title.localeCompare(b.title))
   return items
+}
+
+/**
+ * True when a failed or interrupted island row is older than `maxAgeMs`.
+ * Running / queued / awaiting / completed rows never expire (only failures do).
+ * A failure with no timestamp (0 / unknown) is kept — we never hide what we cannot date.
+ */
+export function isStaleIslandFailure(
+  item: IslandItem,
+  now: number,
+  maxAgeMs: number = ISLAND_FAILURE_MAX_AGE_MS,
+): boolean {
+  const status = (item.status ?? '').trim().toLowerCase()
+  const failed = item.kind === 'error' || status === 'error' || status === ISLAND_STATUS_INTERRUPTED
+  if (!failed) return false
+  if (!Number.isFinite(item.updatedAt) || item.updatedAt <= 0) return false
+  return now - item.updatedAt > maxAgeMs
+}
+
+/** Drop failed / interrupted island rows that are older than `maxAgeMs` (default 24h). */
+export function filterStaleIslandFailures(
+  items: IslandItem[],
+  now: number,
+  maxAgeMs: number = ISLAND_FAILURE_MAX_AGE_MS,
+): IslandItem[] {
+  return items.filter((item) => !isStaleIslandFailure(item, now, maxAgeMs))
 }
 
 /** Top N rows for the expanded card + how many are hidden. */

@@ -89,7 +89,7 @@ export function FoldersWidget({ entity: propEntity, contextId }: WidgetPropsWith
                           "w-6 h-7 flex items-center justify-center rounded-[7px] transition-all duration-200 ease-in-out",
                           contextMenu?.entityId === folder.id
                             ? "opacity-100 !text-[var(--bone-100)] !bg-[var(--bone-10)]"
-                            : "opacity-0 group-hover/item:opacity-100 text-[var(--bone-30)] group-hover/item:text-[var(--bone-70)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)]"
+                            : "opacity-0 group-hover/item:opacity-30 hover:!opacity-100 text-[var(--bone-100)] hover:bg-[var(--hover-bg)]"
                         )}
                       >
                         <MoreVertical strokeWidth={2} className="w-4 h-4" />

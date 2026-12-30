@@ -117,7 +117,7 @@ function CodeRow({
         expandable && 'cursor-pointer transition-colors hover:bg-[var(--hover-bg)]',
       )}
     >
-      <Icon className={cn('h-3.5 w-3.5 shrink-0', failed ? 'text-danger' : 'text-[var(--bone-35)]')} strokeWidth={2} />
+      <Icon className={cn('h-3.5 w-3.5 shrink-0', failed ? 'text-danger' : 'text-[var(--bone-100)] opacity-35')} strokeWidth={2} />
       <span className={cn('w-[68px] shrink-0 truncate font-medium', failed ? 'text-danger' : 'text-[var(--bone-70)]')}>
         {step.verb}
       </span>
@@ -142,7 +142,7 @@ function CodeRow({
           }}
           className="inline-flex h-[21px] shrink-0 items-center gap-1 rounded-[6px] bg-[var(--bone-6)] px-1.5 text-[11.5px] font-medium leading-none text-[var(--bone-60)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
         >
-          <FileDiff className="h-3 w-3" strokeWidth={2} />
+          <FileDiff className="h-3 w-3 text-[var(--bone-100)] opacity-60" strokeWidth={2} />
           Diff
         </button>
       ) : null}
@@ -162,11 +162,11 @@ function CodeRow({
         </span>
       ) : null}
       {running ? (
-        <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[var(--bone-35)]" strokeWidth={2} />
+        <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[var(--bone-100)] opacity-35" strokeWidth={2} />
       ) : null}
       {expandable ? (
         <ChevronRight
-          className={cn('h-3.5 w-3.5 shrink-0 text-[var(--bone-35)] transition-transform', open && 'rotate-90')}
+          className={cn('h-3.5 w-3.5 shrink-0 text-[var(--bone-100)] opacity-35 transition-transform', open && 'rotate-90')}
           strokeWidth={2}
         />
       ) : null}
@@ -295,7 +295,7 @@ export function CodeSteps({
             arrowVisible ? (
               <ChevronRight
                 className={cn(
-                  'h-4 w-4 shrink-0 text-[var(--bone-60)] transition-transform duration-200 ease-out',
+                  'h-4 w-4 shrink-0 text-[var(--bone-100)] opacity-60 transition-transform duration-200 ease-out',
                   open && 'rotate-90',
                 )}
                 strokeWidth={2}

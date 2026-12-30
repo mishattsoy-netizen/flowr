@@ -640,7 +640,7 @@ export function TaskContextMenu({
                   <span className="text-xs text-[var(--bone-70)] font-medium">Remind</span>
                   <Popover>
                     <PopoverTrigger asChild>
-                      <button className="flex items-center gap-1 opacity-60 font-semibold hover:opacity-100 transition-opacity cursor-pointer border-none bg-transparent outline-none text-xs text-[var(--bone-90)]">
+                      <button className="flex items-center gap-1 font-semibold transition-opacity cursor-pointer border-none bg-transparent outline-none text-xs text-[var(--bone-100)] opacity-80 hover:opacity-100">
                         <span>
                           {(() => {
                             switch (ddReminder) {
@@ -654,7 +654,7 @@ export function TaskContextMenu({
                             }
                           })()}
                         </span>
-                        <ChevronDown className="w-3.5 h-3.5 opacity-60 text-[var(--bone-90)]" strokeWidth={2.5} />
+                        <ChevronDown className="w-3.5 h-3.5 opacity-60 text-[var(--bone-100)]" strokeWidth={2.5} />
                       </button>
                     </PopoverTrigger>
                     <PopoverContent className="flowr-menu w-[140px] z-[9999] overflow-hidden" align="end" alignOffset={-8} sideOffset={6}>

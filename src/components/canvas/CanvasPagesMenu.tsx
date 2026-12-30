@@ -171,7 +171,7 @@ function IconBtn({ label, onClick, disabled, children }: { label: string; onClic
       title={label}
       disabled={disabled}
       onClick={onClick}
-      className="flex h-6 w-6 items-center justify-center rounded-[6px] text-[var(--bone-50)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] disabled:opacity-30 disabled:cursor-default cursor-pointer"
+      className="flex h-6 w-6 items-center justify-center rounded-[6px] text-[var(--bone-100)] opacity-50 hover:opacity-100 hover:bg-[var(--hover-bg)] disabled:opacity-30 disabled:cursor-default cursor-pointer"
     >
       {children}
     </button>

@@ -386,7 +386,7 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
                     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click() }
                   }}
                 >
-                  <Icon strokeWidth={2} className={tab.active ? 'text-[var(--bone-100)]' : 'text-[var(--bone-60)]'} />
+                  <Icon strokeWidth={2} className={tab.active ? 'text-[var(--bone-100)]' : 'text-[var(--bone-100)] opacity-60'} />
                   <span className="min-w-0 flex-1 truncate">{tab.title}</span>
                   <button
                     type="button"
@@ -466,7 +466,7 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
                   />
                 ) : (
                   <Icon
-                    className={cn('block shrink-0', tab.active ? 'text-[var(--bone-100)] opacity-90' : 'text-[var(--bone-60)] group-hover:text-[var(--bone-90)]')}
+                    className={cn('block shrink-0', tab.active ? 'text-[var(--bone-100)] opacity-90' : 'text-[var(--bone-100)] opacity-60 group-hover:opacity-90')}
                     style={{ width: 18, height: 18 }}
                     strokeWidth={2}
                   />
@@ -479,7 +479,7 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
                   )}
                   style={TAB_TEXT_STYLE}
                 />
-                {tab.branched ? <GitBranch className="block h-3 w-3 shrink-0 text-[var(--bone-35)]" strokeWidth={2} /> : null}
+                {tab.branched ? <GitBranch className="block h-3 w-3 shrink-0 text-[var(--bone-100)] opacity-35" strokeWidth={2} /> : null}
                 <div className="flex items-center gap-1 shrink-0">
                   <span aria-hidden className="block w-0 shrink-0" />
                   <button

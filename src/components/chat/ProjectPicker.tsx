@@ -46,9 +46,9 @@ export function ProjectPickerButton({
       onClick={onClick}
       aria-label={`Project location: ${name || 'Unsorted'}`}
       data-code-project-picker
-      className="inline-flex h-8 max-w-[260px] items-center gap-1.5 rounded-[8px] bg-[var(--bone-6)] px-2 text-[14px] font-medium tracking-wide text-[var(--bone-80)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)] focus-visible:bg-[var(--bone-10)] focus-visible:text-[var(--bone-100)] focus-visible:outline-none"
+      className="inline-flex h-8 max-w-[260px] items-center gap-1.5 rounded-[8px] bg-[var(--bone-6)] px-2 text-[14px] font-medium tracking-wide text-[var(--bone-100)] opacity-80 transition-[opacity,background-color] hover:bg-[var(--bone-10)] hover:opacity-100 focus-visible:bg-[var(--bone-10)] focus-visible:opacity-100 focus-visible:outline-none"
     >
-      <Folder className="h-4 w-4 shrink-0 text-[var(--bone-50)]" strokeWidth={2} />
+      <Folder className="h-4 w-4 shrink-0 opacity-60" strokeWidth={2} />
       <span className="truncate">{name || 'Unsorted'}</span>
       <ChevronDown className="h-3 w-3 shrink-0 opacity-60" strokeWidth={2} />
     </button>
@@ -175,7 +175,7 @@ export function ProjectPickerModal({
               !currentRoot && 'bg-[var(--bone-6)]',
             )}
           >
-            <Inbox className="h-4 w-4 shrink-0 text-[var(--bone-60)]" strokeWidth={2} />
+            <Inbox className="h-4 w-4 shrink-0 text-[var(--bone-100)] opacity-60" strokeWidth={2} />
             <span className="flex-1 text-[13px] font-medium text-[var(--bone-90)]">Unsorted</span>
             <span className="text-[11.5px] text-[var(--bone-45)]">No project yet</span>
             {!currentRoot ? <Check className="h-3.5 w-3.5 shrink-0 text-[var(--brand-blue)]" strokeWidth={2.5} /> : null}
@@ -201,7 +201,7 @@ export function ProjectPickerModal({
                       active && 'bg-[var(--bone-6)]',
                     )}
                   >
-                    <FolderOpen className="h-4 w-4 shrink-0 text-[var(--bone-60)]" strokeWidth={2} />
+                    <FolderOpen className="h-4 w-4 shrink-0 text-[var(--bone-100)] opacity-60" strokeWidth={2} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[13px] font-medium text-[var(--bone-90)]">{p.name}</span>
                       <span className="block truncate font-mono text-[11px] text-[var(--bone-45)]">{p.root}</span>
@@ -216,7 +216,7 @@ export function ProjectPickerModal({
 
         <div className="border-t border-[var(--bone-10)] px-5 py-4">
           <div className="flex items-center gap-2">
-            <Folder className="h-4 w-4 shrink-0 text-[var(--bone-50)]" strokeWidth={2} />
+            <Folder className="h-4 w-4 shrink-0 text-[var(--bone-100)] opacity-50" strokeWidth={2} />
             <input
               ref={inputRef}
               value={pathValue}

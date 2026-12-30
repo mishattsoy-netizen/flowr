@@ -1645,7 +1645,7 @@ export const ChatMessage = memo(({
             <button
               onClick={() => navigator.clipboard.writeText(contentStr)}
               className={cn(
-                "absolute right-3 px-2 py-1.5 rounded-md bg-[var(--bone-5)] text-[var(--bone-30)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)] border border-[var(--bone-6)] transition-all opacity-0 group-hover/code:opacity-100 select-none cursor-pointer z-20 flex items-center gap-1.5",
+                "absolute right-3 px-2 py-1.5 rounded-md bg-[var(--bone-5)] text-[var(--bone-100)] hover:bg-[var(--bone-10)] border border-[var(--bone-6)] transition-all opacity-0 group-hover/code:opacity-35 hover:!opacity-100 select-none cursor-pointer z-20 flex items-center gap-1.5",
                 isSingleRow ? "top-1/2 -translate-y-1/2" : "top-2.5"
               )}
             >
@@ -2006,7 +2006,7 @@ export const ChatMessage = memo(({
                                 "flex items-center gap-3 w-full px-4 py-3 rounded-[14px] transition-all duration-200 cursor-pointer bg-[var(--bone-5)] hover:bg-[var(--bone-10)] border border-[var(--bone-10)] group/card"
                               )}
                             >
-                              <div className={cn("flex items-center text-bone-80 opacity-30 shrink-0 transition-all group-hover/card:opacity-80")}>
+                              <div className={cn("flex items-center text-bone-100 opacity-30 shrink-0 transition-all group-hover/card:opacity-80")}>
                                 {actionName === 'manage_brain' ? (
                                   <AIAvatar className="h-8 w-8 opacity-80" />
                                 ) : isTask ? (
@@ -2027,7 +2027,7 @@ export const ChatMessage = memo(({
                                 )}
                               </div>
                               {actionName !== 'manage_brain' && (
-                                <ChevronRight strokeWidth={2} className="w-4 h-4 text-bone-30 shrink-0 opacity-0 group-hover/card:opacity-100 transition-opacity" />
+                                <ChevronRight strokeWidth={2} className="w-4 h-4 text-bone-100 shrink-0 opacity-0 group-hover/card:opacity-30 transition-opacity" />
                               )}
                             </div>
                           )

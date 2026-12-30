@@ -226,7 +226,7 @@ function AttachmentViewerModal({ att, onClose }: { att: AttachmentMeta; onClose:
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex h-11 shrink-0 items-center gap-2 px-3.5">
-          <AttachmentKindIcon kind={att.kind} className="text-[var(--bone-60)]" />
+          <AttachmentKindIcon kind={att.kind} className="text-[var(--bone-100)] opacity-60" />
           <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-[var(--bone-90)]">{att.name}</span>
           <span className="shrink-0 text-[11.5px] text-[var(--bone-60)]">{formatBytes(att.size)}</span>
           <a
@@ -368,9 +368,9 @@ function StarterSuggestions({
             key={s.label}
             type="button"
             onClick={() => onPick(s.prompt)}
-            className="inline-flex items-center gap-3 rounded-[10px] px-3 py-2 text-left text-[14px] font-normal tracking-wide text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+            className="inline-flex items-center gap-3 rounded-[10px] px-3 py-2 text-left text-[14px] font-normal tracking-wide text-[var(--bone-100)] opacity-60 transition-[opacity,background-color] hover:bg-[var(--hover-bg)] hover:opacity-100"
           >
-            <Icon className="h-[17px] w-[17px] shrink-0 opacity-75" strokeWidth={1.8} />
+            <Icon className="h-[17px] w-[17px] shrink-0" strokeWidth={1.8} />
             <span>{s.label}</span>
           </button>
         )
@@ -391,7 +391,7 @@ function CodeStarterSuggestions({ onPick }: { onPick: (prompt: string) => void }
             onClick={() => onPick(s.prompt)}
             className="group flex items-start gap-3 rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] px-3.5 py-3 text-left transition-colors hover:bg-[var(--surface-nested)]"
           >
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] bg-[var(--bone-6)] text-[var(--bone-50)] transition-colors group-hover:text-[var(--bone-90)]">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] bg-[var(--bone-6)] text-[var(--bone-100)] opacity-50 transition-[opacity,background-color] group-hover:opacity-90">
               <Icon className="h-[15px] w-[15px]" strokeWidth={2} />
             </span>
             <span className="min-w-0">
@@ -427,7 +427,7 @@ function SummaryChip({ summary, compression }: { summary: UiSummary; compression
           <span className="font-medium tabular-nums text-[var(--bone-100)]">{tok(beforeTokens)} tokens</span>
           <span className="text-[12px] text-[var(--bone-60)]">{beforeMsgs} messages</span>
         </div>
-        <ArrowRight className="h-4 w-4 shrink-0 text-[var(--bone-35)]" strokeWidth={2} />
+        <ArrowRight className="h-4 w-4 shrink-0 text-[var(--bone-100)] opacity-35" strokeWidth={2} />
         <div className="flex flex-col gap-0.5">
           <span className="text-[12px] font-medium text-[var(--bone-70)]">After</span>
           <span className="font-medium tabular-nums text-[var(--bone-100)]">{tok(afterTokens)} tokens</span>
@@ -509,7 +509,7 @@ function MessageActions({
     }
   }
   const btn =
-    'flex h-8 w-7 items-center justify-center rounded-[8px] text-[var(--bone-35)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]'
+    'flex h-8 w-7 items-center justify-center rounded-[8px] text-[var(--bone-100)] opacity-35 transition-[opacity,background-color] hover:bg-[var(--hover-bg)] hover:opacity-100'
   return (
     <div
       className={cn(
@@ -1724,16 +1724,16 @@ export default function ChatPage() {
         <span ref={stickyPromptTextRef} className="min-w-0 overflow-hidden whitespace-nowrap">
           {stickyPromptText}
         </span>
-        <ArrowUp className="h-3.5 w-3.5 shrink-0 text-[var(--bone-60)]" strokeWidth={2} />
+        <ArrowUp className="h-3.5 w-3.5 shrink-0 text-[var(--bone-100)] opacity-60" strokeWidth={2} />
       </button>
     </Tooltip>
   ) : null
   const searchArrowBtn =
-    'flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] disabled:opacity-35 disabled:hover:bg-transparent'
+    'flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-100)] opacity-60 transition-[opacity,background-color] hover:bg-[var(--hover-bg)] hover:opacity-100 disabled:opacity-35 disabled:hover:bg-transparent'
   const searchBar = searchOpen ? (
     <div className="flex min-w-0 flex-1 items-center gap-1.5">
       <div className="flex h-8 min-w-0 max-w-[420px] flex-1 items-center gap-1 rounded-[8px] border border-[var(--bone-12)] bg-[var(--surface-nested)] pl-2.5 pr-1">
-        <Search className="h-3.5 w-3.5 shrink-0 text-[var(--bone-60)]" strokeWidth={2} />
+        <Search className="h-3.5 w-3.5 shrink-0 text-[var(--bone-100)] opacity-60" strokeWidth={2} />
         <input
           ref={searchInputRef}
           value={searchQuery}
@@ -2181,7 +2181,7 @@ export default function ChatPage() {
               >
                 <History className="h-4 w-4 shrink-0" strokeWidth={2} />
                 History
-                <ChevronDown className="h-3 w-3 shrink-0 opacity-60" strokeWidth={2} />
+                <ChevronDown className="h-3 w-3 shrink-0 text-[var(--bone-100)] opacity-60" strokeWidth={2} />
               </button>
             </Tooltip>
           )}
@@ -2223,7 +2223,7 @@ export default function ChatPage() {
                 }
               >
                 <MessageCircleDashed
-                  className={cn('h-4 w-4', mode !== 'temp' && 'text-[var(--bone-90)]')}
+                  className={cn('h-4 w-4', mode !== 'temp' && 'text-[var(--bone-100)] opacity-90')}
                   strokeWidth={2}
                 />
               </button>
@@ -2358,7 +2358,7 @@ export default function ChatPage() {
                 {mode === 'temp' ? (
                   <>
                     <div className="flex items-center justify-center gap-2.5">
-                      <MessageCircleDashed className="h-[30px] w-[30px] shrink-0 text-[var(--bone-60)]" strokeWidth={1.6} />
+                      <MessageCircleDashed className="h-[30px] w-[30px] shrink-0 text-[var(--bone-100)] opacity-60" strokeWidth={1.6} />
                       <h1 className="font-display text-[38px] font-normal leading-tight tracking-tight text-[var(--bone-100)]">
                         Temporary chat
                       </h1>

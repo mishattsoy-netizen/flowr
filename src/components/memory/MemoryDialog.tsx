@@ -695,7 +695,7 @@ export function MemoryDialog({
                       aria-label={archived ? 'Restore memory' : 'Archive memory'}
                       disabled={busy !== null}
                       onClick={() => void archive()}
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] disabled:opacity-40"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] text-[var(--bone-100)] opacity-60 transition-[opacity,background-color] hover:bg-[var(--hover-bg)] hover:opacity-100 disabled:opacity-40"
                     >
                       {archived ? <ArchiveRestore className="h-4 w-4" strokeWidth={2} /> : <Archive className="h-4 w-4" strokeWidth={2} />}
                     </button>

@@ -116,7 +116,6 @@
   --bone-60: rgba(0, 0, 0, 0.60);
   --bone-70: rgba(0, 0, 0, 0.70);
   --bone-80: rgba(0, 0, 0, 0.80);
-  --bone-80: rgba(0, 0, 0, 0.80);
   --bone-90: rgba(0, 0, 0, 0.90);
   --bone-95: rgba(0, 0, 0, 0.95);
   --bone-100: #242423;
@@ -206,7 +205,6 @@
   --bone-55: rgba(233, 233, 226, 0.55);
   --bone-60: rgba(233, 233, 226, 0.60);
   --bone-70: rgba(233, 233, 226, 0.70);
-  --bone-80: rgba(233, 233, 226, 0.80);
   --bone-80: rgba(233, 233, 226, 0.80);
   --bone-90: rgba(233, 233, 226, 0.90);
   --bone-95: rgba(233, 233, 226, 0.95);
@@ -711,7 +709,7 @@ html[data-chat-font="serif"] [data-msg-role="assistant"] .flowr-md pre {
 }
 
 @utility chip-compact-icon {
-  @apply flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] bg-[var(--bone-6)] text-[var(--bone-60)];
+  @apply flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] bg-[var(--bone-6)] text-[var(--bone-100)] opacity-60;
 }
 
 @utility chip-compact-label {

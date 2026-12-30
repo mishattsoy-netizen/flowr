@@ -133,7 +133,7 @@ export function QuestionnaireCard({ payload, timeoutMin }: { payload: Questionna
   return (
     <div className="w-full max-w-[520px] rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] px-3.5 py-3">
       <div className="flex items-center gap-2">
-        <ListChecks className="h-4 w-4 shrink-0 text-[var(--bone-60)]" strokeWidth={2} />
+        <ListChecks className="h-4 w-4 shrink-0 text-[var(--bone-100)] opacity-60" strokeWidth={2} />
         <p className="min-w-0 flex-1 truncate text-[14px] font-medium leading-snug text-[var(--bone-100)]">{headerTitle}</p>
         <span className="shrink-0 pr-1.5 text-[12px] tabular-nums text-[var(--bone-35)]">
           {stage === 'review' ? 'Review' : `${idx + 1} of ${total}`}

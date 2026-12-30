@@ -652,7 +652,7 @@ export function ModelPickerChatsSection({
                   disabled={currentPage <= 1}
                   onClick={() => setPage((p) => Math.max(1, Math.min(p, totalPages) - 1))}
                   className={cn(
-                    "flex h-7 w-7 items-center justify-center rounded-[6px] bg-[var(--bone-6)] text-[var(--bone-70)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)] disabled:pointer-events-none disabled:opacity-35",
+                    "flex h-7 w-7 items-center justify-center rounded-[6px] bg-[var(--bone-6)] text-[var(--bone-100)] opacity-70 hover:bg-[var(--bone-10)] hover:opacity-100 disabled:pointer-events-none disabled:opacity-35",
                     TRANSITION,
                     FOCUS_RING,
                   )}
@@ -690,7 +690,7 @@ export function ModelPickerChatsSection({
                   disabled={currentPage >= totalPages}
                   onClick={() => setPage((p) => Math.min(totalPages, Math.min(p, totalPages) + 1))}
                   className={cn(
-                    "flex h-7 w-7 items-center justify-center rounded-[6px] bg-[var(--bone-6)] text-[var(--bone-70)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)] disabled:pointer-events-none disabled:opacity-35",
+                    "flex h-7 w-7 items-center justify-center rounded-[6px] bg-[var(--bone-6)] text-[var(--bone-100)] opacity-70 hover:bg-[var(--bone-10)] hover:opacity-100 disabled:pointer-events-none disabled:opacity-35",
                     TRANSITION,
                     FOCUS_RING,
                   )}

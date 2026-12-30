@@ -73,6 +73,14 @@ const APPROVAL_META: Record<ApprovalMode, { label: string; desc: string }> = {
 }
 const ICON = 'h-4 w-4 shrink-0 opacity-60'
 
+/** Side submenus that hang off the model picker; only one is open at a time. */
+type SubmenuKey = 'effort' | 'agent' | 'permissions'
+type SubmenuPlacement = { left: number; top: number; side: 'right' | 'left' }
+/** Side submenu widths (px) — Effort fits the Thinking toggle row, Permissions the two-line rows. */
+const EFFORT_SUB_WIDTH = 192
+const AGENT_SUB_WIDTH = 148
+const PERM_SUB_WIDTH = 272
+
 export type ComposerAttachment = AttachmentMeta
 
 interface ComposerProps {
@@ -498,22 +506,20 @@ export function Composer(props: ComposerProps) {
   const [modelViewDir, setModelViewDir] = useState<'in' | 'back'>('in')
   const modelPresence = usePopupPresence(openMenu === 'model')
   const plusPresence = usePopupPresence(openMenu === 'plus')
-  const [effortOpen, setEffortOpen] = useState(false)
-  const [agentOpen, setAgentOpen] = useState(false)
-  const [effortPos, setEffortPos] = useState<{ left: number; top: number; side: 'right' | 'left' } | null>(null)
-  const [agentPos, setAgentPos] = useState<{ left: number; top: number; side: 'right' | 'left' } | null>(null)
+  // One side submenu at a time (Effort / Agent / Permissions) together with its fixed placement.
+  const [submenu, setSubmenu] = useState<{ which: SubmenuKey; pos: SubmenuPlacement } | null>(null)
+  const effortOpen = submenu?.which === 'effort'
+  const agentOpen = submenu?.which === 'agent'
+  const permissionsOpen = submenu?.which === 'permissions'
+  const effortPos = effortOpen ? submenu.pos : null
+  const agentPos = agentOpen ? submenu.pos : null
+  const permissionsPos = permissionsOpen ? submenu.pos : null
   // Only one floating popup at a time: opening this menu closes any other open popup.
   usePopupLayer(openMenu !== null, () => setOpenMenu(null))
   // Escape closes an open submenu first; with only the main menu open it closes the menu.
   useEscapeClose(openMenu !== null, () => {
-    if (effortOpen || agentOpen) {
-      setEffortOpen(false)
-      setAgentOpen(false)
-      setEffortPos(null)
-      setAgentPos(null)
-    } else {
-      setOpenMenu(null)
-    }
+    if (submenu) setSubmenu(null)
+    else setOpenMenu(null)
   })
   const [query, setQuery] = useState('')
   const [cfg, setCfg] = useState<LocalConfigState | null>(null)
@@ -602,8 +608,7 @@ export function Composer(props: ComposerProps) {
   // Other chat surfaces (e.g. error card "Switch model") ask the composer to open its model picker.
   useEffect(() => {
     const openPicker = () => {
-      setEffortOpen(false)
-      setAgentOpen(false)
+      setSubmenu(null)
       setOpenMenu('model')
       setModelView('models')
       setQuery('')
@@ -619,12 +624,7 @@ export function Composer(props: ComposerProps) {
       closeSubsNow()
       return
     }
-    const closeSubs = () => {
-      setEffortOpen(false)
-      setAgentOpen(false)
-      setEffortPos(null)
-      setAgentPos(null)
-    }
+    const closeSubs = () => setSubmenu(null)
     window.addEventListener('resize', closeSubs)
     window.addEventListener('scroll', closeSubs, true)
     return () => {
@@ -652,10 +652,7 @@ export function Composer(props: ComposerProps) {
       if (isInsidePopup(target)) return
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
         setOpenMenu(null)
-        setEffortOpen(false)
-        setAgentOpen(false)
-        setEffortPos(null)
-        setAgentPos(null)
+        setSubmenu(null)
       }
     }
     document.addEventListener('mousedown', onDown)
@@ -770,7 +767,7 @@ export function Composer(props: ComposerProps) {
 
   // Submenu hover intent: short delay before opening, longer grace before closing so the
   // pointer can travel from the row into the submenu (WCAG 1.4.13). Only one submenu can be
-  // open at a time — opening Effort closes Agent and vice versa.
+  // open at a time — opening Effort closes Agent/Permissions and vice versa.
   const subOpenTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const subCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const clearSubTimers = () => {
@@ -779,31 +776,27 @@ export function Composer(props: ComposerProps) {
   }
   const closeSubsNow = () => {
     clearSubTimers()
-    setEffortOpen(false)
-    setAgentOpen(false)
-    setEffortPos(null)
-    setAgentPos(null)
+    setSubmenu(null)
   }
-  const openSubNow = (which: 'effort' | 'agent', row: HTMLElement) => {
+  const openSubNow = (which: SubmenuKey, row: HTMLElement) => {
     clearSubTimers()
     if (which === 'effort') {
-      setEffortPos(placeSubmenu(row, 172, cap.levels.length * 31 + 10))
-      setAgentOpen(false)
-      setAgentPos(null)
-      setEffortOpen(true)
+      // Thinking toggle row on top, then one row per effort level (plus the divider between them).
+      const divider = cap.levels.length > 0 ? 9 : 0
+      setSubmenu({ which, pos: placeSubmenu(row, EFFORT_SUB_WIDTH, (cap.levels.length + 1) * 31 + divider + 10) })
     } else if (which === 'agent') {
-      setAgentPos(placeSubmenu(row, 272, PRESET_IDS.length * 31 + APPROVAL_MODES.length * 56 + 46))
-      setEffortOpen(false)
-      setEffortPos(null)
-      setAgentOpen(true)
+      setSubmenu({ which, pos: placeSubmenu(row, AGENT_SUB_WIDTH, PRESET_IDS.length * 31 + 10) })
+    } else {
+      // Permissions: 4 two-line rows (label + description, ~56px each).
+      setSubmenu({ which, pos: placeSubmenu(row, PERM_SUB_WIDTH, APPROVAL_MODES.length * 56 + 10) })
     }
   }
-  const submenuEnter = (which: 'effort' | 'agent', row: HTMLElement) => {
+  const submenuEnter = (which: SubmenuKey, row: HTMLElement) => {
     if (subCloseTimer.current) { clearTimeout(subCloseTimer.current); subCloseTimer.current = null }
-    if (which === 'effort' ? effortOpen : agentOpen) return
+    if (submenu?.which === which) return
     if (subOpenTimer.current) clearTimeout(subOpenTimer.current)
     // Instant switch: with another submenu already open, hover swaps straight over.
-    if (effortOpen || agentOpen) { openSubNow(which, row); return }
+    if (submenu) { openSubNow(which, row); return }
     subOpenTimer.current = setTimeout(() => {
       subOpenTimer.current = null
       openSubNow(which, row)
@@ -814,10 +807,7 @@ export function Composer(props: ComposerProps) {
     if (subCloseTimer.current) clearTimeout(subCloseTimer.current)
     subCloseTimer.current = setTimeout(() => {
       subCloseTimer.current = null
-      setEffortOpen(false)
-      setAgentOpen(false)
-      setEffortPos(null)
-      setAgentPos(null)
+      setSubmenu(null)
     }, 150)
   }
   const submenuStay = () => {
@@ -961,8 +951,7 @@ export function Composer(props: ComposerProps) {
                 setOpenMenu('model')
                 setModelView('models')
                 setQuery('')
-                setEffortOpen(false)
-                setAgentOpen(false)
+                setSubmenu(null)
               }}
               className="flex h-6 shrink-0 items-center justify-center rounded-[6px] bg-[var(--bone-10)] px-2 text-[12px] font-medium text-[var(--bone-100)] transition-colors hover:bg-[var(--bone-15)]"
             >
@@ -1196,96 +1185,95 @@ export function Composer(props: ComposerProps) {
                   </button>
 
                   {cap.supported ? (
-                    <>
-                      <div className={cn(ROW, 'cursor-default hover:bg-transparent hover:text-[var(--bone-70)]')}>
-                        <span className="flex-1 font-medium">Thinking</span>
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={thinkingOn}
-                          aria-label="Thinking"
-                          disabled={!cap.canDisable}
-                          onClick={() =>
-                            void setModelSelection({
-                              thinking: !thinkingOn,
-                              effort: !thinkingOn ? (sel.effort ?? cap.recommendedLevel) : sel.effort,
-                            })
-                          }
-                          className={cn(
-                            'relative h-[16px] w-[28px] rounded-full transition-colors',
-                            thinkingOn ? 'bg-[var(--brand-blue)]' : 'bg-[var(--bone-15)]',
-                            !cap.canDisable && 'cursor-default opacity-60',
-                          )}
-                        >
-                          <span
-                            className={cn(
-                              'absolute top-[2px] h-[12px] w-[12px] rounded-full bg-white transition-all',
-                              thinkingOn ? 'left-[14px]' : 'left-[2px]',
-                            )}
-                          />
-                        </button>
-                      </div>
-                      {!cap.toggleOnly ? (
-                        <div className="relative">
-                          <button
-                            type="button"
-                            className={cn(ROW, effortOpen && 'bg-[var(--hover-bg)] text-[var(--bone-100)]')}
-                            disabled={!thinkingOn}
-                            onMouseEnter={(e) => { if (thinkingOn) submenuEnter('effort', e.currentTarget) }}
-                            onMouseLeave={submenuLeave}
-                            onClick={(e) => {
-                              if (effortOpen) { closeSubsNow(); return }
-                              openSubNow('effort', e.currentTarget)
-                            }}
-                          >
-                            <span className="flex-1 font-medium">Effort</span>
-                            <span className="text-[12.5px] font-normal text-[var(--bone-60)]">{effort ? effortLabel(effort) : '—'}</span>
-                            <ChevronRight className={ICON} strokeWidth={2} />
-                          </button>
-                          {effortOpen && thinkingOn && effortPos && typeof document !== 'undefined'
-                            ? createPortal(
-                                <div
-                                  data-flowr-model-submenu
-                                  data-popup-state="open"
-                                  data-popup-motion={effortPos.side === 'left' ? 'left' : 'right'}
-                                  className={cn(PANEL, 'z-[310] w-[172px] overflow-y-auto')}
-                                  style={{ left: effortPos.left, top: effortPos.top }}
-                                  onMouseEnter={submenuStay}
-                                  onMouseLeave={submenuLeave}
+                    <div className="relative">
+                      <button
+                        type="button"
+                        className={cn(ROW, effortOpen && 'bg-[var(--hover-bg)] text-[var(--bone-100)]')}
+                        onMouseEnter={(e) => submenuEnter('effort', e.currentTarget)}
+                        onMouseLeave={submenuLeave}
+                        onClick={(e) => {
+                          if (effortOpen) { closeSubsNow(); return }
+                          openSubNow('effort', e.currentTarget)
+                        }}
+                      >
+                        <span className="flex-1 font-medium">Effort</span>
+                        <span className="text-[12.5px] font-normal text-[var(--bone-60)]">
+                          {effort ? effortLabel(effort) : cap.toggleOnly ? (thinkingOn ? 'On' : 'Off') : '—'}
+                        </span>
+                        <ChevronRight className={ICON} strokeWidth={2} />
+                      </button>
+                      {effortOpen && effortPos && typeof document !== 'undefined'
+                        ? createPortal(
+                            <div
+                              data-flowr-model-submenu
+                              data-popup-state="open"
+                              data-popup-motion={effortPos.side === 'left' ? 'left' : 'right'}
+                              className={cn(PANEL, 'z-[310] w-[192px] overflow-y-auto')}
+                              style={{ left: effortPos.left, top: effortPos.top }}
+                              onMouseEnter={submenuStay}
+                              onMouseLeave={submenuLeave}
+                            >
+                              <span
+                                className="flowr-submenu-bridge"
+                                data-side={effortPos.side}
+                                aria-hidden="true"
+                              />
+                              {/* Thinking is the top row of the Effort submenu; levels below dim while it is off. */}
+                              <div className={cn(ROW, 'cursor-default hover:bg-transparent hover:text-[var(--bone-70)]')}>
+                                <span className="flex-1 font-medium">Thinking</span>
+                                <button
+                                  type="button"
+                                  role="switch"
+                                  aria-checked={thinkingOn}
+                                  aria-label="Thinking"
+                                  disabled={!cap.canDisable}
+                                  onClick={() =>
+                                    void setModelSelection({
+                                      thinking: !thinkingOn,
+                                      effort: !thinkingOn ? (sel.effort ?? cap.recommendedLevel) : sel.effort,
+                                    })
+                                  }
+                                  className={cn(
+                                    'relative h-[16px] w-[28px] rounded-full transition-colors',
+                                    thinkingOn ? 'bg-[var(--brand-blue)]' : 'bg-[var(--bone-15)]',
+                                    !cap.canDisable && 'cursor-default opacity-60',
+                                  )}
                                 >
                                   <span
-                                    className="flowr-submenu-bridge"
-                                    data-side={effortPos.side}
-                                    aria-hidden="true"
+                                    className={cn(
+                                      'absolute top-[2px] h-[12px] w-[12px] rounded-full bg-white transition-all',
+                                      thinkingOn ? 'left-[14px]' : 'left-[2px]',
+                                    )}
                                   />
-                                  {cap.levels.map((lvl) => {
-                                    const active = lvl === effort
-                                    return (
-                                      <button
-                                        key={lvl}
-                                        type="button"
-                                        className={ROW}
-                                        onClick={() => {
-                                          void setModelSelection({ effort: lvl as EffortLevel, thinking: true })
-                                          closeSubsNow()
-                                          setOpenMenu(null)
-                                          }}
-                                      >
-                                        <span className="flex-1">{effortLabel(lvl)}</span>
-                                        {lvl === cap.recommendedLevel ? (
-                                          <span className="text-[11.5px] font-normal text-[var(--bone-35)]">Default</span>
-                                        ) : null}
-                                        {active ? <Check className="flowr-menu-check h-4 w-4 shrink-0" strokeWidth={2.4} /> : null}
-                                      </button>
-                                    )
-                                  })}
-                                </div>,
-                                document.body,
-                              )
-                            : null}
-                        </div>
-                      ) : null}
-                    </>
+                                </button>
+                              </div>
+                              {cap.levels.length > 0 ? <div className="my-1 h-px bg-[var(--bone-10)]" /> : null}
+                              {cap.levels.map((lvl) => {
+                                const active = lvl === effort
+                                return (
+                                  <button
+                                    key={lvl}
+                                    type="button"
+                                    className={cn(ROW, !thinkingOn && 'opacity-45')}
+                                    onClick={() => {
+                                      void setModelSelection({ effort: lvl as EffortLevel, thinking: true })
+                                      closeSubsNow()
+                                      setOpenMenu(null)
+                                    }}
+                                  >
+                                    <span className="flex-1">{effortLabel(lvl)}</span>
+                                    {lvl === cap.recommendedLevel ? (
+                                      <span className="text-[11.5px] font-normal text-[var(--bone-35)]">Default</span>
+                                    ) : null}
+                                    {active ? <Check className="flowr-menu-check h-4 w-4 shrink-0" strokeWidth={2.4} /> : null}
+                                  </button>
+                                )
+                              })}
+                            </div>,
+                            document.body,
+                          )
+                        : null}
+                    </div>
                   ) : null}
 
                   <div className="popup-divider" />
@@ -1312,7 +1300,7 @@ export function Composer(props: ComposerProps) {
                             data-flowr-model-submenu
                             data-popup-state="open"
                             data-popup-motion={agentPos.side === 'left' ? 'left' : 'right'}
-                            className={cn(PANEL, 'z-[310] w-[272px] max-h-[75vh] overflow-y-auto')}
+                            className={cn(PANEL, 'z-[310] w-[148px] max-h-[75vh] overflow-y-auto')}
                             style={{ left: agentPos.left, top: agentPos.top }}
                             onMouseEnter={submenuStay}
                             onMouseLeave={submenuLeave}
@@ -1341,11 +1329,45 @@ export function Composer(props: ComposerProps) {
                                 </Tooltip>
                               )
                             })}
-                            <div className="my-1 h-px bg-[var(--bone-10)]" />
-                            <MenuSection className="flex items-center gap-1.5">
-                              <ShieldCheck className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
-                              Permissions
-                            </MenuSection>
+                          </div>,
+                          document.body,
+                        )
+                      : null}
+                  </div>
+                  <div className="relative">
+                    <button
+                      type="button"
+                      className={cn(ROW, permissionsOpen && 'bg-[var(--hover-bg)] text-[var(--bone-100)]')}
+                      onMouseEnter={(e) => submenuEnter('permissions', e.currentTarget)}
+                      onMouseLeave={submenuLeave}
+                      onClick={(e) => {
+                        if (permissionsOpen) { closeSubsNow(); return }
+                        openSubNow('permissions', e.currentTarget)
+                      }}
+                    >
+                      <ShieldCheck className={ICON} strokeWidth={2} />
+                      <span className="flex-1 font-medium">Permissions</span>
+                      <span className="text-[12.5px] font-normal text-[var(--bone-60)]">
+                        {APPROVAL_META[effectiveApproval].label}
+                      </span>
+                      <ChevronRight className={ICON} strokeWidth={2} />
+                    </button>
+                    {permissionsOpen && permissionsPos && typeof document !== 'undefined'
+                      ? createPortal(
+                          <div
+                            data-flowr-model-submenu
+                            data-popup-state="open"
+                            data-popup-motion={permissionsPos.side === 'left' ? 'left' : 'right'}
+                            className={cn(PANEL, 'z-[310] w-[272px] max-h-[75vh] overflow-y-auto')}
+                            style={{ left: permissionsPos.left, top: permissionsPos.top }}
+                            onMouseEnter={submenuStay}
+                            onMouseLeave={submenuLeave}
+                          >
+                            <span
+                              className="flowr-submenu-bridge"
+                              data-side={permissionsPos.side}
+                              aria-hidden="true"
+                            />
                             <div className="flex flex-col gap-[var(--menu-gap)]">
                               {APPROVAL_MODES.map((m) => {
                                 const active = m === effectiveApproval

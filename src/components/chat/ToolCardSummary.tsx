@@ -52,7 +52,7 @@ export function ToolCardSummary({ card }: { card: ToolCardRecord }) {
       <span className="chip-compact-label">{label}</span>
       {hasDetails ? (
         <ChevronRight
-          className={cn('h-3.5 w-3.5 shrink-0 text-[var(--bone-35)] transition-transform', open && 'rotate-90')}
+          className={cn('h-3.5 w-3.5 shrink-0 text-[var(--bone-100)] opacity-35 transition-transform', open && 'rotate-90')}
           strokeWidth={2}
         />
       ) : null}

@@ -192,7 +192,7 @@ function AddPluginMenu({ onAction }: { onAction: (a: { title: string; descriptio
                 }}
                 className="flowr-menu-item"
               >
-                <Icon className="h-4 w-4 shrink-0 text-[var(--bone-60)]" strokeWidth={2} />
+                <Icon className="h-4 w-4 shrink-0" strokeWidth={2} />
                 {a.label}
               </button>
             );
@@ -309,7 +309,7 @@ function InstalledSkillCard({
             !enabled && "opacity-50",
           )}
         >
-          <Icon className="h-[19px] w-[19px] text-[var(--bone-90)]" strokeWidth={1.75} />
+          <Icon className="h-[19px] w-[19px] text-[var(--bone-100)] opacity-90" strokeWidth={1.75} />
         </span>
         <div className={cn("min-w-0 flex-1 pt-0.5 transition-opacity duration-150", !enabled && "opacity-55")}>
           <div className="truncate text-[14px] font-medium leading-snug text-[var(--bone-100)]">{titleFromSlug(skill.name)}</div>
@@ -333,7 +333,7 @@ function InstalledSkillCard({
                 aria-label={`Remove ${skill.name}`}
                 disabled={busy}
                 onClick={() => onRemove(skill)}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--bone-35)] transition-colors duration-150 ease-out hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-blue)] disabled:pointer-events-none disabled:opacity-50"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--bone-100)] opacity-35 transition-[opacity,background-color] duration-150 ease-out hover:bg-[var(--hover-bg)] hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-blue)] disabled:pointer-events-none disabled:opacity-15"
               >
                 <Trash2 className="h-[15px] w-[15px]" strokeWidth={1.75} />
               </button>
@@ -375,7 +375,7 @@ function LibrarySkillCard({
     <div className="flex flex-col rounded-[16px] border border-dashed border-[var(--bone-12)] bg-[var(--bone-2)] p-4 transition-colors duration-150 ease-out hover:border-[var(--bone-20)] hover:bg-[var(--hover-bg)]">
       <div className="flex items-start gap-3">
         <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-[var(--bone-6)]">
-          <Icon className="h-[19px] w-[19px] text-[var(--bone-90)]" strokeWidth={1.75} />
+          <Icon className="h-[19px] w-[19px] text-[var(--bone-100)] opacity-90" strokeWidth={1.75} />
         </span>
         <div className="min-w-0 flex-1 pt-0.5">
           <div className="truncate text-[14px] font-medium leading-snug text-[var(--bone-100)]">{titleFromSlug(skill.name)}</div>
@@ -403,8 +403,8 @@ function LibrarySkillCard({
 
 
 const SECONDARY_BUTTON =
-  "inline-flex h-7 items-center justify-center gap-1.5 rounded-[8px] border border-[var(--bone-10)] bg-transparent px-2.5 text-[11.5px] font-medium leading-none text-[var(--bone-90)] " +
-  "transition-colors duration-150 ease-out hover:bg-[var(--hover-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-blue)] disabled:pointer-events-none disabled:opacity-50";
+  "inline-flex h-7 items-center justify-center gap-1.5 rounded-[8px] border border-[var(--bone-10)] bg-transparent px-2.5 text-[11.5px] font-medium leading-none text-[var(--bone-100)] opacity-90 " +
+  "transition-[opacity,background-color] duration-150 ease-out hover:bg-[var(--hover-bg)] hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-blue)] disabled:pointer-events-none disabled:opacity-50";
 
 export function PluginsPage() {
   const [filter, setFilter] = useState<Filter>("connector");
@@ -741,7 +741,7 @@ export function PluginsPage() {
             <section className="mt-8">
               <div className="mb-2 px-4 text-[17px] font-semibold text-[var(--bone-90)]">Skills</div>
               <div className="flex items-center gap-4 rounded-[16px] border border-dashed border-[var(--bone-12)] bg-[var(--bone-2)] px-5 py-5">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-[var(--bone-6)] text-[var(--bone-60)]">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-[var(--bone-6)] text-[var(--bone-100)] opacity-60">
                   <BookOpen className="h-[18px] w-[18px]" strokeWidth={1.75} />
                 </span>
                 <div className="min-w-0 flex-1">

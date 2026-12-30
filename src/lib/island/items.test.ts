@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   attentionKey,
   buildIslandItems,
+  filterStaleIslandFailures,
   islandSummary,
   topIslandItems,
   type IslandConversation,
@@ -138,6 +139,121 @@ describe('buildIslandItems', () => {
     });
     expect(items).toHaveLength(1);
     expect(items[0].kind).toBe('error');
+  });
+
+  it('marks a recovered interrupted turn as status "interrupted"', () => {
+    const items = buildIslandItems({
+      sessions: {
+        c1: session({
+          key: 'c1',
+          error: { title: 'Interrupted reply', message: 'Interrupted — open the chat to continue or discard it.' },
+        }),
+      },
+      conversations: [],
+    });
+    expect(items).toHaveLength(1);
+    expect(items[0].kind).toBe('error');
+    expect(items[0].status).toBe('interrupted');
+  });
+});
+
+describe('filterStaleIslandFailures', () => {
+  const HOUR = 60 * 60 * 1000;
+  const NOW = 1_800_000_000_000;
+  const iso = (ms: number) => new Date(ms).toISOString();
+
+  it('shows a fresh interrupted row (< 24h) and hides a stale one (> 24h)', () => {
+    const fresh = buildIslandItems({
+      sessions: {
+        c1: session({ key: 'c1', updatedAt: NOW - 2 * HOUR, error: { title: 'Interrupted reply' } }),
+      },
+      conversations: [],
+    });
+    expect(filterStaleIslandFailures(fresh, NOW).map((i) => i.id)).toEqual(['c1']);
+
+    const stale = buildIslandItems({
+      sessions: {
+        c1: session({ key: 'c1', updatedAt: NOW - 25 * HOUR, error: { title: 'Interrupted reply' } }),
+      },
+      conversations: [],
+    });
+    expect(stale[0].status).toBe('interrupted');
+    expect(filterStaleIslandFailures(stale, NOW)).toEqual([]);
+  });
+
+  it('hides a stale error row (conversation error_pending and session error)', () => {
+    const fromConversation = buildIslandItems({
+      sessions: {},
+      conversations: [conv('c1', 'Broken', { error_pending: true, updated: iso(NOW - 30 * HOUR) })],
+    });
+    expect(filterStaleIslandFailures(fromConversation, NOW)).toEqual([]);
+
+    const fromSession = buildIslandItems({
+      sessions: { c2: session({ key: 'c2', updatedAt: NOW - 26 * HOUR, error: { message: 'Rate limited' } }) },
+      conversations: [],
+    });
+    expect(filterStaleIslandFailures(fromSession, NOW)).toEqual([]);
+
+    // Still fresh → stays.
+    const freshError = buildIslandItems({
+      sessions: {},
+      conversations: [conv('c3', 'Just failed', { error_pending: true, updated: iso(NOW - 1 * HOUR) })],
+    });
+    expect(filterStaleIslandFailures(freshError, NOW).map((i) => i.id)).toEqual(['c3']);
+  });
+
+  it('keeps stale completed (ready) and running rows regardless of age', () => {
+    const items = buildIslandItems({
+      sessions: {
+        c1: session({ key: 'c1', isStreaming: true, status: 'Working…', updatedAt: NOW - 72 * HOUR }),
+        c2: session({ key: 'c2', unread: true, updatedAt: NOW - 72 * HOUR }),
+      },
+      conversations: [conv('c1', 'Running'), conv('c2', 'Done')],
+    });
+    expect(items.map((i) => [i.id, i.kind])).toEqual([
+      ['c1', 'running'],
+      ['c2', 'ready'],
+    ]);
+    expect(filterStaleIslandFailures(items, NOW).map((i) => i.id)).toEqual(['c1', 'c2']);
+  });
+
+  it('keeps queued / awaiting rows and failures with an unknown timestamp', () => {
+    const items = [
+      {
+        id: 'q1',
+        kind: 'input' as const,
+        priority: 2,
+        chatId: 'q1',
+        sessionKey: null,
+        title: 'Question',
+        detail: 'Needs your answer',
+        status: 'queued',
+        updatedAt: NOW - 48 * HOUR,
+      },
+      {
+        id: 'u1',
+        kind: 'error' as const,
+        priority: 3,
+        chatId: 'u1',
+        sessionKey: null,
+        title: 'Undated failure',
+        detail: 'Last reply failed',
+        status: 'error',
+        updatedAt: 0,
+      },
+      {
+        id: 'i1',
+        kind: 'ready' as const,
+        priority: 5,
+        chatId: 'i1',
+        sessionKey: null,
+        title: 'Interrupted (status only)',
+        detail: 'Interrupted',
+        status: 'interrupted',
+        updatedAt: NOW - 48 * HOUR,
+      },
+    ];
+    expect(filterStaleIslandFailures(items, NOW).map((i) => i.id)).toEqual(['q1', 'u1']);
   });
 });
 

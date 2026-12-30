@@ -352,7 +352,7 @@ export function BrowserPane({
   };
 
   const iconBtn =
-    'flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] disabled:pointer-events-none disabled:opacity-30';
+    'flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] text-[var(--bone-100)] opacity-60 transition-[opacity,background-color] hover:bg-[var(--hover-bg)] hover:opacity-100 disabled:pointer-events-none disabled:opacity-30';
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--app-background)]">
@@ -595,7 +595,7 @@ function BrowserSettingsMenu({ left, top, onClose }: { left: number; top: number
     <div className="px-2.5 pb-1 pt-1.5 text-[11px] font-medium text-[var(--bone-35)]">{text}</div>
   );
   const stepBtn =
-    'flex h-6 w-6 items-center justify-center rounded-[6px] text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] disabled:pointer-events-none disabled:opacity-30';
+    'flex h-6 w-6 items-center justify-center rounded-[6px] text-[var(--bone-100)] opacity-60 transition-[opacity,background-color] hover:bg-[var(--hover-bg)] hover:opacity-100 disabled:pointer-events-none disabled:opacity-30';
 
   if (typeof document === 'undefined') return null;
 

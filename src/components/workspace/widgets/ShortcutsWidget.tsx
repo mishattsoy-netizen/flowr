@@ -616,7 +616,7 @@ function VaultHealthPanel() {
           disabled={loading}
           aria-label="Check vault now"
           title="Check now"
-          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] disabled:opacity-50"
+          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-100)] opacity-60 hover:bg-[var(--hover-bg)] hover:opacity-100 disabled:opacity-50"
         >
           <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} strokeWidth={1.75} />
         </button>
@@ -686,7 +686,7 @@ function VaultHealthPanel() {
                     onClick={() => setReview(false)}
                     disabled={busy}
                     aria-label="Close"
-                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] disabled:opacity-50"
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-100)] opacity-60 hover:bg-[var(--hover-bg)] hover:opacity-100 disabled:opacity-50"
                   >
                     <X className="h-4 w-4" strokeWidth={1.75} />
                   </button>

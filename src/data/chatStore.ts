@@ -22,6 +22,7 @@ import { useChatTabsStore } from '@/data/chatTabsStore'
 import { useChatSwitchStore } from '@/data/chatSwitchStore'
 import { useStore } from '@/data/store'
 import { chatHeaderKey } from '@/lib/headerTabs'
+import { INTERRUPTED_ERROR_TITLE } from '@/lib/island/items'
 
 const notifyHealthRefresh = () => {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('flowr:health-refresh'))
@@ -1007,7 +1008,6 @@ export const useChatStore = create<ChatState>()((set, get) => {
     }
   }
 
-  const INTERRUPTED_ERROR_TITLE = 'Interrupted reply'
   const clearInterruptedError = (s: ChatSessionState): ChatSessionState =>
     s.error?.title === INTERRUPTED_ERROR_TITLE ? { ...s, error: null } : s
   const updateSession = (key: string, patch: Partial<ChatSessionState>) => {
@@ -1027,7 +1027,9 @@ export const useChatStore = create<ChatState>()((set, get) => {
           error: null,
           updatedAt: Date.now(),
         }
-      return { sessions: { ...st.sessions, [key]: { ...base, ...patch, updatedAt: Date.now() } } }
+      // A caller that knows when the thing actually happened (e.g. a recovered turn
+      // journal's timestamp) can pin updatedAt; otherwise it tracks "now".
+      return { sessions: { ...st.sessions, [key]: { ...base, ...patch, updatedAt: patch.updatedAt ?? Date.now() } } }
     })
   }
 
@@ -2459,6 +2461,9 @@ export const useChatStore = create<ChatState>()((set, get) => {
           const cur = st.sessions[it.chatId]
           if (cur && (cur.isStreaming || cur.isCompressing)) continue
           if (cur && cur.error?.title === INTERRUPTED_ERROR_TITLE) continue
+          // Keep the journal's own timestamp so the island can age out stale interrupted rows
+          // (a fresh Date.now() here would make a week-old crashed turn look brand new).
+          const journalAt = typeof it.updatedAt === 'number' && Number.isFinite(it.updatedAt) && it.updatedAt > 0 ? it.updatedAt : Date.now()
           updateSession(it.chatId, {
             chatId: it.chatId,
             mode: 'chat',
@@ -2466,6 +2471,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
             remote: false,
             waitingApproval: false,
             status: null,
+            updatedAt: journalAt,
             error: {
               code: 'unknown',
               title: INTERRUPTED_ERROR_TITLE,

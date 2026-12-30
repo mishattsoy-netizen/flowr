@@ -52,8 +52,8 @@ export function ChromeButton({
           'flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] cursor-pointer transition-colors duration-100',
           active
             ? 'bg-[var(--tone-blue-soft)] text-[var(--brand-blue)] hover:bg-[var(--tone-blue-soft)] hover:text-[var(--brand-blue)]'
-            : 'text-[var(--bone-70)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]',
-          disabled && 'cursor-default opacity-35 hover:bg-transparent hover:text-[var(--bone-70)]',
+            : 'text-[var(--bone-100)] opacity-70 hover:bg-[var(--hover-bg)] hover:opacity-100',
+          disabled && 'cursor-default disabled:opacity-35 hover:bg-transparent',
           className,
         )}
       >

@@ -51,16 +51,16 @@ export function ApprovalCard({
     <div className="w-full rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] px-3.5 py-3">
       <div className="flex items-center gap-2">
         {approval.allowAlways === false ? (
-          <FileText className="h-4 w-4 shrink-0 text-[var(--bone-60)]" strokeWidth={2} />
+          <FileText className="h-4 w-4 shrink-0 text-[var(--bone-100)] opacity-60" strokeWidth={2} />
         ) : (
-          <Terminal className="h-4 w-4 shrink-0 text-[var(--bone-60)]" strokeWidth={2} />
+          <Terminal className="h-4 w-4 shrink-0 text-[var(--bone-100)] opacity-60" strokeWidth={2} />
         )}
         <p className="flex-1 text-[14px] font-medium leading-snug text-[var(--bone-100)]">
           {waiting ? (approval.title || 'Run this command?') : DECIDED_LABEL[decision as ApprovalChoice]}
         </p>
         {!waiting ? (
           decision === 'deny' ? (
-            <X className="h-4 w-4 shrink-0 text-[var(--bone-60)]" strokeWidth={2} />
+            <X className="h-4 w-4 shrink-0 text-[var(--bone-100)] opacity-60" strokeWidth={2} />
           ) : (
             <Check className="h-4 w-4 shrink-0 text-[var(--brand-blue)]" strokeWidth={2.2} />
           )

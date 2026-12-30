@@ -121,7 +121,7 @@ export function ChangedFilesStrip({ tools }: { tools: UiToolCall[] }) {
           onClick={() => setOpen((v) => !v)}
           className="flex h-9 w-full items-center gap-2 px-3 text-left transition-colors hover:bg-[var(--bone-3)]"
         >
-          <FileDiff className="h-3.5 w-3.5 shrink-0 text-[var(--bone-35)]" strokeWidth={2} />
+          <FileDiff className="h-3.5 w-3.5 shrink-0 text-[var(--bone-100)] opacity-35" strokeWidth={2} />
           <span className="shrink-0 text-[12.5px] font-medium text-[var(--bone-70)]">
             {files.length} file{files.length === 1 ? '' : 's'} changed
           </span>
@@ -137,7 +137,7 @@ export function ChangedFilesStrip({ tools }: { tools: UiToolCall[] }) {
           </span>
           <span className="min-w-0 flex-1" />
           <ChevronRight
-            className={cn('h-3.5 w-3.5 shrink-0 text-[var(--bone-35)] transition-transform duration-200 ease-out', open && 'rotate-90')}
+            className={cn('h-3.5 w-3.5 shrink-0 text-[var(--bone-100)] opacity-35 transition-transform duration-200 ease-out', open && 'rotate-90')}
             strokeWidth={2}
           />
         </button>
@@ -149,7 +149,7 @@ export function ChangedFilesStrip({ tools }: { tools: UiToolCall[] }) {
               const FileTypeIcon = fileIconFor(name)
               return (
                 <div key={f.path} className="flex min-w-0 items-center gap-2 px-3 py-1.5">
-                  <FileTypeIcon className="h-3.5 w-3.5 shrink-0 text-[var(--bone-60)]" strokeWidth={2} />
+                  <FileTypeIcon className="h-3.5 w-3.5 shrink-0 text-[var(--bone-100)] opacity-60" strokeWidth={2} />
                   <span className="min-w-0 flex-1 truncate">
                     <span className="text-[12.5px] font-medium text-[var(--bone-90)]">{name}</span>
                     {dir ? <span className="ml-1.5 font-mono text-[11.5px] text-[var(--bone-35)]">{dir}</span> : null}

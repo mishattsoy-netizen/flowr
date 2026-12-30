@@ -69,10 +69,10 @@ const PLAN_STATUS_ICON: Record<PlanStepStatus, LucideIcon> = {
 }
 
 const PLAN_STATUS_ICON_CLASS: Record<PlanStepStatus, string> = {
-  done: 'text-[var(--bone-35)]',
+  done: 'text-[var(--bone-100)] opacity-35',
   in_progress: 'text-[var(--brand-blue)]',
-  pending: 'text-[var(--bone-35)] opacity-45',
-  skipped: 'text-[var(--bone-35)] opacity-55',
+  pending: 'text-[var(--bone-100)] opacity-20',
+  skipped: 'text-[var(--bone-100)] opacity-25',
 }
 
 const PLAN_STATUS_TEXT_CLASS: Record<PlanStepStatus, string> = {
@@ -268,7 +268,7 @@ export function PlanBody({ plan, variant = 'chat' }: { plan: PlanState; variant?
                   </span>
                   <span className={cn('flex shrink-0 items-center', z.phaseHeadLine)}>
                     <ChevronRight
-                      className={cn('h-3.5 w-3.5 text-[var(--bone-35)] transition-transform', !closed && 'rotate-90')}
+                      className={cn('h-3.5 w-3.5 text-[var(--bone-100)] opacity-35 transition-transform', !closed && 'rotate-90')}
                       strokeWidth={2}
                     />
                   </span>
@@ -321,7 +321,7 @@ export function PlanBlock({ plan, streaming }: { plan: PlanState; streaming?: bo
         </span>
         <span className="chip-compact-label">{label}</span>
         <ChevronRight
-          className={cn('h-3.5 w-3.5 shrink-0 text-[var(--bone-35)] transition-transform', open && 'rotate-90')}
+          className={cn('h-3.5 w-3.5 shrink-0 text-[var(--bone-100)] opacity-35 transition-transform', open && 'rotate-90')}
           strokeWidth={2}
         />
       </button>
@@ -619,7 +619,7 @@ function Arrow({ open, className }: { open: boolean; className?: string }) {
   return (
     <ChevronRight
       className={cn(
-        'h-4 w-4 shrink-0 text-[var(--bone-60)] transition-transform duration-200 ease-out',
+        'h-4 w-4 shrink-0 text-[var(--bone-100)] opacity-60 transition-transform duration-200 ease-out',
         open && 'rotate-90',
         className,
       )}
@@ -776,7 +776,7 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
         className="flex w-full items-start gap-2 px-3.5 py-2.5 text-left"
       >
         <Icon
-          className={cn('mt-[2.5px] h-4 w-4 shrink-0', failed ? 'text-danger' : 'text-[var(--bone-35)]')}
+          className={cn('mt-[2.5px] h-4 w-4 shrink-0', failed ? 'text-danger' : 'text-[var(--bone-100)] opacity-35')}
           strokeWidth={2}
         />
         {running ? (
@@ -963,7 +963,7 @@ function ReasoningStep({ text, first }: { text: string; first: boolean }) {
   return (
     <div className={cn(!first && 'border-t border-[var(--bone-6)]')}>
       <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-start gap-2 px-3.5 py-2.5 text-left">
-        <Lightbulb className="mt-[2.5px] h-4 w-4 shrink-0 text-[var(--bone-35)]" strokeWidth={2} />
+        <Lightbulb className="mt-[2.5px] h-4 w-4 shrink-0 text-[var(--bone-100)] opacity-35" strokeWidth={2} />
         <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5">
           <span className="text-[14px] font-medium text-[var(--bone-90)]">Thought process</span>
           <Arrow open={open} />

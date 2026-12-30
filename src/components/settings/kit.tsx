@@ -715,11 +715,11 @@ export function RowMenu({
         disabled={disabled}
         onClick={toggle}
         className={cn(
-          "flex h-8 w-8 items-center justify-center rounded-[8px] text-[var(--bone-60)]",
+          "flex h-8 w-8 items-center justify-center rounded-[8px] text-[var(--bone-100)] opacity-60",
           TRANSITION,
           FOCUS_RING,
-          "hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)] disabled:pointer-events-none disabled:opacity-40",
-          open && "bg-[var(--bone-10)] text-[var(--bone-100)]",
+          "hover:bg-[var(--bone-10)] hover:opacity-100 disabled:pointer-events-none disabled:opacity-40",
+          open && "bg-[var(--bone-10)] opacity-100",
         )}
       >
         <MoreVertical className="h-4 w-4" strokeWidth={2} />

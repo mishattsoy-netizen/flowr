@@ -72,8 +72,8 @@ const CARD =
   'rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] transition-colors duration-150 ease-out hover:bg-[var(--hover-bg)]'
 
 const ACTION_BTN = cn(
-  'inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-[8px] bg-[var(--bone-6)] px-2.5 text-[12px] font-medium text-[var(--bone-90)]',
-  'transition-colors duration-150 ease-out hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)] disabled:pointer-events-none disabled:opacity-40',
+  'inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-[8px] bg-[var(--bone-6)] px-2.5 text-[12px] font-medium text-[var(--bone-100)] opacity-90',
+  'transition-[opacity,background-color] duration-150 ease-out hover:bg-[var(--bone-10)] hover:opacity-100 disabled:pointer-events-none disabled:opacity-40',
   FOCUS_RING,
 )
 
@@ -82,15 +82,15 @@ const ACTION_BTN = cn(
  * `delete-hover` / `danger-soft` globals paint a permanent solid red fill, which is not wanted here.
  */
 const ICON_BTN = cn(
-  'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] text-[var(--bone-35)]',
-  'transition-colors duration-150 ease-out hover:bg-[rgba(229,72,77,0.15)] hover:text-danger disabled:pointer-events-none disabled:opacity-40',
+  'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] text-[var(--bone-100)] opacity-35',
+  'transition-[opacity,color,background-color] duration-150 ease-out hover:bg-[rgba(229,72,77,0.15)] hover:text-danger hover:opacity-100 disabled:pointer-events-none disabled:opacity-15',
   FOCUS_RING,
 )
 
 /** Neutral square icon action (edit): quiet at rest, subtle fill + full-tone glyph on hover. */
 const EDIT_BTN = cn(
-  'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] text-[var(--bone-35)]',
-  'transition-colors duration-150 ease-out hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] disabled:pointer-events-none disabled:opacity-40',
+  'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] text-[var(--bone-100)] opacity-35',
+  'transition-[opacity,background-color] duration-150 ease-out hover:bg-[var(--hover-bg)] hover:opacity-100 disabled:pointer-events-none disabled:opacity-15',
   FOCUS_RING,
 )
 
@@ -277,7 +277,7 @@ function TriggerSelect({
         <span className="min-w-0 flex-1 truncate">{selected.label}</span>
         <ChevronDown
           aria-hidden="true"
-          className={cn('h-3.5 w-3.5 shrink-0 text-[var(--bone-60)] transition-transform duration-150 ease-out', open && 'rotate-180')}
+          className={cn('h-3.5 w-3.5 shrink-0 text-[var(--bone-100)] opacity-60 transition-transform duration-150 ease-out', open && 'rotate-180')}
           strokeWidth={2}
         />
       </button>
@@ -802,7 +802,7 @@ export function RoutinesPanel({ query = '', createNonce = 0 }: { query?: string;
               aria-label={isEdit ? 'Close edit routine form' : 'Close new routine form'}
               title="Close"
               className={cn(
-                'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] text-[var(--bone-60)] transition-colors duration-150 ease-out hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] disabled:pointer-events-none disabled:opacity-40',
+                'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] text-[var(--bone-100)] opacity-60 transition-[opacity,background-color] duration-150 ease-out hover:bg-[var(--hover-bg)] hover:opacity-100 disabled:pointer-events-none disabled:opacity-20',
                 FOCUS_RING,
               )}
             >
@@ -888,7 +888,7 @@ export function RoutinesPanel({ query = '', createNonce = 0 }: { query?: string;
               >
                 {notifyTg ? <Check className="h-3 w-3" strokeWidth={2.6} /> : null}
               </span>
-              <Send className="h-3.5 w-3.5 shrink-0 text-[var(--bone-35)]" strokeWidth={2} aria-hidden="true" />
+              <Send className="h-3.5 w-3.5 shrink-0 text-[var(--bone-100)] opacity-35" strokeWidth={2} aria-hidden="true" />
               Send result to Telegram
             </button>
 
@@ -915,7 +915,7 @@ export function RoutinesPanel({ query = '', createNonce = 0 }: { query?: string;
               onClick={closeForm}
               disabled={adding}
               className={cn(
-                'inline-flex h-8 items-center justify-center rounded-[8px] px-3 text-[12px] font-medium text-[var(--bone-60)] transition-colors duration-150 ease-out hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] disabled:pointer-events-none disabled:opacity-40',
+                'inline-flex h-8 items-center justify-center rounded-[8px] px-3 text-[12px] font-medium text-[var(--bone-100)] opacity-60 transition-[opacity,background-color] duration-150 ease-out hover:bg-[var(--hover-bg)] hover:opacity-100 disabled:pointer-events-none disabled:opacity-20',
                 FOCUS_RING,
               )}
             >

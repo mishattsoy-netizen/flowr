@@ -176,10 +176,10 @@ function ExternalLinkCard({ href, children, pill }: { href: string; children: Re
             <span className="flex items-center gap-2">
               <span className="relative flex h-8 w-7 shrink-0 items-center justify-center overflow-hidden rounded-[6px] bg-[var(--bone-6)]">
                 {isMail ? (
-                  <AtSign className="h-4 w-4 text-[var(--bone-70)]" strokeWidth={2} />
+                  <AtSign className="h-4 w-4 text-[var(--bone-100)] opacity-70" strokeWidth={2} />
                 ) : (
                   <>
-                    <Globe className="h-4 w-4 text-[var(--bone-60)]" strokeWidth={2} />
+                    <Globe className="h-4 w-4 text-[var(--bone-100)] opacity-60" strokeWidth={2} />
                     {favicon ? (
                       <img
                         src={favicon}
@@ -204,7 +204,7 @@ function ExternalLinkCard({ href, children, pill }: { href: string; children: Re
               <button
                 type="button"
                 onClick={() => void copy()}
-                className="flex h-7 flex-1 items-center justify-center gap-1 rounded-[6px] bg-[var(--bone-6)] text-[12.5px] font-medium leading-none text-[var(--bone-70)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+                className="flex h-7 flex-1 items-center justify-center gap-1 rounded-[6px] bg-[var(--bone-6)] text-[12.5px] font-medium leading-none text-[var(--bone-100)] opacity-70 transition-[opacity,background-color] hover:bg-[var(--hover-bg)] hover:opacity-100"
               >
                 {copied ? (
                   <Check className="h-2.5 w-2.5 text-[var(--brand-blue)]" strokeWidth={2} />

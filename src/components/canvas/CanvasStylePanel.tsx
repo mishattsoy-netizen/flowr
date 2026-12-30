@@ -188,11 +188,11 @@ function SectionCopyPasteAction({
           className={cn(
             "w-4.5 h-4.5 rounded-[5px] flex items-center justify-center transition-all",
             hasCopied
-              ? "text-[var(--bone-60)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-10)] cursor-pointer"
-              : "text-[var(--bone-20)] opacity-40 cursor-not-allowed"
+              ? "text-[var(--bone-100)] opacity-60 hover:opacity-100 hover:bg-[var(--bone-10)] cursor-pointer"
+              : "text-[var(--bone-100)] opacity-10 cursor-not-allowed"
           )}
         >
-          {pastedSuccess ? <Check className="w-3 h-3 text-[var(--bone-90)]" /> : <Clipboard className="w-3 h-3" />}
+          {pastedSuccess ? <Check className="w-3 h-3" /> : <Clipboard className="w-3 h-3" />}
         </button>
       </Tooltip>
       <Tooltip content={copiedSuccess ? "Copied!" : copyTooltip} position="top" delay={300}>
@@ -1435,7 +1435,7 @@ export function CanvasStylePanel({
                       {/* Aspect ratio connection bridge line */}
                       <div className={cn(
                         "absolute left-[calc(50%-10px)] top-1/2 -translate-y-1/2 flex items-center justify-center w-5 h-4 pointer-events-none z-10",
-                        style.aspectRatioLocked ? "text-[var(--brand-blue)] opacity-80" : "text-[var(--bone-30)] opacity-20"
+                        style.aspectRatioLocked ? "text-[var(--brand-blue)] opacity-80" : "text-[var(--bone-100)] opacity-20"
                       )}>
                         <svg width="12" height="8" viewBox="0 0 12 8" fill="none" stroke="currentColor" strokeWidth="1.5">
                           <path d="M1 4c0-1.5 1-3 3-3h4c2 0 3 1.5 3 3c0 1.5-1 3-3 3H4c-2 0-3-1.5-3-3z" strokeDasharray={style.aspectRatioLocked ? undefined : "1.5 1.5"} />
@@ -1553,7 +1553,7 @@ export function CanvasStylePanel({
                         {/* Aspect ratio connection bridge line */}
                         <div className={cn(
                           "absolute left-[calc(50%-10px)] top-1/2 -translate-y-1/2 flex items-center justify-center w-5 h-4 pointer-events-none z-10",
-                          style.aspectRatioLocked ? "text-[var(--brand-blue)] opacity-80" : "text-[var(--bone-30)] opacity-20"
+                          style.aspectRatioLocked ? "text-[var(--brand-blue)] opacity-80" : "text-[var(--bone-100)] opacity-20"
                         )}>
                           <svg width="12" height="8" viewBox="0 0 12 8" fill="none" stroke="currentColor" strokeWidth="1.5">
                             <path d="M1 4c0-1.5 1-3 3-3h4c2 0 3 1.5 3 3c0 1.5-1 3-3 3H4c-2 0-3-1.5-3-3z" strokeDasharray={style.aspectRatioLocked ? undefined : "1.5 1.5"} />
