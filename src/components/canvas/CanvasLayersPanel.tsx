@@ -1,5 +1,7 @@
 "use client";
 
+import { getBlockLabel } from '@/lib/canvas/blockLabel';
+
 import React, { useMemo, useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { usePopupLayer, usePresenceValue } from '@/components/ui/menu';
@@ -74,20 +76,6 @@ function getBlockIcon(b: EditorBlock) {
   if (b.type === 'image') return <ImageIcon className="w-3.5 h-3.5" />;
   if ((b.type as string) === 'comment') return <MessageSquarePlus className="w-3.5 h-3.5" />;
   return <Square className="w-3.5 h-3.5" />;
-}
-
-function getBlockLabel(b: EditorBlock): string {
-  if (b.canvasStyleExt?.name) return b.canvasStyleExt.name;
-  if (b.type === 'frame') return b.content || 'Frame';
-  if (b.content) {
-    const clean = b.content.replace(/<[^>]+>/g, '').trim();
-    if (clean) return clean.length > 24 ? clean.slice(0, 24) + '…' : clean;
-  }
-  if (b.type === 'shape') {
-    const kind = b.shapeKind ?? 'rect';
-    return kind.charAt(0).toUpperCase() + kind.slice(1);
-  }
-  return b.type.charAt(0).toUpperCase() + b.type.slice(1);
 }
 
 // Tree Item entry for unified hierarchical rendering

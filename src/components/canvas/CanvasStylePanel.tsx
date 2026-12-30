@@ -3,7 +3,10 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { useEscapeClose, usePopupLayer, usePopupPresence } from '@/components/ui/menu';
 import { EditorBlock, CanvasStyleExt } from '@/data/store';
-import { useCanvasStore } from './CanvasEngineContext';
+import { useCanvasStore, useCanvasEngineApi } from './CanvasEngineContext';
+import { InspectorField } from './inspector/InspectorField';
+import { getBlockLabel } from '@/lib/canvas/blockLabel';
+import { getCornerRadius } from '@/lib/geometry/outline';
 import { isGeoShapeKind } from '@/lib/canvas/geoShapes';
 import { textFontCss } from '@/lib/canvas/textFonts';
 import { getBoundText } from '@/lib/canvas/boundText';
@@ -14,7 +17,7 @@ import { cn } from '@/lib/utils';
 import { Toggle } from '../ui/Toggle';
 import type { CanvasTool } from './CanvasToolbar';
 import { ColorPickerPopover } from './ColorPickerPopover';
-import { Eye, EyeOff, Check, Scan, ChevronDown, Camera, Copy, Clipboard, Download, Lock, Unlock, Trash2 } from 'lucide-react';
+import { Eye, EyeOff, Check, Scan, ChevronDown, Camera, Copy, Clipboard, Download, Lock, Unlock, Trash2, Frame, Image as ImageIcon, Square as SquareIcon, Type as TypeIcon } from 'lucide-react';
 import { toPng, toJpeg } from 'html-to-image';
 import { createPortal } from 'react-dom';
 import { computeGroupSpacing, computeGroupBounds } from '@/lib/frameLayout';
@@ -341,6 +344,20 @@ function SidebarInput({ prefix, value, onChange, title, scrub }: SidebarInputPro
       {inputEl}
     </Tooltip>
   ) : inputEl;
+}
+
+function BlockGlyph({ block }: { block: EditorBlock }) {
+  if (block.type === 'frame') return <Frame className="w-3.5 h-3.5" />;
+  if (block.type === 'text') return <TypeIcon className="w-3.5 h-3.5" />;
+  if (block.type === 'image') return <ImageIcon className="w-3.5 h-3.5" />;
+  if (block.shapeKind === 'arrow' || block.shapeKind === 'line' || block.shapeKind === 'freedraw') {
+    return (
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M3 13 13 3M6 3h7v7" />
+      </svg>
+    );
+  }
+  return <SquareIcon className="w-3.5 h-3.5" />;
 }
 
 function PillInput({ value, onChange }: { value: string | number; onChange: (v: string) => void }) {
@@ -717,6 +734,8 @@ export function CanvasStylePanel({
   embedded = false,
 }: Props) {
   const blocks = useCanvasStore(s => s.blocks);
+  const engineApi = useCanvasEngineApi();
+  const activePageName = useCanvasStore(s => s.pages.find(p => p.id === s.activePageId)?.name ?? '');
   const updateCanvasBlock = useCanvasStore(s => s.updateCanvasBlock);
   const updateCanvasBlocks = useCanvasStore(s => s.updateCanvasBlocks);
   const [activePicker, setActivePicker] = useState<'bg' | 'pattern' | 'fill' | 'border' | null>(null);
@@ -923,7 +942,49 @@ export function CanvasStylePanel({
     arrowBounds = { x: minX - pad, y: minY - pad, w: Math.max(maxX - minX + pad * 2, 1), h: Math.max(maxY - minY + pad * 2, 1) };
   }
 
-  function updateStyle(patch: Partial<CanvasStyleExt>) {
+  // ─── Mixed values across a multi-selection (null → the InspectorField shows "Mixed") ───
+  const mixedX = selected.length > 1 && !isArrow && new Set(selected.map(b => Math.round(b.x ?? 0))).size > 1;
+  const mixedY = selected.length > 1 && !isArrow && new Set(selected.map(b => Math.round(b.y ?? 0))).size > 1;
+  const mixedW = selected.length > 1 && new Set(selected.map(b => Math.round(b.width ?? 0))).size > 1;
+  const mixedH = selected.length > 1 && new Set(selected.map(b => Math.round(b.height ?? 0))).size > 1;
+  const mixedOpacity = selected.length > 1 && new Set(selected.map(b => Math.round((b.canvasStyleExt?.opacity ?? 1) * 100))).size > 1;
+  const supportsRadius = hasSelection && !!ref && !isArrow && (
+    ref.type === 'frame' || (ref.type === 'shape' && (ref.shapeKind ?? 'rect') === 'rect')
+  );
+
+  // Inspector edits are undoable: one labelled history entry per gesture / burst (same key within 700ms merges).
+  function markInsp(label: string, keySuffix?: string) {
+    if (!hasSelection) return;
+    engineApi.getState().mark({
+      label,
+      key: `insp:${label}:${[...selectedIds].sort().join(',')}${keySuffix ? ':' + keySuffix : ''}`,
+      windowMs: 700,
+    });
+  }
+
+  /** Patch a block field across the selection (or active tool style) and push a labelled undo mark. */
+  function updateField(patch: Partial<EditorBlock>, label = 'Style') {
+    if (!hasSelection) return;
+    selected.forEach(b => updateCanvasBlock(b.id, patch));
+    markInsp(label);
+  }
+
+  function commitName() {
+    if (nameDraft === null || !ref) return;
+    const next = nameDraft.trim();
+    setNameDraft(null);
+    if (next === getBlockLabel(ref)) return;
+    if (next) {
+      updateCanvasBlock(ref.id, { canvasStyleExt: { ...(ref.canvasStyleExt ?? {}), name: next } });
+    } else {
+      const ext = { ...(ref.canvasStyleExt ?? {}) };
+      delete ext.name;
+      updateCanvasBlock(ref.id, { canvasStyleExt: ext });
+    }
+    markInsp('Rename');
+  }
+
+  function updateStyle(patch: Partial<CanvasStyleExt>, label = 'Style') {
     if (hasSelection) {
       if ('rotation' in patch && selected.length > 1) {
         // Group rotation: orbit all blocks around the group's center
@@ -984,18 +1045,21 @@ export function CanvasStylePanel({
         });
       }
     }
+    if (hasSelection) markInsp(label);
     onChangeActiveStyle({ ...activeStyle, ...patch });
   }
 
-  function updateGeom(patch: Partial<Pick<EditorBlock, 'x' | 'y' | 'width' | 'height'>>) {
+  function updateGeom(patch: Partial<Pick<EditorBlock, 'x' | 'y' | 'width' | 'height'>>, label = 'Move') {
     if (hasSelection) {
       selected.forEach(b => updateCanvasBlock(b.id, patch));
+      markInsp(label);
     }
   }
 
-  function updateBlockFields(patch: Partial<Pick<EditorBlock, 'startArrowhead' | 'endArrowhead' | 'editMode' | 'pointRadiuses' | 'pathMode'>>) {
+  function updateBlockFields(patch: Partial<Pick<EditorBlock, 'startArrowhead' | 'endArrowhead' | 'editMode' | 'pointRadiuses' | 'pathMode'>>, label = 'Style') {
     if (hasSelection) {
       selected.forEach(b => updateCanvasBlock(b.id, patch));
+      markInsp(label);
     } else {
       onChangeActiveStyle({ ...activeStyle, ...patch as any });
     }
@@ -1006,9 +1070,9 @@ export function CanvasStylePanel({
     const currentH = ref?.height ?? 0;
     if (style.aspectRatioLocked && currentW > 0 && currentH > 0) {
       const ratio = currentW / currentH;
-      updateGeom({ width: w, height: Math.round(w / ratio) });
+      updateGeom({ width: w, height: Math.round(w / ratio) }, 'Resize');
     } else {
-      updateGeom({ width: w });
+      updateGeom({ width: w }, 'Resize');
     }
   };
 
@@ -1017,9 +1081,9 @@ export function CanvasStylePanel({
     const currentH = ref?.height ?? 0;
     if (style.aspectRatioLocked && currentW > 0 && currentH > 0) {
       const ratio = currentW / currentH;
-      updateGeom({ height: h, width: Math.round(h * ratio) });
+      updateGeom({ height: h, width: Math.round(h * ratio) }, 'Resize');
     } else {
-      updateGeom({ height: h });
+      updateGeom({ height: h }, 'Resize');
     }
   };
 
@@ -1045,6 +1109,7 @@ export function CanvasStylePanel({
         });
       }
     });
+    markInsp('Move');
   }
   function handleArrowXChange(newX: number) {
     if (!isArrow || !arrowBounds || !ref?.points) return;
@@ -1072,6 +1137,7 @@ export function CanvasStylePanel({
         });
       }
     });
+    markInsp('Resize');
   }
   function handleArrowHeightChange(newH: number) {
     if (!isArrow || !arrowBounds || !ref?.points || arrowBounds.h <= 0) return;
@@ -1089,7 +1155,10 @@ export function CanvasStylePanel({
         });
       }
     });
+    markInsp('Resize');
   }
+
+  const [nameDraft, setNameDraft] = useState<string | null>(null);
 
   // Section style clipboard state
   const [copiedLayout, setCopiedLayout] = useState<{ width: number; height: number; aspectRatioLocked?: boolean } | null>(null);
@@ -1182,6 +1251,36 @@ export function CanvasStylePanel({
         <>
           {hasSelection && ref && (
             <>
+              <div data-inspector-header className="flex items-center gap-2 border-b border-[var(--bone-10)] px-4 py-2.5">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[var(--radius-small)] bg-[var(--sys-color)] text-[var(--bone-60)]">
+                  <BlockGlyph block={ref} />
+                </span>
+                {selected.length === 1 ? (
+                  <input
+                    aria-label="Layer name"
+                    value={nameDraft ?? getBlockLabel(ref)}
+                    onChange={e => setNameDraft(e.target.value)}
+                    onBlur={commitName}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+                      else if (e.key === 'Escape') { setNameDraft(null); (e.target as HTMLInputElement).blur(); }
+                    }}
+                    className="min-w-0 flex-1 truncate rounded-[4px] border border-transparent bg-transparent px-1 py-0.5 text-[12px] font-medium text-[var(--bone-100)] outline-none hover:bg-[var(--hover-bg)] focus:border-[var(--brand-blue)] focus:bg-[var(--sys-color)]"
+                  />
+                ) : (
+                  <span className="flex-1 truncate text-[12px] font-medium text-[var(--bone-100)]">{selected.length} selected</span>
+                )}
+                <Tooltip content="Duplicate selection" position="top" delay={300}>
+                  <button type="button" aria-label="Duplicate selection" onClick={onDuplicateSelection} className="flex h-7 w-7 items-center justify-center rounded-[var(--radius-small)] text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] cursor-pointer">
+                    <Copy className="w-3.5 h-3.5" />
+                  </button>
+                </Tooltip>
+                <Tooltip content="Delete selection" position="top" delay={300}>
+                  <button type="button" aria-label="Delete selection" onClick={onDeleteSelection} className="flex h-7 w-7 items-center justify-center rounded-[var(--radius-small)] text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] cursor-pointer">
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </Tooltip>
+              </div>
               <PanelSection
                 title="Position"
                 action={
@@ -1213,6 +1312,32 @@ export function CanvasStylePanel({
                   </div>
                 }
               >
+                {/* Position + rotation — scrub the glyph or type (math ok); ↑↓ ±1, Shift ±10 */}
+                <div className="mb-1.5 grid grid-cols-2 gap-2">
+                  <InspectorField
+                    label="X position"
+                    prefix={<span className="font-mono text-[10px] leading-none">X</span>}
+                    value={isArrow ? (arrowBounds ? Math.round(arrowBounds.x) : 0) : mixedX ? null : Math.round(displayX)}
+                    onChange={v => (isArrow ? handleArrowXChange(Math.round(v)) : updateGeom({ x: Math.round(v) }, 'Move'))}
+                  />
+                  <InspectorField
+                    label="Y position"
+                    prefix={<span className="font-mono text-[10px] leading-none">Y</span>}
+                    value={isArrow ? (arrowBounds ? Math.round(arrowBounds.y) : 0) : mixedY ? null : Math.round(displayY)}
+                    onChange={v => (isArrow ? handleArrowYChange(Math.round(v)) : updateGeom({ y: Math.round(v) }, 'Move'))}
+                  />
+                </div>
+                <div className="mb-2 grid grid-cols-2 gap-2">
+                  <InspectorField
+                    label="Rotation"
+                    prefix={<span className="text-[11px] leading-none">∠</span>}
+                    value={rotationsMixed ? null : Math.round(displayRotation)}
+                    min={-180}
+                    max={180}
+                    suffix="°"
+                    onChange={v => updateStyle({ rotation: Math.round(v) }, 'Rotate')}
+                  />
+                </div>
                 {/* Alignment subsection */}
                 <div className="text-[10px] font-ui-label text-[var(--bone-30)] mb-1">Alignment</div>
                 <div className="flex items-center gap-2 mb-2">
@@ -1290,19 +1415,16 @@ export function CanvasStylePanel({
                   <div className="text-[10px] font-ui-label text-[var(--bone-30)] mb-1">Dimensions</div>
                   <div className="flex items-center gap-2 relative">
                     <div className="relative flex items-center flex-1 gap-2">
-                      <SidebarInput
+                      <InspectorField
+                        label="Width"
                         prefix={
                           <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
                             <path d="M2 8h12M5 5L2 8l3 3M11 5l3 3-3 3" strokeLinecap="round" strokeLinejoin="round" />
                           </svg>
                         }
-                        value={Math.round(isArrow && arrowBounds ? arrowBounds.w : displayWidth)}
-                        onChange={v => isArrow && arrowBounds ? handleArrowWidthChange(Number(v) || 0) : handleWidthChange(Number(v) || 0)}
-                        scrub={{
-                          value: isArrow && arrowBounds ? arrowBounds.w : displayWidth,
-                          onChange: v => isArrow && arrowBounds ? handleArrowWidthChange(v) : handleWidthChange(v),
-                          min: 20
-                        }}
+                        value={!isArrow && mixedW ? null : Math.round(isArrow && arrowBounds ? arrowBounds.w : displayWidth)}
+                        min={20}
+                        onChange={v => (isArrow && arrowBounds ? handleArrowWidthChange(Math.round(v)) : handleWidthChange(Math.round(v)))}
                       />
 
                       {/* Aspect ratio connection bridge line */}
@@ -1315,19 +1437,16 @@ export function CanvasStylePanel({
                         </svg>
                       </div>
 
-                      <SidebarInput
+                      <InspectorField
+                        label="Height"
                         prefix={
                           <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
                             <path d="M8 2v12M5 5l3-3 3 3M5 11l3 3 3-3" strokeLinecap="round" strokeLinejoin="round" />
                           </svg>
                         }
-                        value={Math.round(isArrow && arrowBounds ? arrowBounds.h : displayHeight)}
-                        onChange={v => isArrow && arrowBounds ? handleArrowHeightChange(Number(v) || 0) : handleHeightChange(Number(v) || 0)}
-                        scrub={{
-                          value: isArrow && arrowBounds ? arrowBounds.h : displayHeight,
-                          onChange: v => isArrow && arrowBounds ? handleArrowHeightChange(v) : handleHeightChange(v),
-                          min: 20
-                        }}
+                        value={!isArrow && mixedH ? null : Math.round(isArrow && arrowBounds ? arrowBounds.h : displayHeight)}
+                        min={20}
+                        onChange={v => (isArrow && arrowBounds ? handleArrowHeightChange(Math.round(v)) : handleHeightChange(Math.round(v)))}
                       />
                     </div>
 
@@ -1500,28 +1619,19 @@ export function CanvasStylePanel({
             <div className="flex gap-2">
               <div className="flex-1">
                 <div className="text-[10px] font-ui-label text-[var(--bone-30)] mb-1">Opacity</div>
-                <SidebarInput
+                <InspectorField
+                  label="Opacity"
                   prefix={
                     <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
                       <circle cx="8" cy="8" r="6"/>
                       <path d="M8 2v12a6 6 0 0 0 0-12z" fill="currentColor"/>
                     </svg>
                   }
-                  value={`${Math.round((style.opacity ?? 1) * 100)}%`}
-                  onChange={v => {
-                    const text = v.replace(/[^0-9]/g, '');
-                    const num = Math.min(100, Math.max(0, parseInt(text) || 0));
-                    updateStyle({ opacity: num / 100 });
-                  }}
-                  scrub={{
-                    value: (style.opacity ?? 1) * 100,
-                    onChange: v => {
-                      const num = Math.min(100, Math.max(0, v));
-                      updateStyle({ opacity: num / 100 });
-                    },
-                    min: 0,
-                    step: 1
-                  }}
+                  value={mixedOpacity ? null : Math.round((style.opacity ?? 1) * 100)}
+                  min={0}
+                  max={100}
+                  suffix="%"
+                  onChange={v => updateStyle({ opacity: Math.min(1, Math.max(0, Math.round(v) / 100)) }, 'Opacity')}
                 />
               </div>
               <div className={cn("flex-1 transition-opacity", (ref?.shapeKind === 'arrow' || ref?.shapeKind === 'line') && ref?.pathMode === 'curved' && "opacity-40 pointer-events-none")}>
@@ -1584,7 +1694,7 @@ export function CanvasStylePanel({
               {FONT_PRESETS.map(p => (
                 <button
                   key={p.label}
-                  onClick={() => updateCanvasBlock(ref.id, { fontSize: p.size })}
+                  onClick={() => updateField({ fontSize: p.size }, 'Font size')}
                   className={cn(
                     "flex-1 h-7 rounded-[var(--radius-small)] text-[11px] font-semibold transition-colors",
                     currentFontSize === p.size
@@ -1595,13 +1705,13 @@ export function CanvasStylePanel({
                   {p.label}
                 </button>
               ))}
-              <div className="flex-1">
-                <PillInput
+              <div className="flex flex-1 items-center">
+                <InspectorField
+                  label="Font size"
                   value={currentFontSize}
-                  onChange={v => {
-                    const num = Math.max(8, parseInt(v.replace(/[^0-9]/g, '')) || 8);
-                    updateCanvasBlock(ref.id, { fontSize: num });
-                  }}
+                  min={4}
+                  max={800}
+                  onChange={v => updateField({ fontSize: Math.round(v) }, 'Font size')}
                 />
               </div>
             </div>
@@ -1611,7 +1721,7 @@ export function CanvasStylePanel({
               <SliderGroup
                 options={['left', 'center', 'right'] as const}
                 value={ref.textAlign ?? 'left'}
-                onChange={align => updateCanvasBlock(ref.id, { textAlign: align })}
+                onChange={align => updateField({ textAlign: align }, 'Text align')}
                 getTooltip={align => align.charAt(0).toUpperCase() + align.slice(1)}
                 renderLabel={align => (
                   <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
@@ -1628,7 +1738,7 @@ export function CanvasStylePanel({
               <SliderGroup
                 options={['sans', 'serif', 'mono'] as const}
                 value={ref.fontFamily ?? 'sans'}
-                onChange={fam => updateCanvasBlock(ref.id, { fontFamily: fam })}
+                onChange={fam => updateField({ fontFamily: fam }, 'Font')}
                 getTooltip={fam => fam === 'sans' ? 'Sans' : fam === 'serif' ? 'Serif' : 'Mono'}
                 renderLabel={fam => (
                   <span style={{ fontFamily: textFontCss(fam), fontSize: 12, lineHeight: 1 }}>Aa</span>
@@ -1644,8 +1754,8 @@ export function CanvasStylePanel({
                     options={['auto', 'fixed'] as const}
                     value={ref.fixedWidth ? 'fixed' : 'auto'}
                     onChange={mode => {
-                      if (mode === 'fixed') updateCanvasBlock(ref.id, { fixedWidth: true, width: Math.max(ref.width ?? 0, 140) });
-                      else updateCanvasBlock(ref.id, { fixedWidth: false });
+                      if (mode === 'fixed') updateField({ fixedWidth: true, width: Math.max(ref.width ?? 0, 140) }, 'Text width');
+                      else updateField({ fixedWidth: false }, 'Text width');
                     }}
                     getTooltip={mode => mode === 'auto' ? 'Auto width (W)' : 'Fixed width (Alt+W)'}
                     renderLabel={mode => (
@@ -1665,10 +1775,10 @@ export function CanvasStylePanel({
                     value={ref.link ?? ''}
                     placeholder="Ctrl+K to set…"
                     aria-label="Text link"
-                    onChange={e => updateCanvasBlock(ref.id, { link: e.target.value || undefined })}
+                    onChange={e => updateField({ link: e.target.value || undefined }, 'Link')}
                     onBlur={e => {
                       const v = e.target.value.trim();
-                      if (v && !/^[a-z][a-z0-9+.-]*:/i.test(v)) updateCanvasBlock(ref.id, { link: `https://${v}` });
+                      if (v && !/^[a-z][a-z0-9+.-]*:/i.test(v)) updateField({ link: `https://${v}` }, 'Link');
                     }}
                     className="w-full h-7 rounded-[var(--radius-small)] bg-[var(--sys-color)] border border-transparent px-2 text-[11px] text-[var(--bone-90)] outline-none focus:border-[var(--brand-blue)]"
                   />
@@ -1718,7 +1828,7 @@ export function CanvasStylePanel({
               <SliderGroup
                 options={['top', 'middle', 'bottom'] as const}
                 value={lbl.verticalAlign ?? 'middle'}
-                onChange={v => updateCanvasBlock(lbl.id, { verticalAlign: v })}
+                onChange={v => { updateCanvasBlock(lbl.id, { verticalAlign: v }); markInsp('Label align'); }}
                 getTooltip={v => v.charAt(0).toUpperCase() + v.slice(1)}
                 renderLabel={v => (
                   <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
@@ -2029,6 +2139,75 @@ export function CanvasStylePanel({
         );
       })()}
 
+      {supportsRadius && ref && (() => {
+        const radii = style.cornerRadii;
+        const independent = Array.isArray(radii);
+        const eff = (b: EditorBlock) => {
+          const ext = b.canvasStyleExt ?? {};
+          if (ext.cornerRadii) return ext.cornerRadii[0];
+          if (ext.cornerRadius != null) return ext.cornerRadius;
+          return getCornerRadius(ext.roundCorners, b.width ?? 0, b.height ?? 0);
+        };
+        const refRad = eff(ref);
+        const uniformMixed = selected.length > 1 && selected.some(b => eff(b) !== refRad);
+        return (
+          <PanelSection
+            title="Corner Radius"
+            action={
+              <Tooltip content={independent ? 'Link all corners' : 'Independent corners'} position="top" delay={300}>
+                <button
+                  type="button"
+                  aria-label={independent ? 'Link all corners' : 'Independent corners'}
+                  aria-pressed={independent}
+                  onClick={() => {
+                    if (independent) updateStyle({ cornerRadii: undefined }, 'Corner radius');
+                    else {
+                      const r = Math.max(0, Math.round(uniformMixed ? 0 : refRad));
+                      updateStyle({ cornerRadii: [r, r, r, r] }, 'Corner radius');
+                    }
+                  }}
+                  className={cn(
+                    'flex h-5 w-5 items-center justify-center rounded-[4px] transition-colors cursor-pointer',
+                    independent ? 'bg-[var(--brand-blue)] text-white' : 'text-[var(--bone-45)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]',
+                  )}
+                >
+                  <svg width="11" height="11" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.4">
+                    <path d="M5.5 8.5 8.5 5.5M4 10.5a2.5 2.5 0 0 1 0-3.5l1-1.5a2.5 2.5 0 0 1 3.5 0M10 3.5a2.5 2.5 0 0 1 0 3.5L9 8.5a2.5 2.5 0 0 1-3.5 0" strokeLinecap="round" />
+                  </svg>
+                </button>
+              </Tooltip>
+            }
+          >
+            {!independent ? (
+              <InspectorField
+                label="Corner radius"
+                prefix={<span className="text-[10px] leading-none">R</span>}
+                value={uniformMixed ? null : Math.round(refRad)}
+                min={0}
+                onChange={v => updateStyle({ cornerRadius: Math.max(0, Math.round(v)), cornerRadii: undefined }, 'Corner radius')}
+              />
+            ) : (
+              <div className="grid grid-cols-2 gap-2">
+                {(['TL', 'TR', 'BR', 'BL'] as const).map((c, i) => (
+                  <InspectorField
+                    key={c}
+                    label={`Corner ${c}`}
+                    prefix={<span className="font-mono text-[9px] leading-none">{c}</span>}
+                    value={radii && radii[i] != null ? Math.round(radii[i]) : 0}
+                    min={0}
+                    onChange={v => {
+                      const next: [number, number, number, number] = [radii?.[0] ?? 0, radii?.[1] ?? 0, radii?.[2] ?? 0, radii?.[3] ?? 0];
+                      next[i] = Math.max(0, Math.round(v));
+                      updateStyle({ cornerRadii: next }, 'Corner radius');
+                    }}
+                  />
+                ))}
+              </div>
+            )}
+          </PanelSection>
+        );
+      })()}
+
       <PanelSection title="Options" className="pb-3.5">
         <div className="flex items-center gap-2">
           <Tooltip content={style.locked ? "Unlock" : "Lock"} position="top" delay={300}>
@@ -2067,6 +2246,13 @@ export function CanvasStylePanel({
     </>
   ) : (
     <>
+      <div data-inspector-header className="flex items-center gap-2 border-b border-[var(--bone-10)] px-4 py-2.5">
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[var(--radius-small)] bg-[var(--sys-color)] text-[var(--bone-60)]">
+          <Frame className="w-3.5 h-3.5" />
+        </span>
+        <span className="flex-1 truncate text-[12px] font-medium text-[var(--bone-100)]">{activePageName || 'Page'}</span>
+        <span className="text-[10px] text-[var(--bone-40)]">Page</span>
+      </div>
       <PanelSection 
         title="Background"
         action={
