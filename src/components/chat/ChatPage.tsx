@@ -409,7 +409,7 @@ function CodeStarterSuggestions({ onPick }: { onPick: (prompt: string) => void }
 function CodeActivityCard({ conversations }: { conversations: ActivitySource[] }) {
   const activity = useMemo(() => buildCodeActivity(conversations), [conversations])
   const cellColor = (level: number) =>
-    level === 0 ? 'var(--bone-6)' : `color-mix(in srgb, var(--tone-green) ${level * 22}%, var(--bone-6))`
+    level === 0 ? 'var(--bone-6)' : `color-mix(in srgb, var(--tone-blue) ${level * 22}%, var(--bone-6))`
 
   return (
     <div className="flex min-w-0 flex-col rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] px-3.5 py-3">
