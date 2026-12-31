@@ -198,7 +198,7 @@ export function LinkEditPopover({ initial, onSave, onClose }: {
           if (e.key === 'Enter') onSave(value);
           if (e.key === 'Escape') onClose();
         }}
-        className="h-8 w-[220px] rounded-[8px] border border-[var(--bone-12)] bg-[var(--card-bg)] px-2 text-[12.5px] text-[var(--bone-90)] outline-none focus:border-[var(--brand-blue)]"
+        className="h-8 w-[220px] rounded-[8px] border border-transparent bg-[var(--card-bg)] px-2 text-[12.5px] text-[var(--bone-90)] outline-none focus:border-[var(--brand-blue)]"
       />
       <button
         type="button"

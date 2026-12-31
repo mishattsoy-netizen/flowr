@@ -119,9 +119,9 @@ export function InspectorField({
       <div
         data-inspector-field={label}
         className={cn(
-          'flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-[var(--radius-small)] border px-2 transition-colors',
-          scrubbing ? 'border-[var(--brand-blue)] bg-[var(--card-bg)]' : 'border-[var(--bone-10)] bg-[var(--card-bg)] [&:not(:focus-within)]:hover:bg-[var(--hover-bg)]',
-          'focus-within:border-[var(--brand-blue)] focus-within:bg-[var(--card-bg)]',
+          'flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-[var(--radius-small)] border border-transparent px-2 transition-colors',
+          scrubbing ? 'bg-[var(--card-bg)]' : 'bg-[var(--card-bg)] [&:not(:focus-within)]:hover:bg-[var(--hover-bg)]',
+          'focus-within:bg-[var(--card-bg)]',
           disabled && 'pointer-events-none opacity-40',
           className,
         )}

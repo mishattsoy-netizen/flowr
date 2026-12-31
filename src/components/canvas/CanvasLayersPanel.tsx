@@ -179,6 +179,7 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, onSelectRan
   usePopupLayer(contextMenu !== null, () => setContextMenu(null));
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dragTarget, setDragTarget] = useState<DragTargetState | null>(null);
+  const suppressClickRef = useRef(false);
 
   /** One labelled, coalesced undo step for a Layers-rail edit (S5). */
   const markLayers = useCallback((label: string, ids?: string[], suffix?: string) => {
@@ -444,112 +445,51 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, onSelectRan
     })
   );
 
-  // Drag & Drop reordering logic (copied math & nesting logic from TreeItem.tsx)
-  const handleDragStart = useCallback((e: React.DragEvent, id: string) => {
-    if (editingId) {
-      e.preventDefault();
-      return;
-    }
-    
-    // Create a 1x1 empty canvas to perfectly hide the native drag preview cross-browser
-    const canvas = document.createElement('canvas');
-    canvas.width = 1;
-    canvas.height = 1;
-    e.dataTransfer.setDragImage(canvas, 0, 0);
-
-    setDraggedId(id);
-    e.dataTransfer.setData('text/plain', id);
-    e.dataTransfer.effectAllowed = 'move';
-    e.dataTransfer.dropEffect = 'move';
-    document.body.style.cursor = 'grabbing';
-  }, [editingId]);
-
+  // Drag-to-reorder runs on pointer events (HTML5 DnD was unreliable across browsers and got
+  // swallowed by the row click handlers): the floating preview follows the cursor, rows under the
+  // pointer resolve to their tree entry, and the drop commits one reorder step on pointerup.
   useEffect(() => {
-    if (draggedId) {
-      // Animation frame for custom cursor portal
-      let reqId: number;
-      const update = () => {
-        const node = document.getElementById('canvas-drag-preview-portal');
-        if (node && dragCursor.ready) {
-          node.style.transform = `translate(${dragCursor.x}px, ${dragCursor.y}px)`;
-        }
-        reqId = requestAnimationFrame(update);
-      };
-      reqId = requestAnimationFrame(update);
-      
-      // Global dragover to prevent cursor flashing ANYWHERE on screen
-      const handleGlobalDragOver = (e: DragEvent) => {
-        e.preventDefault();
-        if (e.dataTransfer) {
-          e.dataTransfer.dropEffect = 'move';
-        }
-      };
-      // Use document with capture: true to intercept all events before React
-      document.addEventListener('dragover', handleGlobalDragOver, { capture: true });
-      document.addEventListener('dragenter', handleGlobalDragOver, { capture: true });
-      
-      // Force grabbing cursor globally (HTML5 native drag ignores this on most OSes, but added for completeness)
-      const style = document.createElement('style');
-      style.innerHTML = `* { cursor: grabbing !important; }`;
-      document.head.appendChild(style);
-      
-      return () => {
-        cancelAnimationFrame(reqId);
-        document.removeEventListener('dragover', handleGlobalDragOver, { capture: true });
-        document.removeEventListener('dragenter', handleGlobalDragOver, { capture: true });
-        if (style.parentNode) {
-          style.parentNode.removeChild(style);
-        }
-      };
-    }
-  }, [draggedId, dragCursor]);
-
-  const handleDragOver = useCallback((e: React.DragEvent, targetItem: TreeItemEntry) => {
-    e.preventDefault();
-    e.stopPropagation();
-    e.dataTransfer.dropEffect = 'move';
     if (!draggedId) return;
+    let reqId: number;
+    const update = () => {
+      const node = document.getElementById('canvas-drag-preview-portal');
+      if (node && dragCursor.ready) {
+        node.style.transform = `translate(${dragCursor.x}px, ${dragCursor.y}px)`;
+      }
+      reqId = requestAnimationFrame(update);
+    };
+    reqId = requestAnimationFrame(update);
+    const style = document.createElement('style');
+    style.innerHTML = `* { cursor: grabbing !important; }`;
+    document.head.appendChild(style);
+    return () => {
+      cancelAnimationFrame(reqId);
+      if (style.parentNode) style.parentNode.removeChild(style);
+    };
+  }, [draggedId]);
 
-    const cleanDragId = draggedId.replace('group-', '');
+  /** Pure drop-target maths for a pointer position inside a row (offsetY / row height). */
+  const computeDragTarget = useCallback((dragId: string, targetItem: TreeItemEntry, offsetY: number, height: number): DragTargetState | null => {
+    const cleanDragId = dragId.replace('group-', '');
     const targetBlockId = targetItem.kind === 'group' ? `group-${targetItem.groupId}` : targetItem.id;
 
-    // Condition 1: Hovering over self
-    if (cleanDragId === targetBlockId.replace('group-', '')) {
-      setDragTarget(null);
-      return;
-    }
+    if (cleanDragId === targetBlockId.replace('group-', '')) return null;
 
-    // Condition 2: Hovering over a descendant block
-    if (!draggedId.startsWith('group-')) {
+    if (!dragId.startsWith('group-')) {
       const descendants = getDescendantBlockIds(pageBlocks, cleanDragId);
-      if (targetItem.kind !== 'group' && descendants.has(targetItem.id)) {
-        setDragTarget(null);
-        return;
-      }
-      if (targetItem.kind === 'group' && targetItem.members.some(m => descendants.has(m.id))) {
-        setDragTarget(null);
-        return;
-      }
+      if (targetItem.kind !== 'group' && descendants.has(targetItem.id)) return null;
+      if (targetItem.kind === 'group' && targetItem.members.some(m => descendants.has(m.id))) return null;
     }
-
-    const rect = e.currentTarget.getBoundingClientRect();
-    const offsetY = e.clientY - rect.top;
-    const height = rect.height;
 
     let position: 'above' | 'below' | 'inside' | 'inside-top' = 'above';
     const canNestInside = targetItem.kind === 'frame' || targetItem.kind === 'group';
-
     if (canNestInside) {
       const threshold = height * 0.3;
       if (offsetY < threshold) {
         position = 'above';
       } else if (offsetY > height - threshold) {
         const isExpanded = targetItem.kind === 'group' ? expanded.has(targetItem.groupId) : expanded.has(targetBlockId);
-        if (isExpanded) {
-          position = 'inside-top';
-        } else {
-          position = 'below';
-        }
+        position = isExpanded ? 'inside-top' : 'below';
       } else {
         position = 'inside';
       }
@@ -557,12 +497,10 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, onSelectRan
       position = offsetY < height * 0.5 ? 'above' : 'below';
     }
 
-    // Condition 3: Hovering inside current parent
     let draggedParentId: string | null = null;
     let draggedGroupId: string | null = null;
-
-    if (draggedId.startsWith('group-')) {
-      const gId = draggedId.replace('group-', '');
+    if (dragId.startsWith('group-')) {
+      const gId = dragId.replace('group-', '');
       const member = pageBlocks.find(b => b.groupId === gId);
       if (member) {
         draggedParentId = member.parentId ?? null;
@@ -578,74 +516,43 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, onSelectRan
     const targetGroupId = targetItem.kind === 'group' ? targetItem.groupId : (targetItem.block.groupId ?? null);
 
     if (position === 'inside' || position === 'inside-top') {
-      if (targetItem.kind === 'frame' && draggedParentId === targetItem.id && draggedGroupId == null) {
-        if (position === 'inside') {
-          setDragTarget(null);
-          return;
-        }
-      }
-      if (targetItem.kind === 'group' && draggedGroupId === targetItem.groupId) {
-        if (position === 'inside') {
-          setDragTarget(null);
-          return;
-        }
-      }
+      if (targetItem.kind === 'frame' && draggedParentId === targetItem.id && draggedGroupId == null && position === 'inside') return null;
+      if (targetItem.kind === 'group' && draggedGroupId === targetItem.groupId && position === 'inside') return null;
     }
 
-    // Condition 4: Adjacent sibling no-ops
     const sameParent = (draggedParentId ?? null) === (targetParentId ?? null);
     if (sameParent && (draggedGroupId ?? null) === (targetGroupId ?? null) && position !== 'inside' && position !== 'inside-top') {
       const siblings = getChildItems(targetParentId, pageBlocks);
-      const dragIdx = siblings.findIndex(b => b.id === draggedId);
-      const targetIdx = siblings.findIndex(b => b.id === targetBlockId);
-
+      const dragIdx = siblings.findIndex(s => s.id === dragId);
+      const targetIdx = siblings.findIndex(s => s.id === targetBlockId);
       if (dragIdx !== -1 && targetIdx !== -1) {
-        if (targetIdx === dragIdx - 1 && position === 'below') {
-          setDragTarget(null);
-          return;
-        }
-        if (targetIdx === dragIdx + 1 && position === 'above') {
-          setDragTarget(null);
-          return;
-        }
+        if (targetIdx === dragIdx - 1 && position === 'below') return null;
+        if (targetIdx === dragIdx + 1 && position === 'above') return null;
       }
     }
 
-    setDragTarget({ targetId: targetBlockId, position });
-  }, [draggedId, pageBlocks]);
+    return { targetId: targetBlockId, position };
+  }, [pageBlocks, expanded]);
 
-  const handleDrop = useCallback((e: React.DragEvent, targetItem: TreeItemEntry) => {
-    e.preventDefault();
-    e.stopPropagation();
-    document.body.style.cursor = '';
-    if (!draggedId || !dragTarget) {
-      setDraggedId(null);
-      setDragTarget(null);
-      return;
-    }
-
-    const { position } = dragTarget;
+  const commitDrop = useCallback((dragId: string, target: DragTargetState, targetItem: TreeItemEntry) => {
+    const { position } = target;
 
     // Gather all block IDs to be moved
     let activeDragIds: string[] = [];
-    if (draggedId.startsWith('group-')) {
-      const gId = draggedId.replace('group-', '');
+    if (dragId.startsWith('group-')) {
+      const gId = dragId.replace('group-', '');
       activeDragIds = pageBlocks.filter(b => b.groupId === gId).map(b => b.id);
-    } else if (selectedIds.has(draggedId) && selectedIds.size > 1) {
+    } else if (selectedIds.has(dragId) && selectedIds.size > 1) {
       activeDragIds = Array.from(selectedIds);
     } else {
-      activeDragIds = [draggedId];
+      activeDragIds = [dragId];
     }
 
     // Block cyclic drop
     if (targetItem.kind !== 'group' && activeDragIds.includes(targetItem.id)) {
-      setDraggedId(null);
-      setDragTarget(null);
       return;
     }
     if (targetItem.kind === 'group' && targetItem.members.some(m => activeDragIds.includes(m.id))) {
-      setDraggedId(null);
-      setDragTarget(null);
       return;
     }
 
@@ -669,7 +576,7 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, onSelectRan
               id: b.id,
               updates: {
                 parentId: targetItem.id,
-                groupId: isDragged ? (draggedId.startsWith('group-') ? b.groupId : undefined) : (b.groupId ?? undefined),
+                groupId: isDragged ? (dragId.startsWith('group-') ? b.groupId : undefined) : (b.groupId ?? undefined),
                 zIndex: (newSiblings.length - idx) * 10,
               },
             };
@@ -770,7 +677,7 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, onSelectRan
                id: b.id,
                updates: {
                  parentId: targetParentId ?? undefined,
-                 groupId: isDragged ? (draggedId.startsWith('group-') ? (b.groupId ?? undefined) : undefined) : (b.groupId ?? undefined),
+                 groupId: isDragged ? (dragId.startsWith('group-') ? (b.groupId ?? undefined) : undefined) : (b.groupId ?? undefined),
                  zIndex: (flattenedSiblings.length - idx) * 10,
                },
              };
@@ -779,10 +686,8 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, onSelectRan
       }
     }
 
-    markLayers('Reorder layers', [draggedId ?? 'x', dragTarget?.targetId ?? ''], 'drop');
-    setDraggedId(null);
-    setDragTarget(null);
-  }, [draggedId, dragTarget, pageBlocks, selectedIds, updateCanvasBlocks, markLayers]);
+    markLayers('Reorder layers', [dragId, target.targetId], 'drop');
+  }, [pageBlocks, selectedIds, updateCanvasBlocks, markLayers]);
 
   /**
    * Plain click on a group row: select every member (replacing the selection). Uses the explicit
@@ -809,6 +714,87 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, onSelectRan
     }));
   }, []);
 
+  /** Resolve a rendered row element back to its TreeItemEntry (used by pointer dragging). */
+  const resolveRowEntry = useCallback((rowEl: HTMLElement): TreeItemEntry | null => {
+    const key = rowEl.getAttribute('data-layer-row');
+    if (!key) return null;
+    if (key.startsWith('group-')) {
+      const gid = key.slice('group-'.length);
+      const members = pageBlocks
+        .filter(b => b.groupId === gid && !b.parentId)
+        .sort((x, y) => (y.zIndex ?? 0) - (x.zIndex ?? 0));
+      if (members.length === 0) return null;
+      return { id: key, kind: 'group', groupId: gid, members, zIndex: Math.max(...members.map(m => m.zIndex ?? 0), 0) };
+    }
+    const b = pageBlocks.find(x => x.id === key);
+    if (!b) return null;
+    return { id: b.id, kind: b.type === 'frame' ? 'frame' : 'block', block: b, zIndex: b.zIndex ?? 0 };
+  }, [pageBlocks]);
+
+  /** Pointer drag reorder: starts after a 5px move, shows the floating preview, commits on release. */
+  const beginLayerDrag = useCallback((e: React.PointerEvent, dragId: string) => {
+    if (e.button !== 0 || editingId) return;
+    const target = e.target as HTMLElement;
+    if (target.closest('button, input, textarea, select, a, [contenteditable="true"]')) return;
+    const startX = e.clientX;
+    const startY = e.clientY;
+    let active = false;
+    let latest: { target: DragTargetState; entry: TreeItemEntry } | null = null;
+
+    const onMove = (ev: PointerEvent) => {
+      if (!active) {
+        if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < 5) return;
+        active = true;
+        setDraggedId(dragId);
+        document.body.style.cursor = 'grabbing';
+      }
+      dragCursor.x = ev.clientX;
+      dragCursor.y = ev.clientY;
+      dragCursor.ready = true;
+
+      const content = contentRef.current;
+      if (content) {
+        const cr = content.getBoundingClientRect();
+        if (ev.clientY < cr.top + 22) content.scrollTop -= 10;
+        else if (ev.clientY > cr.bottom - 22) content.scrollTop += 10;
+      }
+
+      const under = document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null;
+      const rowEl = under?.closest('[data-layer-row]') as HTMLElement | null;
+      if (!rowEl) {
+        if (latest) { latest = null; setDragTarget(null); }
+        return;
+      }
+      const entry = resolveRowEntry(rowEl);
+      if (!entry) {
+        if (latest) { latest = null; setDragTarget(null); }
+        return;
+      }
+      const rect = rowEl.getBoundingClientRect();
+      const next = computeDragTarget(dragId, entry, ev.clientY - rect.top, rect.height);
+      latest = next ? { target: next, entry } : null;
+      setDragTarget((prev) => (prev?.targetId === next?.targetId && prev?.position === next?.position ? prev : next));
+    };
+
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      document.body.style.cursor = '';
+      if (active) {
+        // Swallow the click the browser fires right after a drag release.
+        suppressClickRef.current = true;
+        window.setTimeout(() => { suppressClickRef.current = false; }, 60);
+        if (latest) commitDrop(dragId, latest.target, latest.entry);
+      }
+      setDraggedId(null);
+      setDragTarget(null);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  }, [editingId, resolveRowEntry, computeDragTarget, commitDrop]);
+
   /**
    * Tree click model (S5, Figma-like): click selects the row's own layer (deep — clicking a
    * member row inside an expanded group selects just that layer, never the whole group; group
@@ -817,6 +803,7 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, onSelectRan
    * members). Without an onSelectRange hook Shift keeps the old additive toggle.
    */
   const handleBlockRowClick = useCallback((e: React.MouseEvent, blockId: string) => {
+    if (suppressClickRef.current) { suppressClickRef.current = false; return; }
     if (e.shiftKey && anchorRef.current && onSelectRange) {
       const ids = rangeLayerRowIds(visibleRowRefs(), anchorRef.current, blockId);
       if (ids.length > 0) { onSelectRange(ids); return; }
@@ -832,6 +819,7 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, onSelectRan
   }, [onSelect, onSelectRange, visibleRowRefs]);
 
   const handleGroupRowClick = useCallback((e: React.MouseEvent, groupId: string, members: EditorBlock[]) => {
+    if (suppressClickRef.current) { suppressClickRef.current = false; return; }
     if (members.length === 0) return;
     e.stopPropagation();
     const rowKey = `group-${groupId}`;
@@ -922,18 +910,8 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, onSelectRan
           )}
 
           <div
-            id={block.id} data-layer-row={block.id} data-row-ids={block.id} draggable={!isBeingEdited}
-            onDragStart={(e) => handleDragStart(e, block.id)}
-            onDrag={(e) => {
-              if (e.clientX !== 0 || e.clientY !== 0) {
-                dragCursor.x = e.clientX;
-                dragCursor.y = e.clientY;
-                dragCursor.ready = true;
-              }
-            }}
-            onDragOver={(e) => handleDragOver(e, { id: block.id, kind: block.type === 'frame' ? 'frame' : 'block', block, zIndex: block.zIndex ?? 0 })}
-            onDrop={(e) => handleDrop(e, { id: block.id, kind: block.type === 'frame' ? 'frame' : 'block', block, zIndex: block.zIndex ?? 0 })}
-            onDragEnd={() => { setDraggedId(null); setDragTarget(null); }}
+            id={block.id} data-layer-row={block.id} data-row-ids={block.id}
+            onPointerDown={(e) => { if (!isDragOverlay) beginLayerDrag(e, block.id); }}
             onContextMenu={(e) => handleContextMenu(e, block.id)}
             onClick={(e) => handleBlockRowClick(e, block.id)}
             onDoubleClick={(e) => startRename(block.id, getBlockLabel(block), e)}
@@ -944,9 +922,9 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, onSelectRan
               : isDragOverlay
                 ? "bg-[var(--card-bg)] shadow-md border border-[var(--bone-10)] !mx-0 w-[240px]"
                 : isSelected
-                  ? "bg-[var(--tone-blue-soft)] font-medium"
+                  ? "bg-[var(--bone-10)] text-[var(--bone-100)]"
                   : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]",
-              isDropTargetInside && "bg-[var(--tone-blue-soft)] border border-[var(--brand-blue)]"
+              isDropTargetInside && "bg-[var(--bone-10)] ring-1 ring-inset ring-[var(--brand-blue)]"
             )}
             style={{ paddingLeft: 8 + depth * 14 }}
           >
@@ -1081,18 +1059,7 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, onSelectRan
             id={groupDragId}
             data-layer-row={groupDragId}
             data-row-ids={members.map(m => m.id).join(',')}
-            draggable
-            onDragStart={(e) => handleDragStart(e, groupDragId)}
-            onDrag={(e) => {
-              if (e.clientX !== 0 || e.clientY !== 0) {
-                dragCursor.x = e.clientX;
-                dragCursor.y = e.clientY;
-                dragCursor.ready = true;
-              }
-            }}
-            onDragOver={(e) => handleDragOver(e, { id: groupDragId, kind: 'group', groupId, members, zIndex: Math.max(...members.map(m => m.zIndex ?? 0), 0) })}
-            onDrop={(e) => handleDrop(e, { id: groupDragId, kind: 'group', groupId, members, zIndex: Math.max(...members.map(m => m.zIndex ?? 0), 0) })}
-            onDragEnd={() => { setDraggedId(null); setDragTarget(null); }}
+            onPointerDown={(e) => { if (!isDragOverlay) beginLayerDrag(e, groupDragId); }}
             onContextMenu={(e) => handleContextMenu(e, null, groupId)}
             onClick={(e) => handleGroupRowClick(e, groupId, members)}
             className={cn(
@@ -1102,9 +1069,9 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, onSelectRan
               : isDragOverlay
                 ? "bg-[var(--card-bg)] shadow-md border border-[var(--bone-10)] !mx-0 w-[240px]"
                 : isGroupSelected
-                  ? "bg-[var(--tone-blue-soft)] font-medium"
+                  ? "bg-[var(--bone-10)] text-[var(--bone-100)]"
                   : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]",
-              isDropTargetInside && "bg-[var(--tone-blue-soft)] border border-[var(--brand-blue)]"
+              isDropTargetInside && "bg-[var(--bone-10)] ring-1 ring-inset ring-[var(--brand-blue)]"
             )}
             style={{ paddingLeft: 8 + depth * 14 }}
           >
@@ -1179,11 +1146,6 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect, onSelectRan
       <div 
         ref={contentRef}
         className={`flex-1 min-h-0 overflow-y-auto py-1 scrollbar-thin scrollbar-thumb-[rgba(233,233,226,0.1)] flex flex-col gap-[1px] ${embedded ? '' : 'max-h-[460px]'}`}
-        onDragOver={(e) => {
-          e.preventDefault();
-          e.dataTransfer.dropEffect = 'move';
-          if (e.target === e.currentTarget) setDragTarget(null);
-        }}
       >
             {/* Unified Top-Level Items (Sorted strictly by zIndex descending: top of list = frontmost) */}
             {topLevelItems.map(item => {

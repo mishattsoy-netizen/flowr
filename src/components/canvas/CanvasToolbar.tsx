@@ -4,7 +4,7 @@ import React, { useRef, useState } from 'react';
 import {
   MousePointer2, Hand, Scaling, StickyNote,
   MoveUpRight, Minus, Pencil, Type, Image as ImageIcon,
-  Frame, ChevronDown, Check, Sparkles,
+  Frame, ChevronDown, Check,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { GeoShapeKind } from '@/data/store.types';
@@ -19,6 +19,16 @@ export type CanvasTool =
   | 'text' | 'image' | 'frame' | 'eraser';
 
 const PEN_LABELS: Record<string, string> = { thin: 'Thin', medium: 'Medium', bold: 'Bold' };
+
+/** Hand-drawn four-point sparkle used for the Ask button (app icon, not a stock glyph). */
+function AskGlyph({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 16 16" className={className} fill="currentColor" aria-hidden="true">
+      <path d="M7.4 1.2c.3 2.6 1.2 4.5 2.8 5.6.9.55 2 .85 3.2.95-1 .1-2.1.35-3 .9-1.6 1-2.6 2.9-3 5.5-.35-2.5-1.3-4.5-3-5.5-.8-.5-1.9-.8-3.1-.9 1.2-.1 2.4-.4 3.2-.95 1.7-1.05 2.6-2.95 2.9-5.6Z" />
+      <path d="M12.6 10.6c.15.9.55 1.5 1.25 1.85.35.2.7.3 1.15.35-.45.05-.9.2-1.25.4-.75.5-1.1 1.25-1.25 2.2-.2-1.05-.6-1.8-1.3-2.2-.35-.2-.85-.35-1.35-.4.5-.05 1-.15 1.35-.35.7-.35 1.15-.95 1.4-1.85Z" opacity="0.75" />
+    </svg>
+  );
+}
 
 export interface CanvasToolbarProps {
   activeTool: CanvasTool;
@@ -189,9 +199,9 @@ export function CanvasToolbar({
           type="button"
           onClick={onAskAi}
           aria-label="Ask about this board"
-          className="ml-1 flex h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[8px] bg-[var(--brand-blue)] px-3 text-[12px] font-medium text-[var(--bone-100)] transition-[filter] duration-100 hover:brightness-110"
+          className="ml-1 flex h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[8px] px-2.5 text-[12px] font-medium text-[var(--bone-50)] transition-colors duration-100 hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
         >
-          <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" fill="currentColor" />
+          <AskGlyph className="h-3.5 w-3.5 shrink-0" />
           Ask
         </button>
       </div>

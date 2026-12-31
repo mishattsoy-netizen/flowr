@@ -78,7 +78,7 @@ export function CanvasPagesMenu({ pages, activePageId, onSwitch, onAdd, onRename
         aria-expanded={open}
         onClick={() => { setOpen((v) => !v); setEditingId(null); }}
         onPointerDown={(e) => e.stopPropagation()}
-        className="flex h-7 w-full min-w-0 items-center gap-1.5 rounded-[6px] border border-[var(--bone-10)] bg-[var(--card-bg)] px-2 text-[11.5px] font-medium text-[var(--bone-90)] transition-colors hover:border-[var(--bone-20)] hover:text-[var(--bone-100)] cursor-pointer shadow-[0_2px_8px_rgba(0,0,0,0.12)] transition-colors duration-150 hover:border-[var(--brand-blue)] cursor-pointer"
+        className="flex h-7 w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-[6px] border border-transparent bg-[var(--card-bg)] px-2 text-[11.5px] font-medium text-[var(--bone-90)] transition-colors duration-150 hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
       >
         <span className="min-w-0 flex-1 truncate text-left">{active?.name ?? 'Page 1'}</span>
         {pages.length > 1 && (

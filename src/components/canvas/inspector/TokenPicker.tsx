@@ -23,11 +23,13 @@ interface TokenPickerProps {
   value?: string;
   onPick: (token: string | undefined) => void;
   className?: string;
+  /** 28px icon-only button (design-token glyph) — used beside a colour field so tokens don't take a row. */
+  compact?: boolean;
 }
 
 const MENU_WIDTH = 232;
 
-export function TokenPicker({ kind, value, onPick, className }: TokenPickerProps) {
+export function TokenPicker({ kind, value, onPick, className, compact = false }: TokenPickerProps) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
@@ -89,24 +91,47 @@ export function TokenPicker({ kind, value, onPick, className }: TokenPickerProps
 
   return (
     <>
-      <button
-        ref={btnRef}
-        type="button"
-        data-token-picker={kind}
-        aria-label={`${kind === 'text' ? 'Text colour' : kind} token`}
-        aria-expanded={open}
-        onClick={toggle}
-        className={cn(
-          'flex h-7 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-[var(--radius-small)] border border-[var(--bone-10)] bg-[var(--card-bg)] px-2 text-[11px] transition-colors hover:bg-[var(--hover-bg)]',
-          value ? 'text-[var(--bone-100)]' : 'text-[var(--bone-40)]',
-          open && 'border-[var(--brand-blue)]',
-          className,
-        )}
-      >
-        {swatch === 'shadow' ? renderSwatch(shadowTokenCss(value), true) : renderSwatch(swatch)}
-        <span className="min-w-0 flex-1 truncate text-left">{value ?? 'Token…'}</span>
-        <ChevronDown className="h-3 w-3 shrink-0 text-[var(--bone-35)]" />
-      </button>
+      {compact ? (
+        <button
+          ref={btnRef}
+          type="button"
+          data-token-picker={kind}
+          aria-label={`${kind === 'text' ? 'Text colour' : kind} token`}
+          aria-expanded={open}
+          title={value ?? 'Design token'}
+          onClick={toggle}
+          className={cn(
+            'flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-small)] bg-[var(--card-bg)] transition-colors duration-100 hover:bg-[var(--hover-bg)]',
+            value ? 'text-[var(--bone-100)]' : 'text-[var(--bone-45)]',
+            open && 'bg-[var(--hover-bg)] text-[var(--bone-100)]',
+            className,
+          )}
+        >
+          <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M8 2.2 13.8 8 8 13.8 2.2 8Z" />
+            <circle cx="8" cy="8" r="1.7" fill="currentColor" stroke="none" />
+          </svg>
+        </button>
+      ) : (
+        <button
+          ref={btnRef}
+          type="button"
+          data-token-picker={kind}
+          aria-label={`${kind === 'text' ? 'Text colour' : kind} token`}
+          aria-expanded={open}
+          onClick={toggle}
+          className={cn(
+            'flex h-7 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-[var(--radius-small)] border border-transparent bg-[var(--card-bg)] px-2 text-[11.5px] transition-colors duration-100 hover:bg-[var(--hover-bg)]',
+            value ? 'text-[var(--bone-100)]' : 'text-[var(--bone-40)]',
+            open && 'bg-[var(--hover-bg)]',
+            className,
+          )}
+        >
+          {swatch === 'shadow' ? renderSwatch(shadowTokenCss(value), true) : renderSwatch(swatch)}
+          <span className="min-w-0 flex-1 truncate text-left">{value ?? 'Token…'}</span>
+          <ChevronDown className="h-3 w-3 shrink-0 text-[var(--bone-35)]" />
+        </button>
+      )}
 
       {open &&
         pos &&

@@ -50,8 +50,6 @@ export function canvasTopbarBtn(active?: boolean, extra?: string): string {
   );
 }
 
-const RAIL_HEADER = 'flex h-9 shrink-0 items-center justify-between gap-1 border-b border-[var(--rule-10)] pl-3 pr-1.5 text-[11px] font-medium tracking-[0.02em] text-[var(--bone-70)] select-none';
-
 export function CanvasShell({ layers, inspector, layersChrome, banner, children }: CanvasShellProps) {
   const editor = useCanvasEditorApi();
   const layersWidth = useEditor((s) => s.layersWidth);
@@ -159,7 +157,7 @@ export function CanvasShell({ layers, inspector, layersChrome, banner, children 
         data-overlay={placement.overlay ? 'true' : undefined}
         className={cn(
           'flex h-full min-h-0 flex-col select-none bg-[var(--app-panel)]',
-          isLayers ? 'border-r border-[var(--rule-12)]' : 'border-l border-[var(--rule-12)]',
+          isLayers ? 'border-r border-[var(--bone-12)]' : 'border-l border-[var(--bone-12)]',
           placement.overlay
             ? cn('absolute inset-y-0 z-40 shadow-[0_12px_32px_rgba(0,0,0,0.35)]', isLayers ? 'left-0' : 'right-0')
             : 'relative z-10 shrink-0',
@@ -183,24 +181,23 @@ export function CanvasShell({ layers, inspector, layersChrome, banner, children 
         ) : (
           <>
             {isLayers && layersChrome && (
-              <div className="flex h-10 shrink-0 items-center border-b border-[var(--rule-10)] px-2">
+              <div className="flex h-9 shrink-0 items-center border-b border-[var(--bone-10)] px-2">
                 {layersChrome}
               </div>
             )}
-            <div className={RAIL_HEADER}>
-              <span className="truncate">{label}</span>
+            {placement.overlay && (
               <Tooltip content={`Hide ${label.toLowerCase()}`} position={isLayers ? 'right' : 'left'} delay={300}>
                 <button
                   type="button"
                   onClick={toggle}
                   aria-label={`Hide ${label.toLowerCase()}`}
                   aria-expanded={true}
-                  className="flex h-7 w-7 items-center justify-center rounded-[var(--radius-small)] text-[var(--bone-60)] transition-colors duration-150 hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] cursor-pointer"
+                  className="absolute right-1.5 top-1.5 z-30 flex h-6 w-6 cursor-pointer items-center justify-center rounded-[var(--radius-small)] text-[var(--bone-50)] transition-colors duration-150 hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
                 >
-                  {isLayers ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                  {isLayers ? <ChevronLeft className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
                 </button>
               </Tooltip>
-            </div>
+            )}
             <div className="min-h-0 flex-1 overflow-hidden">{content}</div>
           </>
         )}

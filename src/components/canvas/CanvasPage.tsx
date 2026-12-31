@@ -2369,7 +2369,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
     <div className="flex-1 relative overflow-hidden flex flex-col bg-[var(--app-background)]" onContextMenu={handleCanvasContextMenu}>
       <CanvasShell
         banner={remoteDirty ? (
-          <div data-canvas-remote-notice role="status" className="flex shrink-0 items-center justify-center gap-2.5 border-b border-[var(--rule-10)] bg-[#242423] px-3 py-1.5 text-[12px] text-[var(--bone-100)]">
+          <div data-canvas-remote-notice role="status" className="flex shrink-0 items-center justify-center gap-2.5 border-b border-[var(--bone-10)] bg-[#242423] px-3 py-1.5 text-[12px] text-[var(--bone-100)]">
             <span>This board changed on disk — your unsaved edits were kept.</span>
             <button
               type="button"

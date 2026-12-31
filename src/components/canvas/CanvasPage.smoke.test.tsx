@@ -63,7 +63,9 @@ describe('CanvasPage (SSR smoke, whiteboard S1 engine wiring)', () => {
     expect(html).toContain('canvas-bg');
     expect(html).toContain('canvas-viewport-content');
     expect(html).toContain('100%');
-    expect(html).toMatch(/>layers</i);
+    expect(html).toContain('data-canvas-rail="layers"');
+    expect(html).not.toContain('data-canvas-topbar');
+    expect(html).toContain('aria-label="Pages — current: Page 1"');
     expect(html).toMatch(/lucide-mouse-pointer2/);
   });
 
