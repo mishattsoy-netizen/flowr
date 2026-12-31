@@ -1753,9 +1753,6 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                         {isCodeSidebar ? 'New Session' : 'New Chat'}
                       </span>
                     </button>
-                    {isCodeSidebar && (
-                      <div className={cn("mt-[10px] mb-0 h-px w-full bg-[var(--bone-6)] transition-opacity duration-200 ease-out", scrolledLists.code ? "opacity-100" : "opacity-0")} aria-hidden="true" />
-                    )}
                     <button
                       data-tour-id="brain-toggle"
                       onClick={() => {
@@ -1807,9 +1804,8 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                         </>
                       );
                     })()}
-                    {!isCodeSidebar && (
-                      <div className={cn("mt-[10px] mb-0 h-px w-full bg-[var(--bone-6)] transition-opacity duration-200 ease-out", scrolledLists.chat ? "opacity-100" : "opacity-0")} aria-hidden="true" />
-                    )}
+                    {/* Same divider position under Memory / Routines in both Chat and Code tabs. */}
+                    <div className={cn("mt-[10px] mb-0 h-px w-full bg-[var(--bone-6)] transition-opacity duration-200 ease-out", (isCodeSidebar ? scrolledLists.code : scrolledLists.chat) ? "opacity-100" : "opacity-0")} aria-hidden="true" />
                   </div>
 
                   {chatConfirmDeleteId && (
@@ -1905,14 +1901,12 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                                   title={proj.root}
                                   className="pl-[10px] pr-[4px] py-0 flex items-center justify-between group cursor-pointer select-none rounded-[8px] h-8 text-[var(--bone-30)]"
                                 >
-                                  <div className="flex items-center gap-[6px] min-w-0 group/header-label">
-                                    <FolderOpen strokeWidth={2} className="w-[14px] h-[14px] shrink-0 text-[var(--bone-35)]" />
-                                    <span className="truncate text-[12px] font-ui-label font-medium tracking-wide text-[var(--bone-45)] group-hover/header-label:text-[var(--bone-100)] transition-colors duration-75">{proj.name}</span>
-                                    <span className="shrink-0 font-mono text-[10.5px] leading-none text-[var(--bone-30)]">{proj.convs.length}</span>
+                                  <div className="flex items-center gap-1 min-w-0 group/header-label">
+                                    <span className="truncate text-[12px] font-ui-label font-medium tracking-wide text-[var(--bone-30)] group-hover/header-label:text-[var(--bone-100)] transition-colors duration-75">{proj.name}</span>
                                     <ChevronDown
                                       strokeWidth={2}
                                       className={cn(
-                                        "w-[16px] h-[16px] text-[var(--bone-30)] opacity-0 group-hover:opacity-100 transition-opacity duration-75",
+                                        "w-[18px] h-[18px] shrink-0 text-[var(--bone-30)] group-hover/header-label:text-[var(--bone-100)] opacity-0 group-hover:opacity-100 transition-opacity duration-75",
                                         collapsed ? "-rotate-90" : "rotate-0"
                                       )}
                                     />
@@ -1935,13 +1929,12 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                                   onClick={() => setCodeCollapsed(prev => toggleCollapsed(key, codeFoldDefaults, prev))}
                                   className="pl-[10px] pr-[4px] py-0 flex items-center justify-between group cursor-pointer select-none rounded-[8px] h-8 text-[var(--bone-30)]"
                                 >
-                                  <div className="flex items-center gap-[6px] min-w-0 group/header-label">
-                                    <span className="text-[12px] font-ui-label font-medium tracking-wide text-[var(--bone-45)] group-hover/header-label:text-[var(--bone-100)] transition-colors duration-75">Unsorted</span>
-                                    <span className="shrink-0 font-mono text-[10.5px] leading-none text-[var(--bone-30)]">{codeProjectGroups.unsorted.length}</span>
+                                  <div className="flex items-center gap-1 min-w-0 group/header-label">
+                                    <span className="text-[12px] font-ui-label font-medium tracking-wide text-[var(--bone-30)] group-hover/header-label:text-[var(--bone-100)] transition-colors duration-75">Unsorted</span>
                                     <ChevronDown
                                       strokeWidth={2}
                                       className={cn(
-                                        "w-[16px] h-[16px] text-[var(--bone-30)] opacity-0 group-hover:opacity-100 transition-opacity duration-75",
+                                        "w-[18px] h-[18px] shrink-0 text-[var(--bone-30)] group-hover/header-label:text-[var(--bone-100)] opacity-0 group-hover:opacity-100 transition-opacity duration-75",
                                         collapsed ? "-rotate-90" : "rotate-0"
                                       )}
                                     />

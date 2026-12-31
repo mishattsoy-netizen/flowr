@@ -6,7 +6,7 @@ import JSZip from 'jszip'
 import { parseInline, parseMarkdown, plainText } from './markdown'
 import { markdownToDocx } from './docx'
 import { markdownToPptx, markdownToSlideSpecs } from './pptx'
-import { findPdfBrowser, htmlToPdf, pdfBrowserCandidates } from './browser'
+import { findPdfBrowser, htmlToPdf, listPdfBrowsers, pdfBrowserCandidates } from './browser'
 
 const tmpDirs: string[] = []
 function tmp(): string {
@@ -121,6 +121,16 @@ describe('PDF browser discovery', () => {
     expect(findPdfBrowser({ platform: 'win32', env, exists: (p) => p === cands[1] })).toBe(cands[1])
     expect(findPdfBrowser({ platform: 'win32', env: { ...env, FLOWR_PDF_BROWSER: '/x/browser' }, exists: (p) => p === '/x/browser' })).toBe('/x/browser')
     expect(findPdfBrowser({ platform: 'win32', env, exists: () => false })).toBeNull()
+  })
+
+  it('lists every installed browser in fallback order with the override first', () => {
+    const env = { ProgramFiles: 'P', 'ProgramFiles(x86)': 'P86', LOCALAPPDATA: 'L' } as unknown as NodeJS.ProcessEnv
+    const cands = pdfBrowserCandidates('win32', env)
+    const installed = new Set([cands[0], cands[2], cands[3]])
+    expect(listPdfBrowsers({ platform: 'win32', env, exists: (p) => installed.has(p) })).toEqual([cands[0], cands[2], cands[3]])
+    expect(
+      listPdfBrowsers({ platform: 'win32', env: { ...env, FLOWR_PDF_BROWSER: '/x/browser' } as unknown as NodeJS.ProcessEnv, exists: (p) => p === '/x/browser' || installed.has(p) }),
+    ).toEqual(['/x/browser', cands[0], cands[2], cands[3]])
   })
 })
 

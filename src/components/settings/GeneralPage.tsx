@@ -5,8 +5,7 @@ import { useChatStore, type ChatDisplaySettings } from "@/data/chatStore";
 import { localClient, peekLocalConfigCache } from "@/data/localClient";
 import { setBrowserSearchEngine } from "@/data/browserSearchEngine";
 import { setConfirmDeleteSetting, setStartupViewSetting } from "@/data/runtimeSettings";
-import { SettingsNote, SettingsPage, SettingsRow, SettingsSection, SettingsToggleRow, Segmented, Select, TextInput } from "./kit";
-import { Code, MessageCircle } from "lucide-react";
+import { SettingsNote, SettingsPage, SettingsRow, SettingsSection, SettingsToggleRow, Select, TextInput } from "./kit";
 import { SEARCH_ENGINES, isSearchEngine, type SearchEngineId } from "@/lib/browser/address";
 
 /** Settings → General: name, startup behaviour, delete confirmation + saved chat card preferences. */
@@ -203,21 +202,6 @@ export function GeneralPage() {
       </SettingsSection>
 
       <SettingsSection label="Chat">
-        <SettingsRow
-          title="Process style"
-          description="Chat tucks the steps of a reply into one quiet block. Code shows the same work as a technical log — writes, edits and runs with diffstats, output, time and tokens."
-          control={
-            <Segmented
-              ariaLabel="Process style"
-              value={chatSettings.mode}
-              onChange={(v) => void saveChat({ mode: v === "code" ? "code" : "chat" })}
-              options={[
-                { value: "chat", label: "Chat", icon: <MessageCircle className="h-3.5 w-3.5" strokeWidth={2} /> },
-                { value: "code", label: "Code", icon: <Code className="h-3.5 w-3.5" strokeWidth={2} /> },
-              ]}
-            />
-          }
-        />
         <SettingsRow
           title="Cancel unanswered cards after"
           description="Questions, delete confirmations and command approvals waiting on you are cancelled after this time — nothing is deleted or run. Choose Never to keep waiting across restarts."

@@ -112,7 +112,7 @@ export function createExportTools(deps: ExportToolsDeps): ToolDef[] {
     capability: 'app',
     parallelSafe: false,
     approvalGated: true,
-    timeoutMs: 60_000,
+    timeoutMs: 150_000,
     execute: async (args, ctx) => {
       const vaultDir = ctx.vaultDir
       if (!vaultDir) return errorResult('No vault is open — export_document cannot start.')
@@ -230,7 +230,7 @@ export function createExportTools(deps: ExportToolsDeps): ToolDef[] {
     capability: 'app',
     parallelSafe: false,
     approvalGated: false,
-    timeoutMs: 60_000,
+    timeoutMs: 150_000,
     execute: async (args, ctx) => {
       const vaultDir = ctx.vaultDir
       if (!vaultDir) return errorResult('No vault is open — design_check cannot start.')

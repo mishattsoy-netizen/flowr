@@ -71,6 +71,7 @@ import { ProjectGitBadge } from './ProjectGitBadge'
 import { WidgetBlock } from './WidgetBlock'
 import { ChangedFilesStrip } from './ChangedFilesStrip'
 import { CodeSteps } from './CodeSteps'
+import { StepsBlock } from './StepsBlock'
 import { PromptRail } from './PromptRail'
 import { isDesktop } from '@/lib/env'
 import { ChatHistoryPopup } from './ChatHistoryPopup'
@@ -536,11 +537,14 @@ function MessageActions({
   message,
   onEdit,
   alwaysVisible = false,
+  codeSurface = false,
 }: {
   message: UiMessage
   onEdit?: () => void
   /** Last settled reply: its action bar (and token count) stays visible without hovering. */
   alwaysVisible?: boolean
+  /** Token counts are a Code-session readout only; Chat keeps the action bar clean. */
+  codeSurface?: boolean
 }) {
   const setReplyTo = useChatStore((s) => s.setReplyTo)
   const retryVariant = useChatStore((s) => s.retryVariant)
@@ -554,8 +558,8 @@ function MessageActions({
   const [vote, setVote] = useState<'up' | 'down' | null>(null)
   const now = useNowMinute()
   const isUser = message.role === 'user'
-  const fresh = isUser || message.streaming ? 0 : freshTokensOf(message)
-  const cachedTokens = !isUser && !message.streaming ? (message.turnTokens?.cached ?? 0) : 0
+  const fresh = isUser || message.streaming || !codeSurface ? 0 : freshTokensOf(message)
+  const cachedTokens = !isUser && !message.streaming && codeSurface ? (message.turnTokens?.cached ?? 0) : 0
   const variants = !isUser && !message.streaming && message.variants && message.variants.length > 1 ? message.variants : null
   const activeVariant = message.activeVariant ?? 0
   const copy = async () => {
@@ -898,16 +902,17 @@ const MessageRow = memo(function MessageRow({
           </div>
         ) : null}
         {!m.streaming && (m.content || (m.attachments?.length ?? 0) > 0) ? (
-          <MessageActions message={m} onEdit={onStartEdit ? () => onStartEdit(m.id) : undefined} />
+          <MessageActions message={m} codeSurface={codeSurface} onEdit={onStartEdit ? () => onStartEdit(m.id) : undefined} />
         ) : null}
       </div>
     )
   }
   const visibleTools = m.tools.filter((t) => t.name !== 'render_widget')
   const hasSteps = !!m.reasoning || visibleTools.length > 0
-  // Technical steps and token counts render in every session; the changed-files strip stays Code-only.
-  const codeSkin = settings.mode === 'code' || codeSurface === true
-  const showProcess = !m.quiet && (!!m.streaming || hasSteps || !!m.finalStatus)
+  // Chat uses the quiet process block and no token readouts; Code uses the technical log + counters.
+  const codeSkin = codeSurface === true
+  const hideProcess = !m.streaming && !codeSkin && settings.processAfter === 'hide'
+  const showProcess = !hideProcess && !m.quiet && (!!m.streaming || hasSteps || !!m.finalStatus)
   let deletePayload: ReturnType<typeof parseDeletePayload> = null
   let capRequest: ReturnType<typeof parseCapabilityRequest> = null
   for (let i = m.tools.length - 1; i >= 0; i--) {
@@ -936,18 +941,34 @@ const MessageRow = memo(function MessageRow({
         </div>
       ) : null}
       {showProcess ? (
-        <CodeSteps
-          reasoning={settings.showThinking ? m.reasoning : undefined}
-          plan={m.plan ?? null}
-          tools={visibleTools}
-          streaming={!!m.streaming}
-          status={m.status}
-          startedAt={m.startedAt}
-          durationMs={m.durationMs}
-          finalStatus={m.finalStatus ?? null}
-          tokens={freshTokensOf(m)}
-        />
-      ) : null}
+        codeSkin ? (
+            <CodeSteps
+              reasoning={settings.showThinking ? m.reasoning : undefined}
+              plan={m.plan ?? null}
+              tools={visibleTools}
+              streaming={!!m.streaming}
+              status={m.status}
+              startedAt={m.startedAt}
+              durationMs={m.durationMs}
+              finalStatus={m.finalStatus ?? null}
+              tokens={freshTokensOf(m)}
+            />
+          ) : (
+            <StepsBlock
+              reasoning={settings.showThinking ? m.reasoning : undefined}
+              plan={m.plan ?? null}
+              tools={visibleTools}
+              streaming={!!m.streaming}
+              status={m.status}
+              progress={!!m.statusProgress}
+              progressPct={m.progressPct ?? null}
+              startedAt={m.startedAt}
+              statusStartedAt={m.statusStartedAt}
+              durationMs={m.durationMs}
+              finalStatus={m.finalStatus ?? null}
+            />
+          )
+        ) : null}
       {m.commentary && settings.showWorkingNotes ? <CommentaryNotes text={m.commentary} /> : null}
       {(m.widgets?.length ?? 0) > 0 ? (
         <div className="flex w-full flex-col gap-3">
@@ -1066,7 +1087,7 @@ const MessageRow = memo(function MessageRow({
         )
       ) : null}
       {!m.streaming && codeSkin ? <ChangedFilesStrip tools={m.tools} /> : null}
-      {!m.streaming && m.content ? <MessageActions message={m} alwaysVisible={isLast} /> : null}
+      {!m.streaming && m.content ? <MessageActions message={m} alwaysVisible={isLast} codeSurface={codeSurface} /> : null}
     </div>
   )
 })

@@ -50,8 +50,8 @@ export interface PdfBrowserProbe {
 }
 
 /** First existing Chromium-family browser binary, or null. FLOWR_PDF_BROWSER overrides. */
-export function findPdfBrowser(opts: PdfBrowserProbe = {}): string | null {
-  const exists =
+function probeExists(opts: PdfBrowserProbe): (p: string) => boolean {
+  return (
     opts.exists ??
     ((p: string) => {
       try {
@@ -60,10 +60,25 @@ export function findPdfBrowser(opts: PdfBrowserProbe = {}): string | null {
         return false
       }
     })
+  )
+}
+
+/** Every installed Chromium-family browser, override first, duplicates removed. */
+export function listPdfBrowsers(opts: PdfBrowserProbe = {}): string[] {
+  const exists = probeExists(opts)
   const env = opts.env ?? process.env
+  const order: string[] = []
   const override = env.FLOWR_PDF_BROWSER
-  if (override && exists(override)) return override
-  return pdfBrowserCandidates(opts.platform ?? process.platform, env).find((p) => exists(p)) ?? null
+  if (override && exists(override)) order.push(override)
+  for (const p of pdfBrowserCandidates(opts.platform ?? process.platform, env)) {
+    if (exists(p) && !order.includes(p)) order.push(p)
+  }
+  return order
+}
+
+/** First existing Chromium-family browser binary, or null. FLOWR_PDF_BROWSER overrides. */
+export function findPdfBrowser(opts: PdfBrowserProbe = {}): string | null {
+  return listPdfBrowsers(opts)[0] ?? null
 }
 
 export interface HtmlToPdfOptions {
@@ -82,17 +97,26 @@ function sleep(ms: number): Promise<void> {
   return new Promise((r) => setTimeout(r, ms))
 }
 
-/** Print an HTML file to PDF with headless Edge/Chrome. Waits until the PDF exists and is non-empty. */
-export async function htmlToPdf(opts: HtmlToPdfOptions): Promise<{ ok: true } | { ok: false; error: string }> {
-  const browser = opts.browser === undefined ? findPdfBrowser() : opts.browser
-  if (!browser) {
-    return {
-      ok: false,
-      error:
-        'No Chromium-based browser (Edge, Chrome or Chromium) was found on this computer. PDF export renders with one of those — install nothing; export the HTML instead and tell the user which browser is missing.',
-    }
-  }
-  const timeoutMs = Math.max(5_000, opts.timeoutMs ?? 45_000)
+const CALM_CHROMIUM_ARGS = [
+  '--headless',
+  '--disable-gpu',
+  '--no-first-run',
+  '--no-default-browser-check',
+  '--disable-extensions',
+  '--disable-background-networking',
+  '--disable-component-update',
+  '--disable-sync',
+  '--metrics-recording-only',
+  '--disable-background-timer-throttling',
+  '--disable-renderer-backgrounding',
+  '--disable-features=Translate,BackForwardCache,OptimizationHints',
+]
+
+async function renderHtmlToPdf(
+  browser: string,
+  opts: HtmlToPdfOptions,
+  timeoutMs: number,
+): Promise<{ ok: true } | { ok: false; error: string }> {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'flowr-pdf-'))
   const profile = path.join(tmp, 'profile')
   let htmlPath = opts.htmlPath ?? ''
@@ -118,12 +142,7 @@ export async function htmlToPdf(opts: HtmlToPdfOptions): Promise<{ ok: true } | 
   }
 
   const args = [
-    '--headless',
-    '--disable-gpu',
-    '--no-first-run',
-    '--no-default-browser-check',
-    '--disable-extensions',
-    '--disable-background-networking',
+    ...CALM_CHROMIUM_ARGS,
     `--user-data-dir=${profile}`,
     '--no-pdf-header-footer',
     `--print-to-pdf=${opts.outAbs}`,
@@ -182,10 +201,38 @@ export async function htmlToPdf(opts: HtmlToPdfOptions): Promise<{ ok: true } | 
       } catch {
         /* already gone */
       }
-      finish({ ok: false, error: `PDF export timed out after ${Math.round(timeoutMs / 1000)}s.` })
+      finish({
+        ok: false,
+        error: `PDF export timed out after ${Math.round(timeoutMs / 1000)}s${stderr.trim() ? ` — ${stderr.trim().slice(-300)}` : ''}.`,
+      })
     }, timeoutMs)
     if (typeof (timer as { unref?: () => void }).unref === 'function') (timer as { unref: () => void }).unref()
   })
+}
+
+/** Print an HTML file to PDF with headless Edge/Chrome. Tries each installed browser before giving up. */
+export async function htmlToPdf(opts: HtmlToPdfOptions): Promise<{ ok: true } | { ok: false; error: string }> {
+  const browsers = opts.browser === undefined ? listPdfBrowsers() : opts.browser ? [opts.browser] : []
+  if (browsers.length === 0) {
+    return {
+      ok: false,
+      error:
+        'No Chromium-based browser (Edge, Chrome or Chromium) was found on this computer. PDF export renders with one of those — install nothing; export the HTML instead and tell the user which browser is missing.',
+    }
+  }
+  const baseTimeout = Math.max(5_000, opts.timeoutMs ?? 45_000)
+  // With several installed browsers, cap each attempt so one stuck renderer can't eat the whole tool time.
+  const attemptTimeout = browsers.length > 1 ? Math.min(baseTimeout, 30_000) : baseTimeout
+  let lastError = 'PDF export failed.'
+  for (const browser of browsers) {
+    const res = await renderHtmlToPdf(browser, opts, attemptTimeout)
+    if (res.ok) return res
+    lastError = res.error
+  }
+  return {
+    ok: false,
+    error: browsers.length > 1 ? `${lastError} Tried ${browsers.length} installed browsers.` : lastError,
+  }
 }
 
 export interface HtmlToPngOptions {

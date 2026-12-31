@@ -3,7 +3,7 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 import { spawn } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
-import { findPdfBrowser } from './browser'
+import { listPdfBrowsers } from './browser'
 
 /**
  * `design_check` engine (2026-12-26): deterministic pre-export QA for HTML documents.
@@ -342,7 +342,7 @@ function runBrowser(browser: string, args: string[], timeoutMs: number): Promise
       } catch {
         /* ignore */
       }
-      finish({ ok: false, stdout, error: 'design_check timed out while rendering the HTML.' })
+      finish({ ok: false, stdout, error: `design_check timed out while rendering the HTML${stderr.trim() ? ` — ${stderr.trim().slice(-300)}` : ''}.` })
     }, timeoutMs)
     child.stdout?.on('data', (d: Buffer) => {
       stdout += d.toString('utf8')
@@ -387,43 +387,65 @@ export async function inspectHtml(opts: DesignCheckOptions): Promise<DesignCheck
   } catch (err) {
     return { ...empty, error: `Could not read the HTML: ${err instanceof Error ? err.message : String(err)}` }
   }
-  const browser = opts.browser === undefined ? findPdfBrowser() : opts.browser
-  if (!browser) return { ...empty, error: 'No Chromium-based browser (Edge, Chrome or Chromium) was found — design_check needs the same renderer as PDF export.' }
+  const browsers = opts.browser === undefined ? listPdfBrowsers() : opts.browser ? [opts.browser] : []
+  if (browsers.length === 0) return { ...empty, error: 'No Chromium-based browser (Edge, Chrome or Chromium) was found — design_check needs the same renderer as PDF export.' }
   const latexHits = scanLatex(html)
   const dir = path.dirname(opts.htmlPath)
   const tmpHtml = path.join(dir, `.flowr-check-${process.pid}-${Date.now()}.html`)
-  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'flowr-dcheck-'))
   let stdout = ''
+  let lastError: string | undefined
+  const baseTimeout = Math.max(12_000, opts.timeoutMs ?? 45_000)
+  const attemptTimeout = browsers.length > 1 ? Math.min(baseTimeout, 30_000) : baseTimeout
   try {
     const injected = /<\/body>/i.test(html) ? html.replace(/<\/body>(?![\s\S]*<\/body>)/i, `${measureScript()}\n</body>`) : `${html}\n${measureScript()}`
     fs.writeFileSync(tmpHtml, injected, 'utf8')
-    const res = await runBrowser(
-      browser,
-      [
-        '--headless',
-        '--disable-gpu',
-        '--no-first-run',
-        '--no-default-browser-check',
-        '--disable-extensions',
-        '--disable-background-networking',
-        '--allow-file-access-from-files',
-        `--user-data-dir=${profile}`,
-        '--virtual-time-budget=6000',
-        '--dump-dom',
-        pathToFileURL(tmpHtml).href,
-      ],
-      Math.max(10_000, opts.timeoutMs ?? 45_000),
-    )
-    if (!res.ok) return { ...empty, latexHits, error: res.error ?? 'design_check render failed.' }
-    stdout = res.stdout
+    for (const browser of browsers) {
+      const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'flowr-dcheck-'))
+      try {
+        const res = await runBrowser(
+          browser,
+          [
+            '--headless',
+            '--disable-gpu',
+            '--no-first-run',
+            '--no-default-browser-check',
+            '--disable-extensions',
+            '--disable-background-networking',
+            '--disable-component-update',
+            '--disable-sync',
+            '--metrics-recording-only',
+            '--disable-background-timer-throttling',
+            '--disable-renderer-backgrounding',
+            '--disable-features=Translate,BackForwardCache,OptimizationHints',
+            '--allow-file-access-from-files',
+            `--user-data-dir=${profile}`,
+            '--virtual-time-budget=6000',
+            '--dump-dom',
+            pathToFileURL(tmpHtml).href,
+          ],
+          attemptTimeout,
+        )
+        if (res.ok) {
+          stdout = res.stdout
+          lastError = undefined
+          break
+        }
+        lastError = res.error ?? 'design_check render failed.'
+      } finally {
+        try {
+          fs.rmSync(profile, { recursive: true, force: true })
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+    if (!stdout) {
+      const base = lastError ?? 'design_check render failed.'
+      return { ...empty, latexHits, error: browsers.length > 1 ? `${base} Tried ${browsers.length} installed browsers.` : base }
+    }
   } finally {
     try {
       fs.rmSync(tmpHtml, { force: true })
-    } catch {
-      /* ignore */
-    }
-    try {
-      fs.rmSync(profile, { recursive: true, force: true })
     } catch {
       /* ignore */
     }

@@ -44,7 +44,8 @@ export function SplitViewLayout() {
 
   const isDesktopEnv = isDesktop();
   // Code-mode docks stack under the workspace (non-chat) column only — nothing in fullscreen.
-  const codeMode = useChatStore(s => s.chatSettings.mode === 'code');
+  // Code docks follow the open session (Code tab/draft), never the legacy display setting.
+  const codeMode = useChatStore(s => s.surface === 'code');
   const workspaceSide: 'left' | 'right' =
     splitViewLeftId === 'chat' ? 'right' : splitViewRightId === 'chat' ? 'left' : 'right';
 

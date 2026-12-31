@@ -544,9 +544,8 @@ export function Composer(props: ComposerProps) {
   const selection = useChatStore((s) => s.modelSelection)
   const contextBarShape = useChatStore((s) => s.chatSettings.contextBar)
   const contextBarCodeOnly = useChatStore((s) => s.chatSettings.contextBarCodeOnly)
-  const chatProcessMode = useChatStore((s) => s.chatSettings.mode)
   const chatSurface = useChatStore((s) => s.surface)
-  const codeProcessMode = chatProcessMode === 'code' || chatSurface === 'code'
+  const codeProcessMode = chatSurface === 'code'
   const hasMessages = useChatStore((s) => s.messages.length > 0)
   const setModelSelection = useChatStore((s) => s.setModelSelection)
   const vaultAgentPreset = useChatStore((s) => s.vaultAgentPreset)
