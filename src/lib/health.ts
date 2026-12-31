@@ -1,7 +1,7 @@
 import * as fs from 'node:fs'
 import type { VaultService } from '@/lib/vault/service'
 import { readReliabilityState } from '@/lib/vault/reliabilityState'
-import { listRecoveredTurns } from '@/lib/agent/turnJournal'
+import { listPendingRecoveredTurns } from '@/lib/agent/interruptedTurns'
 import { readReviewQueue } from '@/lib/agent/memoryReview'
 import { readTrackedProcesses } from '@/lib/agent/processRegistry'
 import { localModelState } from '@/lib/agent/localModelState'
@@ -274,10 +274,10 @@ export async function checkVaultHealth(vault: VaultService, deps: HealthDeps = {
   } catch {
     /* ignore */
   }
-  // 7) Interrupted turns — every dirty journal is reported; the UI filters out turns that this
-  // renderer is currently streaming/waiting on (see HealthStrip). Keeping the raw list here avoids
-  // hiding a recovery card when the server still has a stale session for that chat.
-  const interrupted = listRecoveredTurns(vaultDir).map((t) => ({
+  // 7) Interrupted turns — only dirty journals whose chat still exists count; orphan journals are
+  // pruned in listPendingRecoveredTurns. The UI filters out turns this renderer is currently
+  // streaming/waiting on (see HealthStrip).
+  const interrupted = (await listPendingRecoveredTurns(repo, vaultDir)).map((t) => ({
     chatId: t.chatId,
     turnId: t.turnId,
     prompt: t.prompt.slice(0, 200),

@@ -81,6 +81,10 @@ function toolStatusCore(name: string, args?: unknown): string {
       const p = str(a.path) || str(a.id)
       return p ? `Reading chat ${fileName(p)}` : 'Reading a past chat'
     }
+    case 'set_chat_title': {
+      const t = clip(str(a.title), 32)
+      return t ? `Naming this chat “${t}”` : 'Naming this chat'
+    }
     case 'list_content':
       return 'Listing the vault'
     case 'search_content': {
@@ -330,6 +334,8 @@ export function toolTitle(name: string, args?: unknown): string {
       return 'Searched past chats'
     case 'read_chat':
       return 'Read a past chat'
+    case 'set_chat_title':
+      return 'Named this chat'
     case 'list_content':
       return 'Listed the vault'
     case 'request_capability':
@@ -495,6 +501,8 @@ export function toolArgHint(name: string, args?: unknown): string {
       return clip(str(a.query), 52)
     case 'read_chat':
       return clip(str(a.path) || str(a.id), 52)
+    case 'set_chat_title':
+      return clip(str(a.title), 52)
     case 'web_extract':
       return urlLabel(str(a.url))
     case 'media_transcribe':

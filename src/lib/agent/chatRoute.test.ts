@@ -441,8 +441,27 @@ describe('chat route — plain answers and transcripts', () => {
         'tool_describe',
       ]),
     )
-    expect(m.toolLists[0]).toHaveLength(20)
+    expect(m.toolLists[0]).toHaveLength(21)
     expect(m.toolLists[0]).not.toContain('run_command')
+  })
+
+  it('renames a new chat from the first step and streams a chat_title frame', async () => {
+    const m = scriptedModel([
+      { toolCalls: [toolCall('t1', 'set_chat_title', { title: 'Code page widget layout' })] },
+      { text: 'Done.' },
+    ])
+    const { chat } = handlers(m.client)
+    const { frames, done } = await readSse(
+      await chat(postJson('http://localhost/api/ai/chat', { prompt: 'please rework the code page landing widgets and header' })),
+    )
+    expect(done).toBe(true)
+    expect(m.snapshots[0][0].content).toContain('set_chat_title')
+    const chats = await repo.listChats()
+    expect(chats[0].title).toBe('Code page widget layout')
+    expect(frames.find((f) => f.type === 'chat_title')).toMatchObject({
+      chatId: chats[0].id,
+      title: 'Code page widget layout',
+    })
   })
 
   it('emits narration frames for tool-hop text and persists only the final answer', async () => {
@@ -619,7 +638,7 @@ describe('chat route — plain answers and transcripts', () => {
     const { chat } = handlers(m.client, { retryDelaysMs: [1, 1], contextWindow: 32000 })
     const res = await chat(postJson('http://localhost/api/ai/chat', { prompt: 'go', maxHops: 2, isTempChat: true }))
     const { frames } = await readSse(res)
-    expect(m.toolLists[0]).toHaveLength(20)
+    expect(m.toolLists[0]).toHaveLength(21)
     expect(m.toolLists[1]).toBeNull()
     expect(frames.at(-1)).toMatchObject({ type: 'done', final: 'Final without tools', steps: 2 })
   })
@@ -1522,7 +1541,7 @@ describe('chat route — real session modes, workspace and deferred tools', () =
         }),
       ),
     )
-    expect(m2.toolLists[0]).toHaveLength(20)
+    expect(m2.toolLists[0]).toHaveLength(21)
     expect(m2.toolLists[0]).not.toContain('run_command')
     expect(m2.toolLists[0]).toContain('render_widget')
     expect(m2.snapshots[0][0].content.startsWith('You are Flowr')).toBe(true)

@@ -310,6 +310,26 @@ describe('send()', () => {
     expect(useChatStore.getState().activeChatId).toBe('k_1')
   })
 
+  it('updates the sidebar title live from a chat_title frame', async () => {
+    useChatStore.setState({
+      mode: 'chat',
+      activeChatId: 'k_1',
+      conversations: [summary('k_1', '2026-12-20T12:00:00.000Z', { title: 'raw first prompt' })],
+      messages: [],
+    })
+    mockFetch((c) => {
+      if (c.url === '/api/ai/chat') {
+        return sse([
+          { type: 'chat_title', chatId: 'k_1', title: 'Widget layout cleanup' },
+          { type: 'done', content: '', final: 'Named.', model: 'fake · test', chatId: 'k_1', toolResults: [], steps: 1 },
+        ])
+      }
+      return json({ chats: [summary('k_1', '2026-12-20T12:00:00.000Z', { title: 'Widget layout cleanup' })] })
+    })
+    await useChatStore.getState().send('please tidy the widget header')
+    expect(useChatStore.getState().conversations.find((c) => c.id === 'k_1')?.title).toBe('Widget layout cleanup')
+  })
+
   it('emits an error on the assistant message for {error} frames and HTTP failures', async () => {
     mockFetch(() => sse([{ status: 'thinking' }, { error: 'bad key', model: 'fake · test' }]))
     await useChatStore.getState().send('hello')

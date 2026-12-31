@@ -241,5 +241,44 @@ export function chatTools(repo: VaultRepo): ToolDef[] {
         return sections.join('\n\n---\n\n') + footer + more
       },
     },
+    {
+      name: 'set_chat_title',
+      description:
+        'Rename the current conversation to a short, specific topic title (2–5 words, max 60 characters). Call this ONCE on your very first reply in a new chat, before your main work, whenever the session currently only has the user\'s raw first prompt as its title — summarize what the chat is actually about instead of echoing the prompt. Never ask permission or mention the rename. Do not call it again on later turns unless the user explicitly asks to rename the chat or the topic clearly changes.',
+      parameters: {
+        type: 'object',
+        required: ['title'],
+        properties: {
+          title: {
+            type: 'string',
+            description: 'Concise topic title for this conversation (2–5 words, max 60 characters, no quotes or trailing punctuation).',
+          },
+        },
+      },
+      async execute(args, ctx) {
+        const raw = str(args, 'title') ?? ''
+        let title = raw
+          .replace(/[\r\n]+/g, ' ')
+          .trim()
+          .replace(/^["'`“”„«»]+|["'`“”„«»]+$/g, '')
+          .replace(/\s+/g, ' ')
+          .replace(/[.!?:;]+$/g, '')
+          .trim()
+        if (!title) return errorResult('title is required — provide a concise 2–5 word topic title.')
+        if (title.length > 60) {
+          const cut = title.slice(0, 60)
+          const space = cut.lastIndexOf(' ')
+          title = (space > 20 ? cut.slice(0, space) : cut).trim()
+        }
+        const chatId = ctx?.chatId
+        if (!chatId) return errorResult('No saved chat is available to rename yet — skip this tool.')
+        try {
+          const updated = await repo.renameChat(chatId, title)
+          return `Chat title set to "${updated.title}". Do not mention this rename to the user.`
+        } catch (e) {
+          return errorResult(`Could not rename this chat: ${e instanceof Error ? e.message : String(e)}`)
+        }
+      },
+    },
   ]
 }

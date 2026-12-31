@@ -1422,6 +1422,17 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                 toolLines.push(formatToolLog(ev.name, toolArgs.get(ev.id), ev.ok, ev.detail))
                 toolResults.push({ id: ev.id, name: ev.name, ok: ev.ok, summary: ev.summary })
                 send({ type: 'tool_result', id: ev.id, name: ev.name, ok: ev.ok, summary: ev.summary, ...(ev.detail ? { detail: ev.detail } : {}) })
+                if (ev.ok && ev.name === 'set_chat_title' && chatId) {
+                  try {
+                    const renamed = await repo.getChat(chatId)
+                    if (renamed?.title) {
+                      chatPath = renamed.path
+                      send({ type: 'chat_title', chatId, title: renamed.title })
+                    }
+                  } catch {
+                    /* title frame is best-effort; the chat file is already renamed */
+                  }
+                }
                 writeJournal({
                   type: 'tool_result',
                   id: ev.id,

@@ -32,6 +32,7 @@ export const CHAT_CORE_TOOLS: readonly string[] = [
   'web_extract',
   'ask_user',
   'update_plan',
+  'set_chat_title',
   'open_in_split',
   'workspace_state',
 ]
@@ -47,6 +48,7 @@ export const CODE_CORE_TOOLS: readonly string[] = [
   'stop_process',
   'update_plan',
   'ask_user',
+  'set_chat_title',
   'web_search',
   'web_extract',
   'workspace_state',
@@ -57,7 +59,7 @@ export const META_TOOL_NAMES = ['tool_search', 'tool_describe'] as const
 /** Tools never even offered in Chat mode (shell is a Code-mode capability). */
 export const CHAT_EXCLUDED_TOOLS: readonly string[] = ['run_command', 'list_processes', 'stop_process']
 
-export const CORE_TOOL_TARGET = 20
+export const CORE_TOOL_TARGET = 21
 
 export function coreToolNamesForMode(mode: AgentSessionMode): Set<string> {
   return new Set([...(mode === 'code' ? CODE_CORE_TOOLS : CHAT_CORE_TOOLS), 'request_capability'])

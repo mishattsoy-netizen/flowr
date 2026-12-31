@@ -2412,19 +2412,12 @@ export default function ChatPage() {
             className="relative flex min-h-full flex-col justify-start px-7 pb-10"
             style={{ paddingTop: headerPad + headerRowH + 20 }}
           >
-            <div className="mx-auto flex w-full max-w-[800px] flex-col">
+            <div className="mx-auto flex w-full max-w-[744px] flex-col">
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div className="min-w-0">
-                  <div className="inline-flex items-center gap-2 font-mono text-[11px] tracking-[0.08em] text-[var(--bone-45)]">
-                    <Code2 className="h-3.5 w-3.5" strokeWidth={2} />
-                    flowr / code
-                  </div>
-                  <h1 className="mt-2.5 font-mono text-[28px] font-medium leading-tight tracking-[-0.035em] text-[var(--bone-100)]">
-                    What should this workspace do?
+                  <h1 className="font-mono text-[28px] font-medium leading-tight tracking-[-0.035em] text-[var(--bone-100)]">
+                    What’s the next change?
                   </h1>
-                  <p className="mt-2 max-w-[560px] text-[13.5px] leading-relaxed text-[var(--bone-50)]">
-                    Point Flowr at a project folder, then explore, edit and verify with your local shell.
-                  </p>
                 </div>
                 <ProjectGitBadge root={activeProjectRoot} refreshKey={codeSessionCount} />
               </div>

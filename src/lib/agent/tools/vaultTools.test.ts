@@ -111,6 +111,7 @@ describe('registerBuiltinTools', () => {
         'search_chats',
         'search_content',
         'search_files',
+        'set_chat_title',
         'set_split',
         'stop_process',
         'telegram_send',
@@ -136,13 +137,28 @@ describe('registerBuiltinTools', () => {
         'write_file',
       ].sort(),
     )
-    expect(builtinTools({ repo })).toHaveLength(89)
+    expect(builtinTools({ repo })).toHaveLength(90)
     // every registered tool exposes a provider-safe schema
     for (const schema of reg.list()) {
       expect(schema.name).toMatch(/^[a-zA-Z0-9_-]+$/)
       expect(schema.description.length).toBeGreaterThan(10)
       expect(schema.parameters.type).toBe('object')
     }
+  })
+
+  it('set_chat_title renames the current chat and sanitizes the title', async () => {
+    const chat = await repo.createChat({ title: 'raw first prompt' })
+    const tool = reg.get('set_chat_title')
+    if (!tool) throw new Error('set_chat_title not registered')
+    const result = await tool.execute({ title: '  "Fix Code Widgets."  ' }, { vaultDir, chatId: chat.id })
+    expect(result).toContain('Fix Code Widgets')
+    expect((await repo.getChat(chat.id))?.title).toBe('Fix Code Widgets')
+
+    const empty = await tool.execute({ title: '  ""  ' }, { vaultDir, chatId: chat.id })
+    expect(isError(empty)).toBe(true)
+
+    const noChat = await tool.execute({ title: 'Some title' }, { vaultDir })
+    expect(isError(noChat)).toBe(true)
   })
 
   it('marks only read-only tools as parallelSafe', () => {

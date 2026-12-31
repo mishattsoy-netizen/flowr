@@ -176,6 +176,11 @@ function gatedRules(tools: Set<string>): string[] {
       '- Planning: for a task with 3 or more distinct steps, or any code change, call update_plan first and keep it current (one leaf step in_progress at a time). Use `phases` (2–6 named phases/milestones with steps) for larger work, and `substeps` only when a step is genuinely multi-part — a normal plan is a flat `steps` list. When a plan update changes its shape (reorders, splits, expands, edits or adds/removes steps), include a short `change` note (e.g. "Reordered steps · split step 2 into substeps"). Every step must be done or skipped before the final answer. Simple questions need no plan.',
     )
   }
+  if (tools.has('set_chat_title')) {
+    rules.push(
+      "- Session title: on your FIRST reply in a new conversation — before your main answer or any other work — call set_chat_title once with a short 2–5 word topic title (no quotes, no trailing punctuation, max 60 characters) that names what this chat is actually about, not a copy of the user's first prompt. Never ask permission and never mention the rename. If the user explicitly names the chat, use their name. On later turns leave the title alone unless the user asks to rename it or the topic clearly changes. If set_chat_title returns an error, continue normally.",
+    )
+  }
   if (tools.has('create_memory')) {
     rules.push(
       '- Memory: use search_memories before saying you do not know a preference; save durable, concrete facts about the user with create_memory (a specific preference or decision and when to apply it — never vague feelings like "user dislikes the design"; a design system/model/style named for one task is a task instruction, not a preference — don\'t save it); remove a memory only through delete_memory (it opens a confirmation card); never store secrets.',

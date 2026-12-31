@@ -1,7 +1,7 @@
 import { buildInbox } from '@/lib/agent/inbox'
 import { getApprovalBridge } from '@/lib/agent/approvalBridge'
 import { getTurnSessionRegistry } from '@/lib/agent/sessions'
-import { listRecoveredTurns } from '@/lib/agent/turnJournal'
+import { listPendingRecoveredTurns } from '@/lib/agent/interruptedTurns'
 import { getVault } from '@/lib/vault/service'
 
 export const runtime = 'nodejs'
@@ -17,7 +17,7 @@ export async function GET(): Promise<Response> {
   try {
     const svc = await getVault()
     if (svc) {
-      interrupted = listRecoveredTurns(svc.vaultDir).map((t) => ({
+      interrupted = (await listPendingRecoveredTurns(svc.repo, svc.vaultDir)).map((t) => ({
         chatId: t.chatId,
         prompt: t.prompt,
         updatedAt: t.updatedAt,

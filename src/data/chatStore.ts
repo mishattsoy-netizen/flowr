@@ -1956,8 +1956,25 @@ export const useChatStore = create<ChatState>()((set, get) => {
               patchA((m) => ({ ...m, plan }))
               break
             }
+            case 'chat_title': {
+              const tid = typeof frame.chatId === 'string' && frame.chatId ? frame.chatId : null
+              const title = typeof frame.title === 'string' ? frame.title.trim() : ''
+              if (tid && title) {
+                const has = get().conversations.some((c) => c.id === tid)
+                if (has) {
+                  set((st) => ({
+                    conversations: st.conversations.map((c) => (c.id === tid ? { ...c, title } : c)),
+                  }))
+                } else {
+                  // Brand-new chat: the sidebar summary was created on disk before the first hop, so
+                  // re-read the list to pick up the new session with its agent-chosen title.
+                  void get().loadConversations()
+                }
+              }
+              break
+            }
             case 'ui_action': {
-              // Agent surface actions (open_in_split / close_split / set_split, 5m.7c).
+              // Agent surface actions (open_in_split / close_in_split / set_split, 5m.7c).
               void applyUiAction(frame.action)
               break
             }
