@@ -118,5 +118,34 @@ describe('session modes — real toolsets', () => {
     expect(chat).toContain('Available tools right now: read_content, render_widget, tool_search, tool_describe')
     expect(chat).toContain('Deferred tools (not loaded yet')
     expect(chat).toContain('list_tasks')
+    expect(chat).toContain('Chat-mode limits')
+    expect(chat).toContain('File tools in Chat mode only work inside the vault')
+  })
+
+  it('Chat tool_search/tool_describe answer shell and screenshot requests without looping', async () => {
+    const reg = new ToolRegistry()
+    registerBuiltinTools(reg, { repo, preset: PRESETS.default, sessionMode: 'chat' })
+    const search = reg.get('tool_search')!
+    const out = await search.execute({ query: 'run shell command screenshot open app' }, { vaultDir })
+    expect(out).toContain('Not available in Chat mode')
+    expect(out).toContain('Do not call tool_search for this again')
+    expect(out).not.toContain('Deferred tools matching')
+    const desc = reg.get('tool_describe')!
+    const missing = await desc.execute({ names: ['run_command'] }, { vaultDir })
+    expect(missing).toContain('not available in Chat mode')
+  })
+
+  it('Telegram Chat prompt states shell/GUI/screenshot limits up front', async () => {
+    const { buildSystemPrompt } = await import('./prompt')
+    const tg = buildSystemPrompt({
+      platform: 'darwin',
+      surface: 'telegram',
+      sessionMode: 'chat',
+      toolNames: ['read_content', 'tool_search', 'tool_describe'],
+      allToolNames: ['read_content', 'tool_search', 'tool_describe'],
+    })
+    expect(tg).toContain('## Channel: Telegram (phone)')
+    expect(tg).toContain('You cannot run shell commands, launch or control apps, capture the computer screen')
+    expect(tg).toContain('do not search for shell or screenshot tools')
   })
 })

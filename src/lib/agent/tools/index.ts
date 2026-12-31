@@ -72,8 +72,8 @@ export function registerBuiltinTools(registry: ToolRegistry, deps: BuiltinToolDe
     for (const t of tools) {
       if (!core.has(t.name)) registry.defer(t.name)
     }
-    registry.register(createToolSearchTool(registry))
-    registry.register(createToolDescribeTool(registry))
+    registry.register(createToolSearchTool(registry, deps.sessionMode))
+    registry.register(createToolDescribeTool(registry, deps.sessionMode))
     return [...tools.map((t) => t.name), ...META_TOOL_NAMES]
   }
   return tools.map((t) => t.name)

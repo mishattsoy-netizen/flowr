@@ -229,6 +229,7 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
       approvalModeOverride: turn.context?.approvalMode,
       ...(turn.context?.workspaceRoot ? { workspaceRoot: turn.context.workspaceRoot } : {}),
       ...(turn.context?.extraRoots?.length ? { extraRoots: turn.context.extraRoots } : {}),
+      ...(turn.context?.vaultOnly ? { vaultOnly: true } : {}),
       emit,
     }
 

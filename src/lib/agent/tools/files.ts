@@ -97,7 +97,13 @@ function secretPathReason(display: string): string | null {
   return null
 }
 
-async function allowedRoots(repo: Pick<VaultRepo, 'getConfig'>, vaultDir: string, extraRoots: string[] = []): Promise<string[]> {
+async function allowedRoots(
+  repo: Pick<VaultRepo, 'getConfig'>,
+  vaultDir: string,
+  extraRoots: string[] = [],
+  vaultOnly = false,
+): Promise<string[]> {
+  if (vaultOnly) return [vaultDir]
   let extra: string[] = []
   try {
     extra = (await repo.getConfig()).files?.roots ?? []
@@ -183,7 +189,7 @@ export function createFileTools(deps: FileToolsDeps): ToolDef[] {
         const vt = await resolveVaultTarget(ctx, args, deps.repo, 'read_file')
         if (!vt.ok) return errorResult(vt.error)
         const vaultDir = vt.dir
-        const roots = await allowedRoots(vt.repo, vaultDir, ctx.extraRoots)
+        const roots = await allowedRoots(vt.repo, vaultDir, ctx.extraRoots, ctx.vaultOnly === true)
         const res = resolveFileTarget(vaultDir, raw, { roots, baseDir: fileBaseDir(ctx, vaultDir) })
         if (!res.ok) return errorResult(res.error)
         const file = res.file
@@ -246,7 +252,7 @@ export function createFileTools(deps: FileToolsDeps): ToolDef[] {
         const vt = await resolveVaultTarget(ctx, args, deps.repo, 'write_file')
         if (!vt.ok) return errorResult(vt.error)
         const vaultDir = vt.dir
-        const roots = await allowedRoots(vt.repo, vaultDir, ctx.extraRoots)
+        const roots = await allowedRoots(vt.repo, vaultDir, ctx.extraRoots, ctx.vaultOnly === true)
         const target = resolveWriteTarget(vaultDir, raw, { roots, baseDir: fileBaseDir(ctx, vaultDir) })
         if (!target.ok) return errorResult(target.error)
         const display = target.inVault && target.rel ? target.rel : target.abs
@@ -338,7 +344,7 @@ export function createFileTools(deps: FileToolsDeps): ToolDef[] {
         const vt = await resolveVaultTarget(ctx, args, deps.repo, 'edit_file')
         if (!vt.ok) return errorResult(vt.error)
         const vaultDir = vt.dir
-        const roots = await allowedRoots(vt.repo, vaultDir, ctx.extraRoots)
+        const roots = await allowedRoots(vt.repo, vaultDir, ctx.extraRoots, ctx.vaultOnly === true)
         const res = resolveFileTarget(vaultDir, raw, { roots, baseDir: fileBaseDir(ctx, vaultDir) })
         if (!res.ok) return errorResult(res.error)
         const file = res.file
@@ -425,7 +431,7 @@ export function createFileTools(deps: FileToolsDeps): ToolDef[] {
         if (!vt.ok) return errorResult(vt.error)
         const vaultDir = vt.dir
         const rawPath = str(args, 'path')
-        const roots = await allowedRoots(vt.repo, vaultDir, ctx.extraRoots)
+        const roots = await allowedRoots(vt.repo, vaultDir, ctx.extraRoots, ctx.vaultOnly === true)
         const dirRes = resolveDirTarget(vaultDir, rawPath, { roots, baseDir: fileBaseDir(ctx, vaultDir) })
         if (!dirRes.ok) return errorResult(dirRes.error)
         const dir = dirRes.dir
@@ -491,7 +497,7 @@ export function createFileTools(deps: FileToolsDeps): ToolDef[] {
         const vt = await resolveVaultTarget(ctx, args, deps.repo, 'search_files')
         if (!vt.ok) return errorResult(vt.error)
         const vaultDir = vt.dir
-        const roots = await allowedRoots(vt.repo, vaultDir, ctx.extraRoots)
+        const roots = await allowedRoots(vt.repo, vaultDir, ctx.extraRoots, ctx.vaultOnly === true)
         const rawPath = str(args, 'path')
         const baseDir = vt.dir === ctx.vaultDir ? fileBaseDir(ctx, vaultDir) : undefined
         const dirRes = resolveDirTarget(vaultDir, rawPath, { roots, baseDir })

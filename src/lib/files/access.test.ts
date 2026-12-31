@@ -69,7 +69,7 @@ describe('file access policy', () => {
   it('rejects files outside the allowed roots', () => {
     const r = resolveFileTarget(vault, path.join(outside, 'secret.txt'), { roots: [vault, home] })
     expect(r.ok).toBe(false)
-    if (!r.ok) expect(r.error).toContain('outside the vault and your home folder')
+    if (!r.ok) expect(r.error).toContain('outside the vault and allowed folders')
   })
 
   it('rejects a symlink escaping the vault', () => {

@@ -42,6 +42,8 @@ export interface AgentTurn {
     workspaceRoot?: string
     /** Extra trusted roots for this turn (the assigned project root), merged with config files.roots. */
     extraRoots?: string[]
+    /** Chat sessions: file tools may only touch the selected vault (no home folder or extra roots). */
+    vaultOnly?: boolean
     /** Registered tools (including deferred catalog names) for discovery tools. */
     toolRegistry?: unknown
     /** Real session mode for this turn. */
@@ -139,6 +141,8 @@ export interface ToolContext {
   workspaceRoot?: string
   /** Extra trusted roots for this turn (assigned project root), merged with config files.roots. */
   extraRoots?: string[]
+  /** Chat sessions: file tools may only touch the selected vault (no home folder or extra roots). */
+  vaultOnly?: boolean
 }
 
 /**

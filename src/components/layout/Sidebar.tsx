@@ -1756,7 +1756,6 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                     {isCodeSidebar && (
                       <div className={cn("mt-[10px] mb-0 h-px w-full bg-[var(--bone-6)] transition-opacity duration-200 ease-out", scrolledLists.code ? "opacity-100" : "opacity-0")} aria-hidden="true" />
                     )}
-                    {!isCodeSidebar && (<>
                     <button
                       data-tour-id="brain-toggle"
                       onClick={() => {
@@ -1805,7 +1804,6 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                         Routines
                       </span>
                     </button>
-                    </>)}
                         </>
                       );
                     })()}

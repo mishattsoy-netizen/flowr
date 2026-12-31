@@ -82,6 +82,17 @@ describe('read_file', () => {
     expect(out).toContain('export const x = 1')
   })
 
+  it('vaultOnly restrict file tools to the vault (Chat mode)', async () => {
+    fs.writeFileSync(path.join(vaultDir, 'assets', 'inside.txt'), 'inside vault')
+    const abs = path.join(extraDir, 'project', 'index.ts')
+    fs.writeFileSync(abs, 'export const x = 1\n')
+    expect(await call('read_file', { path: 'assets/inside.txt' }, { vaultOnly: true })).toContain('inside vault')
+    const blocked = await call('read_file', { path: abs }, { vaultOnly: true })
+    expect(isError(blocked)).toBe(true)
+    expect(errorOf(blocked)).toContain('outside the vault and allowed folders')
+    expect(isError(await call('list_files', { path: extraDir }, { vaultOnly: true }))).toBe(true)
+  })
+
   it('truncates at the read cap and appends a marker', async () => {
     fs.writeFileSync(path.join(vaultDir, 'assets', 'big.txt'), 'a'.repeat(FILE_TOOL_READ_MAX_CHARS + 5000))
     const out = await call('read_file', { path: 'assets/big.txt' })

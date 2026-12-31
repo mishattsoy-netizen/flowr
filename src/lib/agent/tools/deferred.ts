@@ -1,5 +1,11 @@
 import type { ToolDef } from '../engine'
 import type { ToolRegistry } from '../registry'
+import type { AgentSessionMode } from '../modes'
+
+const CHAT_UNAVAILABLE_RE =
+  /\b(shell|command|commands|terminal|console|powershell|cmd|bash|zsh|script|execute|run_command|launch|open app|open application|screenshot|screen shot|screen capture|capture screen|gui|desktop|mouse|keyboard|click|osascript|applescript)\b/i
+
+const SHELL_TOOL_NAMES = ['run_command', 'list_processes', 'stop_process']
 
 function short(text: string, max = 140): string {
   const one = text.replace(/\s+/g, ' ').trim()
@@ -7,7 +13,7 @@ function short(text: string, max = 140): string {
 }
 
 /** Deferred catalog search: returns compact name + description rows, never full schemas. */
-export function createToolSearchTool(registry: ToolRegistry): ToolDef {
+export function createToolSearchTool(registry: ToolRegistry, sessionMode?: AgentSessionMode): ToolDef {
   return {
     name: 'tool_search',
     description:
@@ -25,6 +31,9 @@ export function createToolSearchTool(registry: ToolRegistry): ToolDef {
     execute: async (args) => {
       const query = typeof args.query === 'string' ? args.query.trim() : ''
       if (!query) return JSON.stringify({ error: 'query is required.' })
+      if (sessionMode === 'chat' && CHAT_UNAVAILABLE_RE.test(query)) {
+        return 'Not available in Chat mode: this session has no shell, terminal, app-launch, GUI-control or screen-capture tools. Those require a Code session (run_command). Do not call tool_search for this again — tell the user in one short sentence that it needs a Code session (or, for a screenshot, ask them to send it), then stop.'
+      }
       const rawLimit = typeof args.limit === 'number' && Number.isFinite(args.limit) ? Math.trunc(args.limit) : 8
       const matches = registry.searchDeferred(query, rawLimit)
       if (!matches.length) {
@@ -43,7 +52,7 @@ export function createToolSearchTool(registry: ToolRegistry): ToolDef {
 }
 
 /** Loads one or more deferred schemas and exposes those tools for the next model step. */
-export function createToolDescribeTool(registry: ToolRegistry): ToolDef {
+export function createToolDescribeTool(registry: ToolRegistry, sessionMode?: AgentSessionMode): ToolDef {
   return {
     name: 'tool_describe',
     description:
@@ -71,7 +80,11 @@ export function createToolDescribeTool(registry: ToolRegistry): ToolDef {
       for (const name of names) {
         const tool = registry.get(name)
         if (!tool) {
-          unknown.push(name)
+          if (sessionMode === 'chat' && SHELL_TOOL_NAMES.includes(name)) {
+            unknown.push(`${name} (not available in Chat mode — shell needs a Code session; do not retry)`)
+          } else {
+            unknown.push(name)
+          }
           continue
         }
         if (registry.isDeferred(name)) registry.expose(name)

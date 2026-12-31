@@ -1548,6 +1548,31 @@ describe('chat route — real session modes, workspace and deferred tools', () =
     expect(m2.snapshots[0][0].content).not.toContain('## Workspace snapshot')
   })
 
+  it('Chat mode refuses shell/screenshot discovery and keeps file tools inside the vault', async () => {
+    const outside = await fs.mkdtemp(path.join(os.tmpdir(), 'flowr-chat-outside-'))
+    try {
+      await fs.writeFile(path.join(outside, 'secret.txt'), 'outside')
+      const m = scriptedModel([
+        { toolCalls: [toolCall('s1', 'tool_search', { query: 'run shell command screenshot open app' })] },
+        { toolCalls: [toolCall('l1', 'list_files', { path: outside })] },
+        { text: 'That needs a desktop Code session — or send me the screenshot.' },
+      ])
+      const { chat } = handlers(m.client)
+      const { frames, done } = await readSse(
+        await chat(postJson('http://localhost/api/ai/chat', { prompt: 'open hermes and send screenshot of it here' })),
+      )
+      expect(done).toBe(true)
+      expect(m.toolLists[0]).not.toContain('run_command')
+      const searchRes = frames.find((f) => f.type === 'tool_result' && f.name === 'tool_search')
+      expect(JSON.stringify(searchRes)).toContain('Not available in Chat mode')
+      const listRes = frames.find((f) => f.type === 'tool_result' && f.name === 'list_files')
+      expect(listRes).toMatchObject({ ok: false })
+      expect(JSON.stringify(listRes)).toContain('outside the vault')
+    } finally {
+      await fs.rm(outside, { recursive: true, force: true })
+    }
+  })
+
   it('loads a deferred schema on demand via tool_search then tool_describe and calls it next hop', async () => {
     const m = scriptedModel([
       { toolCalls: [toolCall('s1', 'tool_search', { query: 'task' })] },

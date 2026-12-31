@@ -130,7 +130,7 @@ export function resolveFileTarget(
   if (roots.some((r) => isInside(r, abs))) {
     return { ok: true, file: { abs, rel: null, inVault: false, size: stat.size } }
   }
-  return { ok: false, error: `Path is outside the vault and your home folder: ${raw}` }
+  return { ok: false, error: `Path is outside the vault and allowed folders: ${raw}` }
 }
 
 export interface TextReadResult {

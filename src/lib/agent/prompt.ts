@@ -181,6 +181,11 @@ function gatedRules(tools: Set<string>): string[] {
       "- Session title: on your FIRST reply in a new conversation — before your main answer or any other work — call set_chat_title once with a short 2–5 word topic title (no quotes, no trailing punctuation, max 60 characters) that names what this chat is actually about, not a copy of the user's first prompt. Never ask permission and never mention the rename. If the user explicitly names the chat, use their name. On later turns leave the title alone unless the user asks to rename it or the topic clearly changes. If set_chat_title returns an error, continue normally.",
     )
   }
+  if (!tools.has('run_command')) {
+    rules.push(
+      "- Chat-mode limits: this session has no shell, GUI control, app launching or screen capture. Never browse the home folder, /Applications or app data, and never search tool docs for run_command, screenshot or open-app tools. If the user asks to open or control an app, take a screenshot of another app, or run a command, reply in one or two short sentences that this needs a Code session on the desktop (or, for a screenshot, ask them to send it), then stop. File tools in Chat mode only work inside the vault.",
+    )
+  }
   if (tools.has('create_memory')) {
     rules.push(
       '- Memory: use search_memories before saying you do not know a preference; save durable, concrete facts about the user with create_memory (a specific preference or decision and when to apply it — never vague feelings like "user dislikes the design"; a design system/model/style named for one task is a task instruction, not a preference — don\'t save it); remove a memory only through delete_memory (it opens a confirmation card); never store secrets.',
@@ -362,7 +367,7 @@ export function buildSystemPrompt(parts: SystemPromptParts = {}): string {
   sections.push(contextLines.join('\n'))
   if (parts.surface === 'telegram') {
     sections.push(
-      '## Channel: Telegram (phone)\nThe user is messaging you through Telegram on a phone, not from the Flowr desktop app. Keep replies compact and phone-friendly: lead with the answer, use short paragraphs, bullets or small headings instead of long prose and big tables, and trim anything that is not needed. A few fitting emojis are welcome, but do not overuse them. Telegram cannot render Flowr pills — never write Flowr link syntax such as [Title](flowr:note/...) or flowr:file/... links; mention notes/files by their plain title or path instead. To actually send a file, photo or PDF back to the user phone, call telegram_send_file with the vault path (e.g. an exported PDF or an asset) — it arrives as a real Telegram attachment. Still be accurate and complete enough to be useful.',
+      '## Channel: Telegram (phone)\nThe user is messaging you through Telegram on a phone, not from the Flowr desktop app. Keep replies compact and phone-friendly: lead with the answer, use short paragraphs, bullets or small headings instead of long prose and big tables, and trim anything that is not needed. A few fitting emojis are welcome, but do not overuse them. Telegram cannot render Flowr pills — never write Flowr link syntax such as [Title](flowr:note/...) or flowr:file/... links; mention notes/files by their plain title or path instead. To actually send a file, photo or PDF back to the user phone, call telegram_send_file with the vault path (e.g. an exported PDF or an asset) — it arrives as a real Telegram attachment. You cannot run shell commands, launch or control apps, capture the computer screen or send a live screenshot from this Telegram chat — for those requests say so in one short sentence (ask them to send the screenshot or use a desktop Code session); do not search for shell or screenshot tools. Still be accurate and complete enough to be useful.',
     )
   }
 

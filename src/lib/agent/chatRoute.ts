@@ -1286,7 +1286,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
               approvalMode: turnApprovalMode,
               ...(sessionMode === 'code'
                 ? { workspaceRoot: projectRoot ?? vaultDir, ...(projectRoot ? { extraRoots: [projectRoot] } : {}) }
-                : {}),
+                : { vaultOnly: true }),
             },
             ...(maxHops !== undefined ? { maxHops } : {}),
           })) {
