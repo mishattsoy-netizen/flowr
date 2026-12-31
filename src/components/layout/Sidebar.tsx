@@ -46,7 +46,6 @@ import React from 'react';
 import { stripHtml } from '@/lib/utils';
 import {
   autoFoldByRecency,
-  dayGroupSections,
   groupChatsByDate,
   latestModifiedInSubtree,
   resolveCollapsed,
@@ -545,7 +544,27 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
   const unpinnedChats = React.useMemo(() => chatConversationsOnly.filter((c) => !c.is_favorite), [chatConversationsOnly]);
   // Day-grouped chat list + auto-fold defaults (only the newest non-empty day group starts open).
   const chatDateGroups = React.useMemo(() => groupChatsByDate(unpinnedChats, Date.now()), [unpinnedChats]);
-  const chatFoldDefaults = React.useMemo(() => autoFoldByRecency(dayGroupSections(chatDateGroups)), [chatDateGroups]);
+  // Chat list pagination: 12 rows visible by default across all day groups combined; the
+  // "Show more" row loads +12, then +20, then +30, and finally everything remaining.
+  const [chatVisibleCount, setChatVisibleCount] = useState(12);
+  const [chatShowMoreStep, setChatShowMoreStep] = useState(0);
+  const chatTotalCount = React.useMemo(
+    () => Object.values(chatDateGroups).reduce((n, convs) => n + convs.length, 0),
+    [chatDateGroups],
+  );
+  const chatPaginatedGroups = React.useMemo(() => {
+    let budget = chatVisibleCount;
+    const groups: { label: string; convs: typeof unpinnedChats }[] = [];
+    for (const [label, convs] of Object.entries(chatDateGroups)) {
+      if (convs.length === 0 || budget <= 0) continue;
+      const shown = convs.slice(0, budget);
+      budget -= shown.length;
+      groups.push({ label, convs: shown });
+    }
+    return groups;
+  }, [chatDateGroups, chatVisibleCount]);
+  const chatShownCount = chatPaginatedGroups.reduce((n, g) => n + g.convs.length, 0);
+  const chatHiddenCount = Math.max(0, chatTotalCount - chatShownCount);
   const codeProjectGroups = React.useMemo(() => {
     const map = new Map<string, { root: string; name: string; updated: string; convs: typeof codeConversations }>();
     const unsorted: typeof codeConversations = [];
@@ -714,7 +733,6 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
   useEscapeClose(profilePopupPos !== null, () => setProfilePopupPos(null));
   // Manual expand/collapse choices for the chat day groups and code project groups.
   // Only explicit toggles live here; the auto-fold default fills the rest.
-  const [chatCollapsed, setChatCollapsed] = useState<Record<string, boolean | undefined>>({});
   const [codeCollapsed, setCodeCollapsed] = useState<Record<string, boolean | undefined>>({});
   const [projectPickerConvId, setProjectPickerConvId] = useState<string | null>(null);
   const chatEditInputRef = useRef<HTMLInputElement>(null);
@@ -1984,36 +2002,37 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                           </div>
                         </div>
                       )}
-                      {Object.entries(chatDateGroups).map(([label, convs]) => {
-                        if (convs.length === 0) return null;
-                        // Auto-folded: only the newest non-empty day group starts open; a
-                        // manual toggle (chatCollapsed) wins for as long as the sidebar is mounted.
-                        const isCollapsed = resolveCollapsed(label, chatFoldDefaults, chatCollapsed);
-                        return (
-                          <div key={label} className="flex flex-col gap-[1px]">
-                            <div
-                              onClick={() => setChatCollapsed(prev => toggleCollapsed(label, chatFoldDefaults, prev))}
-                              className="pl-[10px] pr-[4px] py-0 flex items-center justify-between group cursor-pointer select-none rounded-[8px] h-8 text-[var(--bone-30)]"
-                            >
-                              <div className="flex items-center gap-1 group/header-label">
-                                <span className="text-[12px] font-ui-label font-medium tracking-wide text-[var(--bone-30)] group-hover/header-label:text-[var(--bone-100)] transition-colors duration-75">{label}</span>
-                                <ChevronDown
-                                  strokeWidth={2}
-                                  className={cn(
-                                    "w-[18px] h-[18px] text-[var(--bone-30)] group-hover/header-label:text-[var(--bone-100)] opacity-0 group-hover:opacity-100 transition-opacity duration-75",
-                                    isCollapsed ? "-rotate-90" : "rotate-0"
-                                  )}
-                                />
-                              </div>
-                            </div>
-                            <div className={cn("grid transition-all duration-100 ease-out", !isCollapsed ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0")}>
-                              <div className="overflow-hidden flex flex-col gap-[1px]">
-                                {convs.map(conv => renderChatRow(conv))}
-                              </div>
+                      {chatPaginatedGroups.map(({ label, convs }) => (
+                        <div key={label} className="flex flex-col gap-[1px]">
+                          <div className="pl-[10px] pr-[4px] py-0 flex items-center justify-between select-none rounded-[8px] h-8">
+                            <div className="flex items-center gap-1">
+                              <span className="text-[12px] font-ui-label font-medium tracking-wide text-[var(--bone-30)]">
+                                {label}
+                              </span>
                             </div>
                           </div>
-                        );
-                      })}
+                          <div className="flex flex-col gap-[1px]">
+                            {convs.map(conv => renderChatRow(conv))}
+                          </div>
+                        </div>
+                      ))}
+                      {chatHiddenCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const increments = [12, 20, 30];
+                            const inc = increments[chatShowMoreStep];
+                            setChatVisibleCount(count => (inc === undefined ? chatTotalCount : count + inc));
+                            setChatShowMoreStep(step => step + 1);
+                          }}
+                          className="sidebar-item-row flex items-center w-full cursor-pointer select-none rounded-[8px] pl-[10px] pr-[4px] h-8 group border border-transparent text-[var(--bone-90)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]"
+                        >
+                          <div className="w-[16px] shrink-0 flex items-center justify-center">
+                            <ChevronDown strokeWidth={2} className="w-[18px] h-[18px]" />
+                          </div>
+                          <span className="ml-[7px] flex-1 text-left text-[15px] tracking-wide">Show more</span>
+                        </button>
+                      )}
                       {isChatHistoryLoading ? (
                         <div className="space-y-2 mt-2">
                           <Skeleton className="h-2 w-12 rounded-sm bg-[var(--bone-5)] mb-4 ml-3" />
