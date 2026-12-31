@@ -66,7 +66,6 @@ import {
 import { useComposerDraft } from '@/data/composerDraft'
 import { useStore } from '@/data/store'
 import { DEFAULT_CONTEXT_WINDOW, formatTokens, freshTokensOf } from '@/lib/chat/meter'
-import { StepsBlock } from './StepsBlock'
 import { ProjectPickerButton, ProjectPickerMenu, ProjectPickerModal, projectNameFor } from './ProjectPicker'
 import { ProjectGitBadge } from './ProjectGitBadge'
 import { WidgetBlock } from './WidgetBlock'
@@ -555,9 +554,7 @@ function MessageActions({
   const [vote, setVote] = useState<'up' | 'down' | null>(null)
   const now = useNowMinute()
   const isUser = message.role === 'user'
-  // Token count is a Code-mode readout only — Chat mode keeps the action bar clean.
-  const codeSkin = useChatStore((s) => s.chatSettings.mode === 'code' || s.surface === 'code')
-  const fresh = isUser || message.streaming || !codeSkin ? 0 : freshTokensOf(message)
+  const fresh = isUser || message.streaming ? 0 : freshTokensOf(message)
   const cachedTokens = !isUser && !message.streaming ? (message.turnTokens?.cached ?? 0) : 0
   const variants = !isUser && !message.streaming && message.variants && message.variants.length > 1 ? message.variants : null
   const activeVariant = message.activeVariant ?? 0
@@ -908,9 +905,9 @@ const MessageRow = memo(function MessageRow({
   }
   const visibleTools = m.tools.filter((t) => t.name !== 'render_widget')
   const hasSteps = !!m.reasoning || visibleTools.length > 0
+  // Technical steps and token counts render in every session; the changed-files strip stays Code-only.
   const codeSkin = settings.mode === 'code' || codeSurface === true
-  const hideProcess = !m.streaming && !codeSkin && settings.processAfter === 'hide'
-  const showProcess = !hideProcess && !m.quiet && (!!m.streaming || hasSteps || !!m.finalStatus)
+  const showProcess = !m.quiet && (!!m.streaming || hasSteps || !!m.finalStatus)
   let deletePayload: ReturnType<typeof parseDeletePayload> = null
   let capRequest: ReturnType<typeof parseCapabilityRequest> = null
   for (let i = m.tools.length - 1; i >= 0; i--) {
@@ -939,34 +936,17 @@ const MessageRow = memo(function MessageRow({
         </div>
       ) : null}
       {showProcess ? (
-        codeSkin ? (
-          <CodeSteps
-            reasoning={settings.showThinking ? m.reasoning : undefined}
-            plan={m.plan ?? null}
-            tools={visibleTools}
-            streaming={!!m.streaming}
-            status={m.status}
-            startedAt={m.startedAt}
-            durationMs={m.durationMs}
-            finalStatus={m.finalStatus ?? null}
-            tokens={freshTokensOf(m)}
-          />
-        ) : (
-          <StepsBlock
-            reasoning={settings.showThinking ? m.reasoning : undefined}
-            plan={m.plan ?? null}
-            tools={visibleTools}
-            streaming={!!m.streaming}
-            status={m.status}
-            progress={!!m.statusProgress}
-            progressPct={m.progressPct ?? null}
-            startedAt={m.startedAt}
-            statusStartedAt={m.statusStartedAt}
-            durationMs={m.durationMs}
-            finalStatus={m.finalStatus ?? null}
-            tokens={codeSkin ? freshTokensOf(m) : undefined}
-          />
-        )
+        <CodeSteps
+          reasoning={settings.showThinking ? m.reasoning : undefined}
+          plan={m.plan ?? null}
+          tools={visibleTools}
+          streaming={!!m.streaming}
+          status={m.status}
+          startedAt={m.startedAt}
+          durationMs={m.durationMs}
+          finalStatus={m.finalStatus ?? null}
+          tokens={freshTokensOf(m)}
+        />
       ) : null}
       {m.commentary && settings.showWorkingNotes ? <CommentaryNotes text={m.commentary} /> : null}
       {(m.widgets?.length ?? 0) > 0 ? (
