@@ -3,6 +3,22 @@
 All notable changes to Flowr are documented in this file.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https://semver.org/).
 
+## [0.1.14-alpha] — 2027-01-01
+
+### Added
+
+- Dev: `scripts/agent-trace.mjs` — reads chat `.md` transcripts and reports replies, wall time, tool calls by name and failures, writes, fresh vs cached tokens, context window, plan progress, leaked tool markup and guard notes (`--json`, `--last N`).
+
+### Changed
+
+- Chat vs Code chrome: Chat replies use the quiet process block with no token counters; Code keeps its step log, fresh-token chips and changed-files strip. Code docks and the Code-only context bar follow `surface === 'code'`; the Settings "Process style" row is gone.
+
+### Fixed
+
+- PDF export / `design_check`: calmer Chromium flags, try every installed browser (override first), 30 s per attempt when several are installed, include the stderr tail on timeout.
+- Task ids: `generateTaskId` now takes 32 random bits (Web Crypto when available) instead of a 16-bit time/counter mix, which could collide for ids generated in one burst.
+- Tests: vault tree folder assertions match fields (folder entries carry `updated` for recency sorting) and task-id uniqueness is no longer flaky.
+
 ## [0.1.0-alpha.1] — 2026-12-27
 
 First pre-beta build. **Flowr is not finished** — expect missing features, bugs and changes between builds.
