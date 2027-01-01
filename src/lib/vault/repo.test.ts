@@ -122,7 +122,8 @@ describe('notes and canvases', () => {
       ['text', 'body', 'Hello <strong>world</strong>'],
     ]);
     const tree = repo.listTree();
-    expect(tree).toContainEqual({ path: 'notes/Flowr', parent: 'notes', kind: 'folder', id: null, title: 'Flowr' });
+    // Folder entries also carry `updated` (newest descendant) for recency sorting — match the fields, not the whole object.
+    expect(tree.find((t) => t.path === 'notes/Flowr')).toMatchObject({ parent: 'notes', kind: 'folder', id: null, title: 'Flowr' });
     expect(tree.find((t) => t.path === note.path)).toMatchObject({ kind: 'note', id: note.id, title: 'Project Kickoff' });
   });
 
