@@ -104,6 +104,9 @@ export function describeViewRow(v?: ViewContext | null): string | null {
   const chatTab = (v.tabs ?? []).find((t) => t.kind === 'chat')
   // Chat-only with no documents open → nothing to describe (avoid noise in the prompt).
   if (!active && tabBits.length === 0) return null
+  // Single-view chat is never an "open workspace": there is no workspace pane beside it, so the
+  // agent must not be told that a background tab is what the user is looking at.
+  if (!active && v.mode !== 'split') return null
   const lines: string[] = ['## Open workspace (what the user is looking at right now)']
   if (v.mode) lines.push(`- Mode: ${v.mode === 'split' ? 'split view (chat pane + workspace pane)' : 'single view'}${v.chatFocused ? '; focus is in the chat box' : ''}.`)
   if (active) lines.push(`- Active item: ${active}${mode}.`)

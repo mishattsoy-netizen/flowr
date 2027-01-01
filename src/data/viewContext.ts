@@ -11,6 +11,10 @@ type StoreEntity = { id: string; title?: string; type?: string; filePath?: strin
  * Derive the workspace descriptor from live app state: the active item the user is looking at
  * (workspace pane in split view, or the open entity in single view) plus the open tabs — so the
  * agent can resolve "it / this button / expand it / send me this" to the right note or page.
+ *
+ * Only VISIBLE surfaces count. A tab that merely sits in the header strip is a background tab:
+ * it is not on screen, so it is never reported as the active item and never becomes an "open
+ * workspace" on its own. Chat alone therefore reports `kind: 'chat'` with no tabs.
  */
 export function currentViewContext(): ViewContext | null {
   try {
@@ -29,9 +33,17 @@ export function currentViewContext(): ViewContext | null {
     const entKind = (type?: string): ViewContextTab['kind'] =>
       type === 'note' ? 'note' : type === 'canvas' ? 'canvas' : type === 'page' ? 'page' : type === 'folder' ? 'folder' : 'other'
 
+    /** Split-only pseudo surfaces: they can be visible in a column but never live in the tab strip. */
+    const isSplitOnly = (id: string | null | undefined): boolean => id === 'launcher' || id === 'browser'
+
     let entityId: string | null = null
     let chatFocused = false
     const mode: 'split' | 'single' = st.splitViewActive ? 'split' : 'single'
+    /** Surfaces the user can actually see right now (the focused item + the split columns). */
+    const visibleIds: string[] = []
+    const pushVisible = (id?: string | null) => {
+      if (id && !visibleIds.includes(id)) visibleIds.push(id)
+    }
 
     if (st.splitViewActive) {
       const leftId = st.splitViewLeftId
@@ -61,31 +73,42 @@ export function currentViewContext(): ViewContext | null {
         candidate = other && other !== 'chat' ? other : null
       }
       entityId = candidate
+      pushVisible(entityId)
+      pushVisible(leftId)
+      pushVisible(rightId)
     } else {
+      // Single view: the open entity is the only thing on screen. A background header tab is NOT
+      // what the user is looking at, so it never stands in for the active item.
       entityId = st.activeEntityId
-      if ((!entityId || entityId === 'chat') && st.activeTabId && st.activeTabId !== 'chat') entityId = st.activeTabId
+      if (!entityId && st.activeTabId && st.activeTabId !== 'chat') entityId = st.activeTabId
+      pushVisible(entityId)
     }
 
-    const tabIds: string[] = []
-    const pushTab = (id?: string | null) => {
-      if (id && !tabIds.includes(id)) tabIds.push(id)
-    }
-    pushTab(entityId)
-    if (st.splitViewActive) {
-      pushTab(st.splitViewLeftId === 'chat' ? st.splitViewRightId : st.splitViewLeftId)
-      pushTab(st.splitViewRightId === 'chat' ? st.splitViewLeftId : st.splitViewRightId)
-    }
-    for (const id of st.openTabIds ?? []) pushTab(id)
-    const tabs: ViewContextTab[] = tabIds.slice(0, 8).map((id) => {
+    const tabs: ViewContextTab[] = visibleIds.slice(0, 8).map((id) => {
       const e = findEnt(id)
       if (e) {
         return { kind: entKind(e.type), id, title: e.title || 'Untitled', ...(id === entityId ? { active: true } : {}) }
       }
-      const pseudo: Record<string, string> = { chat: 'chat', dashboard: 'home', tracker: 'tasks', plugins: 'skills-plugins', brain: 'memory' }
+      const pseudo: Record<string, string> = {
+        chat: 'chat',
+        dashboard: 'home',
+        tracker: 'tasks',
+        plugins: 'skills-plugins',
+        brain: 'memory',
+        browser: 'browser',
+        launcher: 'other',
+      }
       return { kind: pseudo[id] ?? 'other', id, title: id, ...(id === entityId ? { active: true } : {}) }
     })
     if (st.splitViewActive && !tabs.some((t) => t.kind === 'chat')) {
       tabs.push({ kind: 'chat', id: 'chat', title: 'Chat' })
+    }
+
+    // A split-only surface (launcher / browser) is not an entity — never fall through to the
+    // generic page branch for it.
+    if (entityId && isSplitOnly(entityId)) {
+      if (entityId === 'browser') return { kind: 'browser', url: getBrowserUrl(), mode, tabs }
+      return { kind: 'chat', mode, tabs, chatFocused: true }
     }
 
     if (!entityId) return tabs.length ? { kind: 'chat', mode, tabs, chatFocused: true } : null
@@ -94,7 +117,6 @@ export function currentViewContext(): ViewContext | null {
     if (entityId === 'tracker') return { kind: 'tasks', mode, tabs }
     if (entityId === 'brain') return { kind: 'memory', mode, tabs }
     if (entityId === 'plugins') return { kind: 'skills-plugins', mode, tabs }
-    if (entityId === 'browser') return { kind: 'browser', url: getBrowserUrl(), mode, tabs }
 
     const ent = findEnt(entityId)
     if (!ent) return { kind: 'page', id: entityId, mode, tabs, ...(chatFocused ? { chatFocused } : {}) }
