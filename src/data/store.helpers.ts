@@ -38,12 +38,19 @@ export function generateId(): string {
 }
 
 let _taskIdCounter = 0;
-/** Vault-native task id (t_ + 8 hex) — avoids the legacy e… → t_… remap right after create. */
+/**
+ * Vault-native task id (t_ + 8 hex) — avoids the legacy e… → t_… remap right after create.
+ * Full 32 bits of entropy: Web Crypto when available (browser + Node 19+), else time, counter and
+ * Math.random mixed. The old hi/lo split (Date.now() & 0xffff0000 is constant for ~65s + a 16-bit
+ * counter/random low half) collided ~2% of the time for 50 ids in one loop (flaky taskId test).
+ */
 export function generateTaskId(): string {
   _taskIdCounter += 1;
-  const hi = (Date.now() & 0xffff0000) >>> 0;
-  const lo = (((_taskIdCounter * 2654435761) ^ Math.floor(Math.random() * 0x10000)) & 0xffff) >>> 0;
-  return `t_${(((hi | lo) >>> 0)).toString(16).padStart(8, '0')}`;
+  const c = (globalThis as { crypto?: { getRandomValues?: (a: Uint32Array) => Uint32Array } }).crypto;
+  const n = c?.getRandomValues
+    ? c.getRandomValues(new Uint32Array(1))[0] >>> 0
+    : ((((Date.now() & 0xffff0000) >>> 0) ^ ((_taskIdCounter * 2654435761) >>> 0) ^ Math.floor(Math.random() * 0x100000000)) >>> 0);
+  return `t_${n.toString(16).padStart(8, '0')}`;
 }
 
 export function getClientTime(manualTimezone: string | null): string {
