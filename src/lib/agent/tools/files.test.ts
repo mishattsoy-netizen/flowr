@@ -526,6 +526,20 @@ describe('Code workspace paths, search_files and secret guards', () => {
     const bad = await call('search_files', { pattern: '([' }, ctx)
     expect(errorOf(bad)).toContain('Invalid pattern')
   })
+
+  it('search_files accepts a single file path, not only a folder', async () => {
+    const project = path.join(extraDir, 'project')
+    const ctx = { workspaceRoot: project, extraRoots: [extraDir] }
+    await call('write_file', { path: 'src/beta.ts', content: 'const branch = 1\nconst other = 2\n' }, ctx)
+    await call('write_file', { path: 'src/gamma.ts', content: 'const branch = 3\n' }, ctx)
+    const one = await call('search_files', { pattern: 'branch', path: 'src/beta.ts' }, ctx)
+    expect(one).toContain('src/beta.ts:1')
+    expect(one).not.toContain('gamma')
+    // Secret files stay blocked when addressed directly, and a missing path still errors.
+    fs.writeFileSync(path.join(project, '.env'), 'K=1\n')
+    expect(errorOf(await call('search_files', { pattern: 'K', path: '.env' }, ctx))).toContain('secret')
+    expect(isError(await call('search_files', { pattern: 'x', path: 'src/nope.ts' }, ctx))).toBe(true)
+  })
 })
 
 describe('pre-edit snapshots for diff tabs (5m.8c)', () => {

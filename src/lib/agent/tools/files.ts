@@ -471,14 +471,14 @@ export function createFileTools(deps: FileToolsDeps): ToolDef[] {
     {
       name: 'search_files',
       description:
-        'Search file names and text contents under a folder for a regular expression (case-insensitive). `pattern` is a JavaScript regex (e.g. "runTurn\\\\(", "TODO|FIXME", "functionName"). `path` is relative to the project root in Code sessions (otherwise the vault root) or absolute inside an allowed folder; omitted searches the whole base folder. Skips .git, .flowr, node_modules, binary/large files and secret files (.env, keys). Use this instead of run_command grep/findstr/Select-String when searching code or documents. Returns matching paths with line numbers and short snippets, capped at 50 results.',
+        'Search file names and text contents under a folder — or inside one file when `path` is a file — for a regular expression (case-insensitive). `pattern` is a JavaScript regex (e.g. "runTurn\\\\(", "TODO|FIXME", "functionName"). `path` is relative to the project root in Code sessions (otherwise the vault root) or absolute inside an allowed folder; omitted searches the whole base folder. Skips .git, .flowr, node_modules, binary/large files and secret files (.env, keys). Use this instead of run_command grep/findstr/Select-String when searching code or documents. Returns matching paths with line numbers and short snippets, capped at 50 results.',
       parameters: {
         type: 'object',
         required: ['pattern'],
         additionalProperties: false,
         properties: {
           pattern: { type: 'string', description: 'JavaScript regular expression to search for (case-insensitive).' },
-          path: { type: 'string', description: 'Optional folder to search: relative to the project root (Code) or vault root, or absolute under an allowed root.' },
+          path: { type: 'string', description: 'Optional folder or single file to search: relative to the project root (Code) or vault root, or absolute under an allowed root.' },
           max_results: { type: 'number', description: 'Optional maximum matches (1–50, default 30).' },
           vault: VAULT_TARGET_PROPERTY,
         },
@@ -500,10 +500,29 @@ export function createFileTools(deps: FileToolsDeps): ToolDef[] {
         const roots = await allowedRoots(vt.repo, vaultDir, ctx.extraRoots, ctx.vaultOnly === true)
         const rawPath = str(args, 'path')
         const baseDir = vt.dir === ctx.vaultDir ? fileBaseDir(ctx, vaultDir) : undefined
+        const rawPathTrim = (rawPath ?? '').trim()
         const dirRes = resolveDirTarget(vaultDir, rawPath, { roots, baseDir })
-        if (!dirRes.ok) return errorResult(dirRes.error)
-        const dir = dirRes.dir
-        const display = dir.inVault ? dir.rel || '.' : dir.abs
+        // A path to a single FILE is accepted too: search just that file. Models routinely pass
+        // src/data/store.ts here; the old folder-only check answered "Not a folder: …" and wasted a call.
+        let singleFile: { abs: string; label: string } | null = null
+        let dirAbs: string | null = null
+        let display: string
+        if (dirRes.ok) {
+          dirAbs = dirRes.dir.abs
+          display = dirRes.dir.inVault ? dirRes.dir.rel || '.' : dirRes.dir.abs
+        } else if (rawPathTrim) {
+          const fileRes = resolveFileTarget(vaultDir, rawPathTrim, { roots, baseDir })
+          if (!fileRes.ok) return errorResult(dirRes.error)
+          const baseName = path.basename(fileRes.file.abs)
+          if (secretPathReason(baseName)) return errorResult(`Refusing to search a secret file: ${rawPathTrim}`)
+          singleFile = {
+            abs: fileRes.file.abs,
+            label: fileRes.file.inVault ? (fileRes.file.rel ?? baseName) : fileRes.file.abs,
+          }
+          display = singleFile.label
+        } else {
+          return errorResult(dirRes.error)
+        }
         const rawMax = typeof args.max_results === 'number' && Number.isFinite(args.max_results) ? Math.trunc(args.max_results) : 30
         const maxResults = Math.min(50, Math.max(1, rawMax))
         const MAX_FILE_BYTES = 1024 * 1024
@@ -512,6 +531,51 @@ export function createFileTools(deps: FileToolsDeps): ToolDef[] {
         const hits: string[] = []
         let truncated = false
         let filesScanned = 0
+        const scanFile = (abs: string, rel: string): void => {
+          if (truncated || hits.length >= maxResults) {
+            truncated = true
+            return
+          }
+          filesScanned += 1
+          if (filesScanned > MAX_FILES_SCANNED) {
+            truncated = true
+            return
+          }
+          if (re.test(rel)) {
+            hits.push(`${rel} (file name match)`)
+            if (hits.length >= maxResults) {
+              truncated = true
+              return
+            }
+          }
+          let stat: fs.Stats
+          try {
+            stat = fs.statSync(abs)
+          } catch {
+            return
+          }
+          if (!stat.isFile() || stat.size === 0 || stat.size > MAX_FILE_BYTES) return
+          let body: string
+          try {
+            body = fs.readFileSync(abs, 'utf8')
+          } catch {
+            return
+          }
+          if (body.includes('\u0000')) return
+          const lines = body.split(/\r?\n/)
+          for (let i = 0; i < lines.length; i++) {
+            const line = lines[i]
+            if (!line || line.length > 4000) continue
+            re.lastIndex = 0
+            if (!re.test(line)) continue
+            const snippet = line.trim().slice(0, 240)
+            hits.push(`${rel}:${i + 1}: ${snippet}`)
+            if (hits.length >= maxResults) {
+              truncated = true
+              return
+            }
+          }
+        }
         const walk = (absDir: string, prefix: string, depth: number): void => {
           if (truncated || depth > MAX_DEPTH) return
           let entries: fs.Dirent[]
@@ -533,49 +597,11 @@ export function createFileTools(deps: FileToolsDeps): ToolDef[] {
               walk(abs, rel, depth + 1)
               continue
             }
-            if (!e.isFile()) continue
-            filesScanned += 1
-            if (filesScanned > MAX_FILES_SCANNED) {
-              truncated = true
-              return
-            }
-            if (re.test(rel)) {
-              hits.push(`${rel} (file name match)`)
-              if (hits.length >= maxResults) {
-                truncated = true
-                return
-              }
-            }
-            let stat: fs.Stats
-            try {
-              stat = fs.statSync(abs)
-            } catch {
-              continue
-            }
-            if (!stat.isFile() || stat.size === 0 || stat.size > MAX_FILE_BYTES) continue
-            let body: string
-            try {
-              body = fs.readFileSync(abs, 'utf8')
-            } catch {
-              continue
-            }
-            if (body.includes('\u0000')) continue
-            const lines = body.split(/\r?\n/)
-            for (let i = 0; i < lines.length; i++) {
-              const line = lines[i]
-              if (!line || line.length > 4000) continue
-              re.lastIndex = 0
-              if (!re.test(line)) continue
-              const snippet = line.trim().slice(0, 240)
-              hits.push(`${rel}:${i + 1}: ${snippet}`)
-              if (hits.length >= maxResults) {
-                truncated = true
-                return
-              }
-            }
+            if (e.isFile()) scanFile(abs, rel)
           }
         }
-        walk(dir.abs, '', 0)
+        if (singleFile) scanFile(singleFile.abs, singleFile.label)
+        else if (dirAbs) walk(dirAbs, '', 0)
         if (!hits.length) return `No matches for /${pattern}/ in ${display}.`
         const tail = truncated ? `\n… stopped at ${maxResults} results` : ''
         return `Matches for /${pattern}/ in ${display} (${hits.length}):\n${hits.join('\n')}${tail}`
