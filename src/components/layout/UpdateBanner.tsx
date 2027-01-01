@@ -8,6 +8,9 @@ import { APP_VERSION } from '@/components/settings/catalog';
 
 type UpdatePhase = 'idle' | 'checking' | 'downloading' | 'ready' | 'up-to-date' | 'available' | 'error';
 
+/** How long the "Flowr is up to date" confirmation stays visible before hiding itself. */
+export const UPDATED_TOAST_MS = 4000;
+
 type UpdaterBridge = {
   checkForUpdates?: () => Promise<unknown>;
   installUpdate?: () => Promise<void>;
@@ -44,6 +47,22 @@ export default function UpdateBanner() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const phaseRef = useRef<UpdatePhase>('idle');
   const manualRef = useRef(false);
+
+  // "Flowr is up to date" is a confirmation toast, not a state to sit in: auto-hide it after a
+  // few seconds (and let a click hide it sooner). Without this it stayed in the sidebar until
+  // another check ran — the user reported the popup never disappearing.
+  const dismissNotice = () => {
+    phaseRef.current = 'idle';
+    setPhase('idle');
+  };
+  useEffect(() => {
+    if (phase !== 'up-to-date') return;
+    const t = window.setTimeout(() => {
+      phaseRef.current = 'idle';
+      setPhase('idle');
+    }, UPDATED_TOAST_MS);
+    return () => window.clearTimeout(t);
+  }, [phase]);
 
   useEffect(() => {
     if (!isDesktop()) return;
@@ -255,7 +274,12 @@ export default function UpdateBanner() {
 
   if (phase === 'up-to-date') {
     return (
-      <div className="mx-[10px] w-[calc(100%-20px)] mb-3 select-none flex items-center justify-between rounded-[10px] bg-[var(--bone-10)] p-[4px] pr-2 border border-[var(--bone-3)] text-left shrink-0 animate-fade-in">
+      <button
+        type="button"
+        onClick={dismissNotice}
+        title="Dismiss"
+        className="mx-[10px] w-[calc(100%-20px)] mb-3 select-none flex items-center justify-between rounded-[10px] bg-[var(--bone-10)] p-[4px] pr-2 cursor-pointer border border-[var(--bone-3)] hover:border-[var(--bone-15)] transition-colors text-left shrink-0 animate-fade-in"
+      >
         <div className="flex items-center text-left flex-1 min-w-0 gap-2.5 pl-2 pr-1.5 py-1">
           <div className="!w-7 !h-7 rounded-[7px] bg-[var(--tone-green-soft)] border border-[var(--tone-green-border)] flex items-center justify-center shrink-0">
             <Check className="w-3.5 h-3.5 text-emerald-400" strokeWidth={2.5} />
@@ -269,7 +293,7 @@ export default function UpdateBanner() {
             </span>
           </div>
         </div>
-      </div>
+      </button>
     );
   }
 
