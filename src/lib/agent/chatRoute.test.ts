@@ -193,6 +193,17 @@ Second answer.`
     expect(clipped.detail.length).toBe(1501)
   })
 
+  it('keeps a ref to the full output when the step detail is clipped', () => {
+    const ref = '.flowr/cache/tool-details/k_1/turn-0.txt'
+    const log = JSON.parse(formatToolLog('read_file', { path: 'a.ts' }, true, 'x'.repeat(3000), ref)) as {
+      detail: string
+      ref?: string
+    }
+    expect(log.ref).toBe(ref)
+    expect(log.detail.length).toBe(1501)
+    expect(JSON.parse(formatToolLog('read_file', { path: 'a.ts' }, true, 'short'))).not.toHaveProperty('ref')
+  })
+
   it('compressibleTurns keeps the last 2 rounds (4 turns)', () => {
     const turns = parseChatTurns(body)
     const { covered, kept } = compressibleTurns(turns)
@@ -631,6 +642,33 @@ describe('chat route — plain answers and transcripts', () => {
     expect(m.snapshots[0].slice(1).map((x) => `${x.role}:${stripDynamicTail(x.content)}`)).toEqual(['user:h1', 'assistant:h2', 'user:temp question'])
     expect(await repo.listChats()).toHaveLength(0)
     expect(await fs.readdir(path.join(vaultDir, 'chats'))).toEqual([])
+  })
+
+  it('writes complete tool output to the cache and keeps a ref in the transcript when the excerpt is clipped', async () => {
+    const longBody = 'BIG_CONTENT '.repeat(400)
+    const note = await repo.createNote({
+      title: 'Big note',
+      blocks: [{ id: 'b1', type: 'text', style: 'body', content: longBody }],
+    })
+    const m = scriptedModel([
+      { toolCalls: [toolCall('r1', 'read_content', { path: note.path })] },
+      { deltas: ['Read it.'] },
+    ])
+    const { chat } = handlers(m.client, { contextWindow: 32000 })
+    const res = await chat(postJson('http://localhost/api/ai/chat', { prompt: 'read the big note' }))
+    const { frames, done } = await readSse(res)
+    expect(done).toBe(true)
+    const doneFrame = frames.find((f) => f.type === 'done') as { chatPath?: string }
+    expect(doneFrame.chatPath).toBeTruthy()
+    const md = await fs.readFile(path.join(vaultDir, doneFrame.chatPath as string), 'utf8')
+    const line = md.split('\n').find((l) => l.includes('"name":"read_content"'))
+    expect(line).toBeTruthy()
+    const payload = JSON.parse(line!.replace(/^<!-- tool: /, '').replace(/ -->$/, '')) as { detail: string; ref?: string }
+    expect(payload.detail.length).toBe(1501)
+    expect(payload.ref).toMatch(/^\.flowr\/cache\/tool-details\/k_[0-9a-f]+\/.+\.txt$/)
+    const full = await fs.readFile(path.join(vaultDir, payload.ref as string), 'utf8')
+    expect(full.length).toBeGreaterThan(1500)
+    expect(full).toContain('BIG')
   })
 
   it('honours a per-request maxHops: the last hop is offered no tools', async () => {

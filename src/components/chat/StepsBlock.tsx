@@ -692,6 +692,60 @@ function RawData({ args, detail }: { args: unknown; detail?: string }) {
   )
 }
 
+/** Full output of a step whose transcript `detail` was clipped — fetched from the cache file. */
+export function FullOutput({ detailRef }: { detailRef: string }) {
+  const [open, setOpen] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [text, setText] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const toggle = async () => {
+    if (open) {
+      setOpen(false)
+      return
+    }
+    setOpen(true)
+    if (text !== null || loading) return
+    setLoading(true)
+    setError(null)
+    try {
+      const res = await fetch(`/api/ai/chat/tool-detail?ref=${encodeURIComponent(detailRef)}`)
+      const j = (await res.json()) as { detail?: unknown; error?: unknown }
+      if (!res.ok || typeof j.detail !== 'string') throw new Error(typeof j.error === 'string' ? j.error : 'No output found.')
+      setText(j.detail)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not load the output.')
+    } finally {
+      setLoading(false)
+    }
+  }
+  return (
+    <div className="mt-1">
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation()
+          void toggle()
+        }}
+        className="flex w-fit items-center gap-1 py-0.5 text-[13px] text-[var(--bone-60)] transition-colors hover:text-[var(--bone-100)]"
+      >
+        Full output
+        <Arrow open={open} className="h-3 w-3" />
+      </button>
+      <Collapse open={open}>
+        {loading ? (
+          <div className="pt-1.5 text-[13px] text-[var(--bone-60)]">Loading…</div>
+        ) : error ? (
+          <div className="pt-1.5 text-[13px] text-danger">{error}</div>
+        ) : text ? (
+          <pre className="mt-1.5 max-h-[320px] overflow-auto whitespace-pre-wrap break-words rounded-[8px] bg-[var(--bone-3)] p-2 font-mono text-[12px] leading-relaxed text-[var(--bone-70)]">
+            {text}
+          </pre>
+        ) : null}
+      </Collapse>
+    </div>
+  )
+}
+
 function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
   const [open, setOpen] = useState(false)
   const kind = toolKind(tool.name)
@@ -952,6 +1006,7 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
             <StepText text={tool.detail || tool.summary || (taskList ? 'No tasks.' : 'Done.')} />
           ) : null}
           {showsRawData(tool.name) ? <RawData args={tool.args} detail={tool.detail} /> : null}
+          {tool.detailRef && !running ? <FullOutput detailRef={tool.detailRef} /> : null}
         </div>
       </Collapse>
     </div>

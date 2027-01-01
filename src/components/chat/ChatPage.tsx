@@ -907,7 +907,9 @@ const MessageRow = memo(function MessageRow({
       </div>
     )
   }
-  const visibleTools = m.tools.filter((t) => t.name !== 'render_widget')
+  // Every tool call is a visible step — including render_widget (hiding it made the widget
+  // appear out of nowhere with no "Building widget" row; the user flagged that as missing steps).
+  const visibleTools = m.tools
   const hasSteps = !!m.reasoning || visibleTools.length > 0
   // Chat uses the quiet process block and no token readouts; Code uses the technical log + counters.
   const codeSkin = codeSurface === true

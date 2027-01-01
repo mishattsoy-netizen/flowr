@@ -26,6 +26,7 @@ import {
   compressibleTurns,
   formatToolLog,
   formatTurnMeta,
+  TOOL_DETAIL_MAX_CHARS,
   parseChatTurns,
   variantFromTurn,
   type ReplyVariant,
@@ -1419,7 +1420,20 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                     }
                   }
                 }
-                toolLines.push(formatToolLog(ev.name, toolArgs.get(ev.id), ev.ok, ev.detail))
+                // Complete tool output lives in its own cache file when the transcript excerpt clips it,
+                // so an expanded step can still open the full result after a reload.
+                let detailRef: string | undefined
+                if (chatId && typeof ev.detail === 'string' && ev.detail.length > TOOL_DETAIL_MAX_CHARS) {
+                  try {
+                    const rel = `.flowr/cache/tool-details/${chatId}/${turnId}-${toolLines.length}.txt`
+                    await fs.mkdir(path.join(vaultDir, '.flowr', 'cache', 'tool-details', chatId), { recursive: true })
+                    await fs.writeFile(path.join(vaultDir, rel), ev.detail, 'utf8')
+                    detailRef = rel
+                  } catch {
+                    /* non-fatal — the clipped excerpt is still stored */
+                  }
+                }
+                toolLines.push(formatToolLog(ev.name, toolArgs.get(ev.id), ev.ok, ev.detail, detailRef))
                 toolResults.push({ id: ev.id, name: ev.name, ok: ev.ok, summary: ev.summary })
                 send({ type: 'tool_result', id: ev.id, name: ev.name, ok: ev.ok, summary: ev.summary, ...(ev.detail ? { detail: ev.detail } : {}) })
                 if (ev.ok && ev.name === 'set_chat_title' && chatId) {

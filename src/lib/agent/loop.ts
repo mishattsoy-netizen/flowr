@@ -154,10 +154,12 @@ function summarizeForEvent(text: string): string {
   return one.length > 200 ? `${one.slice(0, 200)}…` : one
 }
 
-const DETAIL_MAX_CHARS = 6000
-/** Result text kept for the expandable step details (structure/newlines preserved). Card payloads
- *  (delete confirmations, questionnaires, capability requests) keep a much higher ceiling so the
- *  JSON stays parseable for the in-chat card. */
+/** Result text kept for the expandable step details (structure/newlines preserved). Matches the
+ *  default model result cap (20k) so a step opens to the same output the model saw; larger outputs
+ *  arrive as the "full output saved to: …" preview from capResult. Card payloads (delete
+ *  confirmations, questionnaires, capability requests) keep a much higher ceiling so the JSON
+ *  stays parseable for the in-chat card. */
+const DETAIL_MAX_CHARS = 20_000
 function detailForEvent(text: string, name: string): string {
   const max = isCardPayloadTool(name) ? CARD_DETAIL_MAX_CHARS : DETAIL_MAX_CHARS
   const trimmed = text.trim()

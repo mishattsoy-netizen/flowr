@@ -41,7 +41,7 @@ const NEEDS_APPROVAL: Record<RepairAction, { title: string; note: string } | nul
   },
   clear_tool_results_cache: {
     title: 'Clear the tool-results cache?',
-    note: 'Deletes spilled oversized tool outputs under .flowr/cache/tool-results/ — nothing in notes or chats is touched.',
+    note: 'Deletes spilled oversized tool outputs under .flowr/cache/tool-results/ and saved step outputs under .flowr/cache/tool-details/ — nothing in notes or chats is touched (old “Full output” step links stop working).',
   },
   clear_orphan_attachments: {
     title: 'Clean up orphan attachments?',
@@ -196,7 +196,9 @@ export function flowrTools(repo: VaultRepo): ToolDef[] {
             }
             case 'clear_tool_results_cache': {
               const removed = clearDir(path.join(vaultDir, '.flowr', 'cache', 'tool-results'))
-              return `Cleared the tool-results cache — ${removed} spilled output file${removed === 1 ? '' : 's'} removed.`
+              const removedDetails = clearDir(path.join(vaultDir, '.flowr', 'cache', 'tool-details'))
+              const total = removed + removedDetails
+              return `Cleared the tool-results cache — ${total} spilled output file${total === 1 ? '' : 's'} removed.`
             }
             case 'clear_orphan_attachments': {
               const orphanAssets = await cleanupOrphanAttachments(vaultDir)

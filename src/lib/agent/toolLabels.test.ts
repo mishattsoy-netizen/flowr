@@ -182,4 +182,11 @@ describe('toolLabels', () => {
     expect(countWords('  ')).toBe(0)
     expect(countWords('one two  three\nfour')).toBe(4)
   })
+
+  it('widget steps read as Building / Built a widget', () => {
+    expect(toolStatusLabel('render_widget', { title: 'Coffee tracker' })).toBe('Building widget Coffee tracker…')
+    expect(toolStatusLabel('render_widget', {})).toBe('Building widget…')
+    expect(toolTitle('render_widget', { title: 'Coffee tracker' })).toBe('Built a widget')
+    expect(toolArgHint('render_widget', { title: 'Coffee tracker' })).toBe('Coffee tracker')
+  })
 })

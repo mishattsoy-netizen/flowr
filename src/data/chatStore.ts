@@ -42,6 +42,8 @@ export interface UiToolCall {
   summary?: string
   /** Bounded result text for the expandable step details (5.9b). */
   detail?: string
+  /** Vault-relative ref to the complete output (`.flowr/cache/tool-details/…`) when `detail` was clipped. */
+  detailRef?: string
 }
 
 export type ApprovalChoice = 'allow_once' | 'allow_always' | 'deny'
@@ -747,7 +749,7 @@ function toolFromLogLine(line: string, idx: number): UiToolCall {
   const trimmed = line.trim()
   if (trimmed.startsWith('{')) {
     try {
-      const j = JSON.parse(trimmed) as { name?: unknown; ok?: unknown; args?: unknown; detail?: unknown }
+      const j = JSON.parse(trimmed) as { name?: unknown; ok?: unknown; args?: unknown; detail?: unknown; ref?: unknown }
       if (typeof j.name === 'string') {
         const detail = typeof j.detail === 'string' ? j.detail : undefined
         const summary = detail ? (detail.replace(/\s+/g, ' ').trim().slice(0, 200) || undefined) : undefined
@@ -758,6 +760,7 @@ function toolFromLogLine(line: string, idx: number): UiToolCall {
           state: j.ok === false ? 'error' : 'ok',
           ...(summary ? { summary } : {}),
           ...(detail ? { detail } : {}),
+          ...(typeof j.ref === 'string' && j.ref ? { detailRef: j.ref } : {}),
         }
       }
     } catch {

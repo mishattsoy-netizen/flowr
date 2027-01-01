@@ -216,7 +216,13 @@ export function formatTurnMeta(meta: TurnMeta): string {
   return JSON.stringify(meta).replace(/-->/g, '--\\u003e')
 }
 
-export function formatToolLog(name: string, args: unknown, ok: boolean, detail?: string): string {
+/**
+ * Tool log payload stored in the chat markdown: `{ name, ok, args, detail?, ref? }`.
+ * `detail` is clipped to TOOL_DETAIL_MAX_CHARS for the transcript excerpt; `ref` points at the
+ * complete output stored under `.flowr/cache/tool-details/<chatId>/` so a step can still open
+ * its full output (GET /api/ai/chat/tool-detail?ref=…).
+ */
+export function formatToolLog(name: string, args: unknown, ok: boolean, detail?: string, detailRef?: string): string {
   const payload: Record<string, unknown> = { name, ok }
   if (args !== undefined && args !== null) payload.args = args
   if (detail) {
@@ -225,6 +231,7 @@ export function formatToolLog(name: string, args: unknown, ok: boolean, detail?:
     const max = isCardPayloadTool(name) ? CARD_DETAIL_MAX_CHARS : TOOL_DETAIL_MAX_CHARS
     payload.detail = detail.length > max ? `${detail.slice(0, max)}…` : detail
   }
+  if (detailRef) payload.ref = detailRef
   return JSON.stringify(payload).replace(/-->/g, '--\\u003e')
 }
 

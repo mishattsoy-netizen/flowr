@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 import type { UiToolCall } from '@/data/chatStore'
 import type { PlanState } from '@/lib/agent/plan'
 import { describeCodeStep, describeReasoningStep, type CodeStep } from '@/lib/chat/codeLines'
-import { PlanBlock, StatusLine } from './StepsBlock'
+import { FullOutput, PlanBlock, StatusLine } from './StepsBlock'
 import { StepText } from './StepText'
 import { usePaneStore } from '@/data/paneStore'
 
@@ -80,11 +80,13 @@ function CodeRow({
   step,
   state,
   toolName,
+  detailRef,
   first,
 }: {
   step: CodeStep
   state: 'running' | 'ok' | 'error'
   toolName: string
+  detailRef?: string
   first: boolean
 }) {
   const [open, setOpen] = useState(false)
@@ -206,6 +208,11 @@ function CodeRow({
                   ) : null}
                 </div>
               ) : null}
+              {detailRef && !running ? (
+                <div className="border-t border-[var(--bone-6)] px-3 py-1.5 font-sans">
+                  <FullOutput detailRef={detailRef} />
+                </div>
+              ) : null}
             </div>
           </div>
         </div>
@@ -248,7 +255,7 @@ export function CodeSteps({
     prevStreaming.current = !!streaming
   }, [streaming])
 
-  const rows: Array<{ key: string; step: CodeStep; state: 'running' | 'ok' | 'error'; toolName: string }> = []
+  const rows: Array<{ key: string; step: CodeStep; state: 'running' | 'ok' | 'error'; toolName: string; detailRef?: string }> = []
   if (reasoning) {
     rows.push({
       key: 'think',
@@ -258,7 +265,7 @@ export function CodeSteps({
     })
   }
   tools.forEach((t, i) => {
-    rows.push({ key: `${t.id}-${i}`, step: describeCodeStep(t), state: t.state, toolName: t.name })
+    rows.push({ key: `${t.id}-${i}`, step: describeCodeStep(t), state: t.state, toolName: t.name, detailRef: t.detailRef })
   })
 
   if (!streaming && rows.length === 0 && !finalStatus && !plan) return null
@@ -315,7 +322,7 @@ export function CodeSteps({
             {rows.length > 0 ? (
               <div className="mt-1 overflow-hidden rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] font-mono">
                 {rows.map((r, i) => (
-                  <CodeRow key={r.key} step={r.step} state={r.state} toolName={r.toolName} first={i === 0} />
+                  <CodeRow key={r.key} step={r.step} state={r.state} toolName={r.toolName} detailRef={r.detailRef} first={i === 0} />
                 ))}
               </div>
             ) : !streaming ? (

@@ -280,8 +280,8 @@ function toolStatusCore(name: string, args?: unknown): string {
     case 'update_plan':
       return 'Updating the plan'
     case 'render_widget': {
-      const t = str(a.title).replace(/_/g, ' ')
-      return t ? `Rendering ${clip(t, 40)}` : 'Rendering a widget'
+      const t = str(a.title).replace(/_/g, ' ').trim()
+      return t ? `Building widget ${clip(t, 40)}` : 'Building widget'
     }
     case 'create_page': {
       const t = str(a.title)
@@ -345,7 +345,7 @@ export function toolTitle(name: string, args?: unknown): string {
     case 'update_plan':
       return 'Updated the plan'
     case 'render_widget':
-      return 'Rendered a widget'
+      return 'Built a widget'
     case 'create_page':
       return 'Created a page'
     case 'update_page':
@@ -503,6 +503,8 @@ export function toolArgHint(name: string, args?: unknown): string {
       return clip(str(a.path) || str(a.id), 52)
     case 'set_chat_title':
       return clip(str(a.title), 52)
+    case 'render_widget':
+      return clip(str(a.title).replace(/_/g, ' '), 52)
     case 'web_extract':
       return urlLabel(str(a.url))
     case 'media_transcribe':
