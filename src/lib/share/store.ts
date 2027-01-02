@@ -12,6 +12,8 @@ export interface ShareRecord {
   title: string;
   url: string;
   updated: string;
+  /** Vault page that owns this slug (keeps the URL stable across re-publishes / renames). */
+  pageId?: string;
 }
 
 function shareDir(vaultDir: string): string {

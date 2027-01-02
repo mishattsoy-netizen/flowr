@@ -215,10 +215,13 @@ export function stripSharedPage(html: string): string {
 }
 
 /** Public path segment for a shared page: `<title-slug>-<page-id-short>` (stable across re-publishes). */
-export function standalonePageSlug(title: string, pageId: string): string {
-  const base = standalonePageFileName(title).replace(/\.html$/, '');
-  const short = (pageId || '').replace(/^p_/i, '').replace(/[^a-z0-9]/gi, '').toLowerCase().slice(0, 8);
-  return short ? `${base}-${short}` : base;
+/**
+ * URL slug for a published share link — just the page title, lowercase, diacritics
+ * stripped (`„Řešení krok za krokem"` → `reseni-krok-za-krokem`). Uniqueness is handled
+ * by the share store (suffix `-2`, `-3`…) and the slug is frozen on the first publish.
+ */
+export function sharedPageSlug(title: string): string {
+  return standalonePageFileName(title).replace(/\.html$/, '');
 }
 
 /** Download filename for a shared copy: `<page-title-slug>.html`. */

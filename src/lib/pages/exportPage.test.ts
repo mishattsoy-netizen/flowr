@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildStandalonePage,
   standalonePageFileName,
-  standalonePageSlug,
+  sharedPageSlug,
   stripSharedPage,
   flowrImportLink,
   FLOWR_SHARE_URL,
@@ -126,7 +126,7 @@ describe('standalonePageFileName', () => {
 });
 
 describe('share link variant (shared web page)', () => {
-  const shareUrl = 'https://flowr-share.pages.dev/study-page-75d7a61c/';
+  const shareUrl = 'https://flowr-share.pages.dev/study-page/';
   const html = build({
     shareUrl,
     newFlowrId: 'p_c0ffee00',
@@ -163,9 +163,10 @@ describe('share link variant (shared web page)', () => {
     expect(stripped.length).toBeLessThan(html.length - 1000);
   });
 
-  it('standalonePageSlug is stable per page and uses a short id suffix', () => {
-    expect(standalonePageSlug('Study Page', 'p_75d7a61c')).toBe('study-page-75d7a61c');
-    expect(standalonePageSlug('Moje stránka!', 'p_AB12cd34')).toBe('moje-stranka-ab12cd34');
-    expect(standalonePageSlug('', 'p_75d7a61c')).toBe('interactive-page-75d7a61c');
+  it('sharedPageSlug is just the title slug, diacritics stripped', () => {
+    expect(sharedPageSlug('Study Page')).toBe('study-page');
+    expect(sharedPageSlug('Moje stránka!')).toBe('moje-stranka');
+    expect(sharedPageSlug('Řešení krok za krokem')).toBe('reseni-krok-za-krokem');
+    expect(sharedPageSlug('')).toBe('interactive-page');
   });
 });

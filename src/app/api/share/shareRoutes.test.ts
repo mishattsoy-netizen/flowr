@@ -76,8 +76,8 @@ describe('POST /api/vault/pages/[id]/share', () => {
     });
     expect(res.status).toBe(200);
     const body = await jsonOf(res);
-    expect(body.url).toMatch(/^https:\/\/flowr-share\.pages\.dev\/study-page-[0-9a-f]{8}\/$/);
-    expect(body.slug).toMatch(/^study-page-[0-9a-f]{8}$/);
+    expect(body.url).toBe('https://flowr-share.pages.dev/study-page/');
+    expect(body.slug).toBe('study-page');
 
     const snapshot = await fs.readFile(path.join(vaultDir, '.flowr', 'share', `${body.slug}.html`), 'utf8');
     expect(snapshot).toContain('Open in Flowr');
@@ -99,7 +99,7 @@ describe('POST /api/vault/pages/[id]/share', () => {
 
 describe('POST /api/share/import', () => {
   it('downloads a shared page, strips the share extras and saves it as a new page', async () => {
-    const shareUrl = 'https://flowr-share.pages.dev/study-page-75d7a61c/';
+    const shareUrl = 'https://flowr-share.pages.dev/study-page/';
     const shared = buildStandalonePage({
       code: PAGE,
       title: 'Study Page',
