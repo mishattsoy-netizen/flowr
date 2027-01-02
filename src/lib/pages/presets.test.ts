@@ -23,3 +23,30 @@ describe('interactive page presets', () => {
     }
   })
 })
+
+describe('interactive page templates — page.storage persistence', () => {
+  it('every starter/preset saves single keys instead of nesting the whole store', async () => {
+    const { flowrKitStarter, flowrPresetHtml } = await import('./flowrKit')
+    const { PAGE_KITS, pageKitDocument } = await import('./pageKit')
+    const samples: Array<[string, string]> = [
+      ['flowr starter', flowrKitStarter()],
+      ['dashboard', flowrPresetHtml('dashboard')],
+      ['calendar', flowrPresetHtml('calendar')],
+      ['landing', flowrPresetHtml('landing')],
+      ['study', flowrPresetHtml('study')],
+      ...PAGE_KITS.map((k) => [k.id, pageKitDocument(k.id) ?? ''] as [string, string]),
+    ]
+    for (const [name, html] of samples) {
+      // The old pattern was store.set('<blob>', Object.assign({}, cur, patch)) after
+      // store.list(), which nested the whole map under one key so reloads never restored.
+      expect(html, name).not.toMatch(/store\.set\(['"][a-z]+['"],\s*Object\.assign/)
+      expect(html, name).not.toMatch(/store\.list\(\)\.then\(function\s*\(cur\)/)
+    }
+  })
+
+  it('starter + study preset persist a tick under its own data-k key', async () => {
+    const { flowrKitStarter, flowrPresetHtml } = await import('./flowrKit')
+    expect(flowrKitStarter()).toContain('store.set(k, next)')
+    expect(flowrPresetHtml('study')).toContain("store.set(b.getAttribute('data-k'), n)")
+  })
+})

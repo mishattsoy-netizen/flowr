@@ -206,8 +206,7 @@ if (store) { try {
       b.addEventListener('click', function () {
         var next = b.getAttribute('aria-pressed') !== 'true';
         b.setAttribute('aria-pressed', next ? 'true' : 'false');
-        var patch = {}; patch[k] = next;
-        store.list().then(function (cur) { var merged = Object.assign({}, cur || {}, patch); return store.set('state', merged); }).catch(function () {});
+        store.set(k, next).catch(function () {});
       });
     });
   }).catch(function () {});
@@ -353,8 +352,7 @@ if (store) {
     paint();
     boxes.forEach(function (b) {
       b.addEventListener('change', function () {
-        var patch = {}; patch[b.getAttribute('data-k')] = b.checked;
-        store.list().then(function (cur) { return store.set('ed', Object.assign({}, cur || {}, patch)); }).catch(function () {});
+        store.set(b.getAttribute('data-k'), b.checked).catch(function () {});
         paint();
       });
     });
@@ -774,7 +772,7 @@ function build(state) {
       b.addEventListener('click', function () {
         var next = !b.classList.contains('on');
         if (next) b.classList.add('on'); else b.classList.remove('on');
-        if (store) store.list().then(function (cur) { var p = {}; p['dot_' + key + '_' + i] = next; return store.set('journal', Object.assign({}, cur || {}, p)); }).catch(function () {});
+        if (store) store.set('dot_' + key + '_' + i, next).catch(function () {});
       });
       wrap.appendChild(b);
     });
@@ -920,8 +918,7 @@ if (store) {
       t.addEventListener('click', function () {
         var next = t.getAttribute('aria-pressed') !== 'true';
         t.setAttribute('aria-pressed', next ? 'true' : 'false');
-        var patch = {}; patch['candy_' + t.getAttribute('data-k')] = next;
-        store.list().then(function (cur) { return store.set('candy', Object.assign({}, cur || {}, patch)); }).catch(function () {});
+        store.set('candy_' + t.getAttribute('data-k'), next).catch(function () {});
         paintStreak();
       });
     });

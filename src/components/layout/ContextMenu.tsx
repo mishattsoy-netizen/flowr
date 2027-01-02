@@ -20,6 +20,7 @@ import {
   exportNoteText,
   noteBlocksFromMarkdown,
 } from '@/lib/noteExport';
+import { exportPageAsHtml } from '@/lib/pages/exportPageClient';
 
 interface MenuItem {
   icon?: React.ReactNode;
@@ -656,6 +657,19 @@ export function ContextMenu() {
         onClick: () => { setEditingEntityId(entity!.id, menu.source); closeContextMenu(); },
       },
     ] as MenuItem[]).filter(item => !item.hidden);
+
+    // Interactive pages: shareable standalone HTML copy (opens in any browser, keeps its
+    // own local state). Available from the tab menu AND the sidebar row menu.
+    if (entity!.type === 'page') {
+      items.push({
+        icon: <Download strokeWidth={2} className="w-4 h-4" />,
+        label: 'Export HTML',
+        onClick: () => {
+          closeContextMenu();
+          void exportPageAsHtml(entity!.id, entity!.title).catch(() => {});
+        },
+      });
+    }
 
     // Note opened from a tab (incl. split layout): the note's own actions live here —
     // reading mode and export (with its format submenu).

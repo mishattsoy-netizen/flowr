@@ -331,8 +331,7 @@ if (store) {
       b.addEventListener('click', function(){
         var next = b.getAttribute('aria-pressed') !== 'true';
         b.setAttribute('aria-pressed', next ? 'true' : 'false');
-        var patch = {}; patch[k] = next;
-        store.list().then(function(cur){ return store.set('flowr', Object.assign({}, cur || {}, patch)); }).catch(function(){});
+        store.set(k, next).catch(function(){});
         paint();
       });
     });
@@ -422,8 +421,7 @@ function paint(){
 if (store) { store.list().then(function(s){ s = s || {};
   checks.forEach(function(b){ b.setAttribute('aria-pressed', s[b.getAttribute('data-k')] ? 'true' : 'false');
     b.addEventListener('click', function(){ var n = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', n ? 'true' : 'false');
-      var p = {}; p[b.getAttribute('data-k')] = n;
-      store.list().then(function(cur){ return store.set('dash', Object.assign({}, cur || {}, p)); }).catch(function(){});
+      store.set(b.getAttribute('data-k'), n).catch(function(){});
       paint(); });
   });
   paint();
@@ -518,8 +516,7 @@ if (store) {
   store.list().then(function(s){ s = s || {};
     checks.forEach(function(b){ b.setAttribute('aria-pressed', s[b.getAttribute('data-k')] ? 'true' : 'false');
       b.addEventListener('click', function(){ var n = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', n ? 'true' : 'false');
-        var p = {}; p[b.getAttribute('data-k')] = n;
-        store.list().then(function(cur){ return store.set('cal', Object.assign({}, cur || {}, p)); }).catch(function(){});
+        store.set(b.getAttribute('data-k'), n).catch(function(){});
         paint(); });
     });
     paint();
@@ -686,8 +683,7 @@ function paint(){
 if (store) { store.list().then(function(s){ s = s || {};
   checks.forEach(function(b){ b.setAttribute('aria-pressed', s[b.getAttribute('data-k')] ? 'true' : 'false');
     b.addEventListener('click', function(){ var n = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', n ? 'true' : 'false');
-      var p = {}; p[b.getAttribute('data-k')] = n;
-      store.list().then(function(cur){ return store.set('study', Object.assign({}, cur || {}, p)); }).catch(function(){});
+      store.set(b.getAttribute('data-k'), n).catch(function(){});
       paint(); });
   });
   paint();
