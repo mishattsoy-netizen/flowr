@@ -48,6 +48,8 @@ export interface AgentTurn {
     toolRegistry?: unknown
     /** Real session mode for this turn. */
     sessionMode?: 'chat' | 'code'
+    /** Mid-turn user notes (steer) queued since the last hop boundary — drained before each model call. */
+    drainSteer?: () => string[]
     /** Workspace snapshot block injected into the Code system prompt. */
     workspaceBlock?: string | null
     /** All allowed tool names for prompt rule gating (before deferral). */
@@ -62,6 +64,8 @@ export type AgentEvent =
   | { type: 'progress'; phase: 'load' | 'prompt'; pct: number }
   | { type: 'text'; delta: string; hop?: number }
   | { type: 'retry_reset' }
+  /** The user steered this running turn: a mid-turn note arrived and was added to the conversation. */
+  | { type: 'steer'; text: string }
   | { type: 'thinking'; delta: string }
   | { type: 'tool_call'; id: string; name: string; args: unknown }
   | { type: 'tool_result'; id: string; name: string; ok: boolean; summary: string; detail?: string }

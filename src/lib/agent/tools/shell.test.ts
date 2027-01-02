@@ -97,6 +97,7 @@ describe('run_command tool', () => {
     )
     expect(res.timed_out).toBe(true)
     expect(res.exit_code).toBeNull()
+    expect(res.note).toContain('background: true')
     expect(Date.now() - started).toBeLessThan(8000)
   }, 15_000)
 

@@ -773,6 +773,17 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
         break
       }
       const isFinalCall = maxHops > 0 && hop >= maxHops - 1
+      // Mid-turn steer: the user sent a note while this turn was running. It lands as a user
+      // message before the next model call, so the model can act on it from its next step.
+      const steerNotes = turn.context?.drainSteer?.() ?? []
+      if (steerNotes.length) {
+        const joined = steerNotes.join('\n')
+        messages.push({
+          role: 'user',
+          content: `The user sent this while you were working — take it into account for the rest of this turn:\n${joined}`,
+        })
+        emit({ type: 'steer', text: joined })
+      }
       syncSystemMessage()
       if (hop > 0 || (turn.history?.length ?? 0) > 0) await prepareContext()
       if (signal?.aborted) {

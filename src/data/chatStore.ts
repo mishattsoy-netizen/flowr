@@ -135,6 +135,8 @@ export interface UiMessage {
   reasoning?: string
   /** Task plan recorded by update_plan during this reply (Slice 5m.6) — shown above the process steps. */
   plan?: PlanState
+  /** Mid-turn steer notes the user sent while this reply was running. */
+  steerNotes?: string[]
   /** Inline widgets rendered by render_widget during this reply (Slice 5g.3). */
   widgets?: UiWidget[]
   /** Live-only pre-tool narration / activity draft (never persisted in the final answer). */
@@ -346,6 +348,8 @@ export interface ChatSessionState {
   error: AgentErrorInfo | null
   /** True between optimistic Stop and the server finishing journal cleanup (hides interrupted notices). */
   stopping?: boolean
+  /** Messages typed while the reply was running, waiting for the next turn. */
+  queued?: number
   /** Model that actually owns this session (per-chat selection). */
   modelSelection?: ModelSelection | null
   /** True when this session is followed via /api/ai/chat/active (no local SSE stream). */
@@ -426,6 +430,8 @@ export interface ChatState {
   setActiveProject: (project: { root: string | null; name?: string | null }) => Promise<void>
   send: (prompt: string, opts?: SendOptions) => Promise<void>
   stop: () => void
+  /** Steer the running reply: a mid-turn note the agent sees at its next step. Resolves false when nothing is running. */
+  steer: (text: string) => Promise<boolean>
   /** Stop a specific chat's turn even when it is not the open one (sidebar activity island). */
   stopChat: (chatId: string) => void
   /** Continue the last stopped/interrupted reply without creating a duplicate user message. */
@@ -468,6 +474,8 @@ const sessionTurnIds = new Map<string, string>()
 const pendingChatModel = new Map<string, { provider: string; model: string; label: string }>()
 /** Chats with a Compact click queued for after the running turn finishes. */
 const pendingCompressKeys = new Set<string>()
+/** Messages typed while a reply is running — sent one by one as each turn settles (queue control). */
+const queuedSends = new Map<string, Array<{ text: string; opts?: SendOptions }>>()
 const backgroundMessages = new Map<string, UiMessage[]>()
 /** Approvals known only to the server (after a refresh) — merged into pendingApprovalsFor. */
 const serverApprovals = new Map<string, UiApproval[]>()
@@ -905,6 +913,7 @@ function turnToUi(turn: TranscriptTurn, idx: number): UiMessage {
     ...(meta?.hidden ? { hidden: true } : {}),
     ...(Array.isArray(meta?.commentary) && meta.commentary.length ? { commentary: meta.commentary.join('\n\n') } : {}),
 
+    ...(Array.isArray(meta?.steers) && meta.steers.length ? { steerNotes: meta.steers } : {}),
     ...(typeof meta?.finalStatus === 'string' && meta.finalStatus ? { finalStatus: meta.finalStatus } : {}),
     ...(turn.cards?.length ? { toolCards: turn.cards } : {}),
   }
@@ -1555,7 +1564,19 @@ export const useChatStore = create<ChatState>()((set, get) => {
       const startKey = chatSessionKey(s)
       const existing = s.sessions[startKey]
       const busy = s.isStreaming || s.isCompressing || !!existing?.isStreaming || !!existing?.isCompressing
-      if (busy) return
+      if (busy) {
+        // Queue control: a message typed while a reply is running waits for the next turn instead
+        // of being dropped. Steer (send into the live turn) is a separate explicit action.
+        if (mode === 'normal' && opts?.hideUser !== true && (text.length > 0 || (opts?.attachments?.length ?? 0) > 0)) {
+          const list = queuedSends.get(startKey) ?? []
+          if (list.length < 5) {
+            list.push({ text, ...(opts?.attachments?.length ? { opts } : {}) })
+            queuedSends.set(startKey, list)
+            updateSession(startKey, { queued: list.length })
+          }
+        }
+        return
+      }
       const hideUser = opts?.hideUser === true
       if (!text && mode === 'normal' && !hideUser && !(opts?.attachments?.length)) return
       if (mode === 'normal' && !hideUser && (text === '/continue' || text === '/retry')) {
@@ -1959,6 +1980,12 @@ export const useChatStore = create<ChatState>()((set, get) => {
               patchA((m) => ({ ...m, plan }))
               break
             }
+            case 'steer': {
+              // The user steered the running reply: the engine added their note to the conversation.
+              const note = typeof frame.text === 'string' ? frame.text.trim() : ''
+              if (note) patchA((m) => ({ ...m, steerNotes: [...(m.steerNotes ?? []), note] }))
+              break
+            }
             case 'chat_title': {
               const tid = typeof frame.chatId === 'string' && frame.chatId ? frame.chatId : null
               const title = typeof frame.title === 'string' ? frame.title.trim() : ''
@@ -2035,6 +2062,12 @@ export const useChatStore = create<ChatState>()((set, get) => {
                   if (existingTurn) {
                     sessionTurnIds.delete(oldKey)
                     sessionTurnIds.set(chatId, existingTurn)
+                  }
+                  // Messages queued during the first turn of a brand-new chat follow the chat id.
+                  const queuedForOld = queuedSends.get(oldKey)
+                  if (queuedForOld) {
+                    queuedSends.delete(oldKey)
+                    queuedSends.set(chatId, [...queuedForOld, ...(queuedSends.get(chatId) ?? [])])
                   }
                   if (!isBackground) {
                     backgroundMessages.delete(oldKey)
@@ -2191,9 +2224,48 @@ export const useChatStore = create<ChatState>()((set, get) => {
             set({ compressQueued: false })
           }
         }
+        // Queue control: messages typed while the turn was running go now, one per settled turn.
+        const queued = queuedSends.get(sessionKey)
+        if (queued?.length) {
+          const next = queued.shift()!
+          if (queued.length) queuedSends.set(sessionKey, queued)
+          else queuedSends.delete(sessionKey)
+          updateSession(sessionKey, { queued: queued.length })
+          setTimeout(() => {
+            const st2 = get()
+            if (chatSessionKey(st2) === sessionKey) {
+              void st2.send(next.text, next.opts)
+            } else {
+              // The user moved to another chat — keep the note queued for this session's next turn.
+              const back = queuedSends.get(sessionKey) ?? []
+              back.unshift(next)
+              queuedSends.set(sessionKey, back)
+              updateSession(sessionKey, { queued: back.length })
+            }
+          }, 0)
+        }
         if (get().mode !== 'temp') await get().loadConversations()
         // A finished/stopped/errored turn may have removed its journal — re-check interrupted notices.
         notifyHealthRefresh()
+      }
+    },
+
+    steer: async (text) => {
+      const st = get()
+      const key = chatSessionKey(st)
+      if (!st.isStreaming && !st.sessions[key]?.isStreaming) return false
+      const turnId = sessionTurnIds.get(key)
+      const chatId = st.mode === 'chat' ? st.activeChatId : null
+      try {
+        const res = await fetch('/api/ai/chat/steer', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ ...(chatId ? { chatId } : {}), ...(turnId ? { turnId } : {}), text }),
+        })
+        const j = (await res.json().catch(() => null)) as { steered?: boolean } | null
+        return j?.steered === true
+      } catch {
+        return false
       }
     },
 
@@ -2208,7 +2280,9 @@ export const useChatStore = create<ChatState>()((set, get) => {
       // Mark the session as stopping BEFORE aborting so health checks keep ignoring its journal
       // while the server aborts, saves the stopped turn and discards the journal (no false
       // "interrupted reply" notice after a normal Stop).
-      updateSession(key, { isStreaming: false, status: null, waitingApproval: false, stopping: true })
+      updateSession(key, { isStreaming: false, status: null, waitingApproval: false, stopping: true, queued: 0 })
+      // Stop cancels anything still queued for this chat too — the user chose to interrupt.
+      queuedSends.delete(key)
       set((s) => ({
         isStreaming: false,
         messages: patchStopped(s.messages),
@@ -2248,7 +2322,8 @@ export const useChatStore = create<ChatState>()((set, get) => {
       const turnId = sessionTurnIds.get(key)
       const now = Date.now()
       const patchStopped = (arr: UiMessage[]) => arr.map((m) => stoppedMessagePatch(m, now))
-      updateSession(key, { isStreaming: false, status: null, waitingApproval: false, stopping: true })
+      updateSession(key, { isStreaming: false, status: null, waitingApproval: false, stopping: true, queued: 0 })
+      queuedSends.delete(key)
       if (backgroundMessages.has(key)) backgroundMessages.set(key, patchStopped(backgroundMessages.get(key)!))
       const remoteSession = !!st.sessions[key]?.remote
       if (remoteSession) stopActivePoll(key)

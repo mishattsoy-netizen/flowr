@@ -7,6 +7,7 @@ import {
   ArrowUp,
   Check,
   ChevronRight,
+  CornerDownRight,
   File as FileIcon,
   FileAudio,
   FileImage,
@@ -89,6 +90,10 @@ interface ComposerProps {
   onKeyDown: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void
   onSend: () => void
   onStop: () => void
+  /** Send the typed text into the running reply (mid-turn steer) instead of waiting for the next turn. */
+  onSteer?: () => void
+  /** Messages typed during the running reply, waiting for the next turn. */
+  queuedCount?: number
   isStreaming: boolean
   isCompressing: boolean
   sendDisabled: boolean
@@ -874,6 +879,13 @@ export function Composer(props: ComposerProps) {
 
   return (
     <div ref={rootRef} className="relative mx-auto w-full max-w-[800px] px-7 pb-5">
+      {props.queuedCount && props.queuedCount > 0 ? (
+        <div className="mb-2 flex items-center">
+          <span className="inline-flex items-center rounded-full bg-[var(--bone-6)] px-2.5 py-0.5 text-[12px] font-medium text-[var(--bone-70)]">
+            {props.queuedCount} queued — sends after this reply · Stop cancels
+          </span>
+        </div>
+      ) : null}
       {props.attachments.length > 0 ? (
         <div className="mb-2 flex flex-wrap gap-1.5">
           {props.attachments.map((a) => {
@@ -1069,14 +1081,28 @@ export function Composer(props: ComposerProps) {
               <span>Recording</span>
             </button>
           ) : isStreaming ? (
-            <button
-              type="button"
-              aria-label="Stop generating"
-              onClick={onStop}
-              className="btn-main-red flex h-9 w-9 items-center justify-center rounded-[12px]"
-            >
-              <Square className="h-3 w-3 fill-current" strokeWidth={0} />
-            </button>
+            <div className="flex items-center gap-1.5">
+              {hasContent && props.onSteer ? (
+                <button
+                  type="button"
+                  aria-label="Steer the running reply"
+                  title="Send this note into the reply that is running — the agent reads it at its next step"
+                  onClick={props.onSteer}
+                  className="btn-pop flex h-9 items-center gap-1.5 rounded-[12px] bg-[var(--brand-blue)] px-3 text-[13px] font-medium text-white hover:brightness-110"
+                >
+                  <CornerDownRight className="h-3.5 w-3.5" strokeWidth={2.4} />
+                  Steer
+                </button>
+              ) : null}
+              <button
+                type="button"
+                aria-label="Stop generating"
+                onClick={onStop}
+                className="btn-main-red flex h-9 w-9 items-center justify-center rounded-[12px]"
+              >
+                <Square className="h-3 w-3 fill-current" strokeWidth={0} />
+              </button>
+            </div>
           ) : isCompressing ? (
             <span className="flex h-9 w-9 items-center justify-center rounded-[12px] bg-[var(--bone-6)] text-[var(--bone-35)]">
               <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2.2} />

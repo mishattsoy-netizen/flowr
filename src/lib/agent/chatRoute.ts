@@ -33,6 +33,7 @@ import {
   type TranscriptTurn,
 } from './transcripts'
 import { appendTurnEvent, discardTurnJournal, type JournalEventInput } from './turnJournal'
+import { cleanupOrphanProcesses } from './processRegistry'
 import type { PlanState } from './plan'
 import {
   getTurnSessionRegistry,
@@ -603,6 +604,15 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           const prefetchedChat = requestedChatId ? await repo.getChat(requestedChatId) : null
           // Mode lock: an existing chat's stored session_mode wins over the request body.
           const sessionMode = sessionModeFromChat(prefetchedChat, body.sessionMode)
+          // Session start: prune dead background-process records left by earlier runs so stale
+          // "previous run may still be running" warnings clear themselves.
+          if (sessionMode === 'code') {
+            try {
+              cleanupOrphanProcesses(vaultDir, { kill: false })
+            } catch {
+              /* best-effort */
+            }
+          }
           const rawProjectRoot =
             sessionMode === 'code'
               ? ((prefetchedChat?.project_root ??
@@ -956,6 +966,8 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           // Status/loader/timer stay consistent for every turn, including greetings and chit-chat.
           const quietTurn = false
           const commentaryParts: string[] = []
+          // Mid-turn steer notes the user sent while this reply was running (persisted in turn meta).
+          const steerNotes: string[] = []
           const toolNames: string[] = []
           const hostToolCounts = new Map<string, number>()
           const customStatuses: string[] = []
@@ -1271,6 +1283,8 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             }
           }
 
+          // Capture the registered session once: the loop drains steer notes through this closure.
+          const liveSession = session
           if (!aborted) for await (const ev of engine.stream({
             prompt: modelPrompt,
             history: toAgentHistory(history),
@@ -1285,6 +1299,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
               vaultDir,
               approved,
               approvalMode: turnApprovalMode,
+              ...(liveSession ? { drainSteer: () => sessions.drainSteer(liveSession) } : {}),
               ...(sessionMode === 'code'
                 ? { workspaceRoot: projectRoot ?? vaultDir, ...(projectRoot ? { extraRoots: [projectRoot] } : {}) }
                 : { vaultOnly: true }),
@@ -1466,6 +1481,15 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                 // The plan lives outside the text bubble: replay it verbatim when a hop retried after an error.
                 send({ type: 'plan', ...planState })
                 writeJournal({ type: 'plan', ...planState })
+                break
+              }
+              case 'steer': {
+                // The engine added the user's mid-turn note to the conversation; mirror it live and
+                // keep it for the persisted turn meta so it survives a reload.
+                if (ev.text) {
+                  steerNotes.push(ev.text)
+                  send({ type: 'steer', text: ev.text })
+                }
                 break
               }
               case 'ui': {
@@ -1660,6 +1684,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                 contextWindow,
                 model: model.label,
                 ...(commentaryParts.length ? { commentary: commentaryParts } : {}),
+                ...(steerNotes.length ? { steers: steerNotes } : {}),
                 ...(finalStatus ? { finalStatus } : {}),
                 ...(planState ? { plan: planState } : {}),
                 ...(widgets.length ? { widgets } : {}),
@@ -1676,6 +1701,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                   ...(turnTokens ? { turnTokens } : {}),
                   model: model.label,
                   ...(commentaryParts.length ? { commentary: commentaryParts } : {}),
+                  ...(steerNotes.length ? { steers: steerNotes } : {}),
                   ...(finalStatus ? { finalStatus } : {}),
                   ...(planState ? { plan: planState } : {}),
                   ...(widgets.length ? { widgets } : {}),

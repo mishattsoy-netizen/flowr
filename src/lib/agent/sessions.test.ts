@@ -81,4 +81,19 @@ describe('TurnSessionRegistry', () => {
     reg.finish(s, 'done')
     expect(() => reg.register({ chatId: 'k_same', turnId: 't2', kind: 'cloud' })).not.toThrow()
   })
+
+  it('queues steer notes for a live session and drains them once', () => {
+    const reg = new TurnSessionRegistry()
+    const s = reg.register({ chatId: 'k_a', turnId: 't1', kind: 'cloud' })
+    expect(reg.steer({ chatId: 'k_a' }, '  also check the tests  ')).toBe(true)
+    expect(reg.steer({ turnId: 't1' }, 'and the README')).toBe(true)
+    expect(reg.steer({ chatId: 'k_a' }, '   ')).toBe(false)
+    expect(reg.drainSteer(s)).toEqual(['also check the tests', 'and the README'])
+    expect(reg.drainSteer(s)).toEqual([])
+    // Nothing live for this chat: the caller should send a normal message instead.
+    expect(reg.steer({ chatId: 'k_zzz' }, 'hello')).toBe(false)
+    // A stopped session cannot be steered any more.
+    reg.stop({ chatId: 'k_a' })
+    expect(reg.steer({ chatId: 'k_a' }, 'too late')).toBe(false)
+  })
 })

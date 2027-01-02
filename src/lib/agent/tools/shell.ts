@@ -615,7 +615,12 @@ export function createRunCommandTool(deps: RunCommandDeps): ToolDef {
         ...(res.timed_out ? { timed_out: true } : {}),
         ...(res.truncated ? { truncated: true } : {}),
       })
-      return JSON.stringify(logWarn ? { ...res, log_warning: logWarn } : res)
+      const out: Record<string, unknown> = { ...res }
+      if (res.timed_out) {
+        // Explain the timeout in the result so the model (and the steps UI) can react sensibly.
+        out.note = `The command did not finish within ${timeout_s}s and was stopped. For long-running processes (servers, watchers, builds) pass background: true, or raise timeout_s (max 600).`
+      }
+      return JSON.stringify(logWarn ? { ...out, log_warning: logWarn } : out)
     },
   }
 }

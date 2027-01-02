@@ -1138,3 +1138,36 @@ describe('built-in loop — plan state (5m.6)', () => {
     expect(events[events.length - 1]).toEqual({ type: 'done', text: 'Done', steps: 4 })
   })
 })
+
+describe('built-in loop — mid-turn steer', () => {
+  it('delivers a steer note as a user message before the next hop and emits a steer event', async () => {
+    const pending: string[] = []
+    const { client, snapshots } = scriptedModel([
+      { toolCalls: [call('c1', 'read_content', { path: 'notes/a.md' })] },
+      { deltas: ['Done'] },
+    ])
+    const tools = makeTools([
+      {
+        name: 'read_content',
+        parameters: { type: 'object', required: ['path'], properties: { path: { type: 'string' } } },
+        execute: async () => {
+          // The user types a note while the tool is running.
+          pending.push('also update the README')
+          return 'CONTENT'
+        },
+        parallelSafe: true,
+      },
+    ])
+    const events = await run(makeEngine(client, tools), {
+      prompt: 'read a.md',
+      context: { drainSteer: () => pending.splice(0, pending.length) },
+    })
+    expect(snapshots[0].map((m) => m.role)).toEqual(['system', 'user'])
+    const second = snapshots[1]
+    const steerMsg = second[second.length - 1]
+    expect(steerMsg.role).toBe('user')
+    expect(steerMsg.content).toContain('also update the README')
+    expect(events.some((e) => e.type === 'steer' && e.text === 'also update the README')).toBe(true)
+    expect(events[events.length - 1]).toEqual({ type: 'done', text: 'Done', steps: 2 })
+  })
+})

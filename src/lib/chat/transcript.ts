@@ -65,6 +65,8 @@ export interface TurnMeta {
   attachments?: AttachmentMeta[]
   /** Short pre-tool commentary lines from the assistant (kept separate from the final answer). */
   commentary?: string[]
+  /** Mid-turn steer notes the user sent while this reply was running (newest last). */
+  steers?: string[]
   /** Synthetic user prompt (card confirmation, questionnaire answers, …): kept in the transcript so the
    *  model still sees it as context, but never rendered as a user bubble in the UI. */
   hidden?: boolean
@@ -93,6 +95,8 @@ export interface ReplyVariant {
   stopped?: boolean
   error?: AgentErrorInfo
   commentary?: string[]
+  /** Mid-turn steer notes the user sent while this reply variant was running. */
+  steers?: string[]
   at?: number
   /** Task plan recorded by update_plan during this reply variant (Slice 5m.6). */
   plan?: PlanState

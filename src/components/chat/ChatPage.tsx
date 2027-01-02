@@ -1031,6 +1031,18 @@ const MessageRow = memo(function MessageRow({
           </div>
         )
       })()}
+      {m.steerNotes?.length ? (
+        <div className="flex flex-col gap-1">
+          {m.steerNotes.map((note, i) => (
+            <HistoryNoticeChip
+              key={`steer-${i}`}
+              icon={<Reply className="h-3.5 w-3.5" strokeWidth={2} />}
+              label={note.length > 90 ? `While working: ${note.slice(0, 90)}…` : `While working: ${note}`}
+              title="You sent this while the reply was running."
+            />
+          ))}
+        </div>
+      ) : null}
       {m.recovered ? (
         isLast && !m.streaming ? (
           <RecoveryCard turn={m.recovered} />
@@ -1138,6 +1150,7 @@ export default function ChatPage() {
   const loadModelLabel = useChatStore((s) => s.loadModelLabel)
   const send = useChatStore((s) => s.send)
   const stop = useChatStore((s) => s.stop)
+  const steer = useChatStore((s) => s.steer)
   const compress = useChatStore((s) => s.compress)
   const renameChat = useChatStore((s) => s.renameChat)
   const startTempChat = useChatStore((s) => s.startTempChat)
@@ -1899,6 +1912,7 @@ export default function ChatPage() {
   ) : null
   const attachmentIssue = attachments.length ? validation.reason : null
   const isBusy = isStreaming || isCompressing
+  const queuedCount = useChatStore((s) => s.sessions[chatSessionKey(s)]?.queued ?? 0)
   const splitViewActive = useStore((s) => s.splitViewActive)
   const splitViewLeftId = useStore((s) => s.splitViewLeftId)
   const splitViewRightId = useStore((s) => s.splitViewRightId)
@@ -2079,7 +2093,7 @@ export default function ChatPage() {
   }, [])
 
   const submit = async () => {
-    if (isBusy) return
+    // While a reply is running the store queues this message for the next turn — never dropped.
     const text = input.trim()
     if (!text && attachments.length === 0) return
     if (!validation.ok) return
@@ -2089,6 +2103,15 @@ export default function ChatPage() {
     setAttachmentNote(null)
     stickRef.current = true
     await send(text, outgoing.length ? { attachments: outgoing } : undefined)
+  }
+
+  const steerNow = async () => {
+    // Steer: the note joins the running reply at the agent's next step instead of waiting.
+    const text = input.trim()
+    if (!text || !isStreaming) return
+    setInput('')
+    const ok = await steer(text)
+    if (!ok) setInput(text)
   }
 
   const saveTitle = () => {
@@ -2164,6 +2187,8 @@ export default function ChatPage() {
       }}
       onKeyDown={onKeyDown}
       onSend={() => void submit()}
+      onSteer={() => void steerNow()}
+      queuedCount={queuedCount}
       onStop={stop}
       isStreaming={isStreaming}
       isCompressing={isCompressing}

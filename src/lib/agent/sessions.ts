@@ -19,6 +19,8 @@ export interface TurnSession {
   abortController: AbortController
   startedAt: number
   approvalIds: Set<string>
+  /** Mid-turn user notes queued by the steer endpoint; the engine drains them at its next hop. */
+  steerNotes: string[]
   /** Optional worker summary for the future subagent team panel. */
   workers: number
 }
@@ -98,6 +100,7 @@ export class TurnSessionRegistry {
       abortController: new AbortController(),
       startedAt: this.now(),
       approvalIds: new Set(),
+      steerNotes: [],
       workers: input.workers ?? 0,
     }
     this.sessions.set(key, session)
@@ -224,6 +227,27 @@ export class TurnSessionRegistry {
       session.abortController.abort()
     }
     return session
+  }
+
+  /**
+   * Queue a mid-turn note for the running turn of this chat (or turn id).
+   * Returns false when nothing is live — the caller should then send a normal message instead.
+   */
+  steer(target: { chatId?: string | null; turnId?: string | null }, text: string): boolean {
+    const note = text.trim()
+    if (!note) return false
+    const session =
+      (target.turnId ? this.findByTurn(target.turnId) : undefined) ??
+      (target.chatId ? this.findByChat(target.chatId) : undefined)
+    if (!session || ['done', 'error', 'aborted'].includes(session.status)) return false
+    session.steerNotes.push(note)
+    return true
+  }
+
+  /** Take every steer note queued since the last call (the engine calls this at each hop boundary). */
+  drainSteer(session: TurnSession): string[] {
+    if (!session.steerNotes.length) return []
+    return session.steerNotes.splice(0, session.steerNotes.length)
   }
 
   /** Every still-live session (queued/running/waiting_approval). */

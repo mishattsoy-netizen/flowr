@@ -61,6 +61,22 @@ export function createStopHandler(deps: StopRouteDeps = {}) {
   }
 }
 
+/** POST /api/ai/chat/steer — { chatId?, turnId?, text } queues a mid-turn note for the running reply. */
+export function createSteerHandler(deps: StopRouteDeps = {}) {
+  return async function POST(req: Request): Promise<Response> {
+    const body = await readJson(req)
+    if (!body) return json({ error: 'Request body must be a JSON object.' }, 400)
+    const chatId = typeof body.chatId === 'string' && body.chatId.trim() ? body.chatId.trim() : null
+    const turnId = typeof body.turnId === 'string' && body.turnId.trim() ? body.turnId.trim() : null
+    const text = typeof body.text === 'string' ? body.text.trim() : ''
+    if (!chatId && !turnId) return json({ error: 'Pass chatId or turnId.' }, 400)
+    if (!text) return json({ error: 'Pass text.' }, 400)
+    const sessions = deps.sessions ?? getTurnSessionRegistry()
+    const steered = sessions.steer({ chatId, turnId }, text)
+    return json({ ok: true, steered })
+  }
+}
+
 export interface ActiveTurnRouteDeps {
   getVault?: () => Promise<VaultService | null>
   sessions?: TurnSessionRegistry
