@@ -4,7 +4,7 @@ import { useStore } from '@/data/store';
 import { requestDelete } from '@/data/deleteActions';
 import type { SidebarSectionId } from '@/data/store';
 import { isDesktop } from '@/lib/env';
-import { Star, Link2, FolderInput, Trash2, Minus, Edit2, Copy, Palette, ChevronRight, ChevronDown, ArrowUp, ArrowDown, EyeOff, Eye, LayoutPanelLeft, Grid, Type, Calendar, Layers, Settings, Plus, Check, ExternalLink, PanelLeftClose, PanelLeftOpen, Pin, FolderOpen, File, MoreVertical, Columns2, BookOpen, Pencil, Download, FileCode, FileText, FileJson, Globe } from 'lucide-react';
+import { Star, Link2, FolderInput, Trash2, Minus, Edit2, Copy, Palette, ChevronRight, ChevronDown, ArrowUp, ArrowDown, EyeOff, Eye, LayoutPanelLeft, Grid, Type, Calendar, Layers, Settings, Plus, Check, ExternalLink, PanelLeftClose, PanelLeftOpen, Pin, FolderOpen, File, MoreVertical, Columns2, BookOpen, Pencil, Download, FileCode, FileText, FileJson, Globe, Share2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { createPortal } from 'react-dom';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -658,17 +658,27 @@ export function ContextMenu() {
       },
     ] as MenuItem[]).filter(item => !item.hidden);
 
-    // Interactive pages: shareable standalone HTML copy (opens in any browser, keeps its
-    // own local state). Available from the tab menu AND the sidebar row menu.
+    // Interactive pages: publish a public link (Cloudflare Pages) or download a standalone
+    // HTML copy. Available from the tab menu AND the sidebar row menu.
     if (entity!.type === 'page') {
-      items.push({
-        icon: <Download strokeWidth={2} className="w-4 h-4" />,
-        label: 'Export HTML',
-        onClick: () => {
-          closeContextMenu();
-          void exportPageAsHtml(entity!.id, entity!.title).catch(() => {});
+      items.push(
+        {
+          icon: <Share2 strokeWidth={2} className="w-4 h-4" />,
+          label: 'Share link…',
+          onClick: () => {
+            openModal({ kind: 'pageShare', entityId: entity!.id, entityTitle: entity!.title });
+            closeContextMenu();
+          },
         },
-      });
+        {
+          icon: <Download strokeWidth={2} className="w-4 h-4" />,
+          label: 'Export HTML',
+          onClick: () => {
+            closeContextMenu();
+            void exportPageAsHtml(entity!.id, entity!.title).catch(() => {});
+          },
+        },
+      );
     }
 
     // Note opened from a tab (incl. split layout): the note's own actions live here —

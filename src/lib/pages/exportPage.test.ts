@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { buildStandalonePage, standalonePageFileName, FLOWR_SHARE_URL } from './exportPage';
+import {
+  buildStandalonePage,
+  standalonePageFileName,
+  standalonePageSlug,
+  stripSharedPage,
+  flowrImportLink,
+  FLOWR_SHARE_URL,
+  FLOWR_DOWNLOAD_URL,
+} from './exportPage';
 import { PAGE_PRESETS } from './presets';
 
 const SAMPLE = `<!DOCTYPE html>
@@ -114,5 +122,50 @@ describe('standalonePageFileName', () => {
   it('slugifies the title for a safe download name', () => {
     expect(standalonePageFileName('Moje stránka — plán!')).toBe('moje-stranka-plan.html');
     expect(standalonePageFileName('')).toBe('interactive-page.html');
+  });
+});
+
+describe('share link variant (shared web page)', () => {
+  const shareUrl = 'https://flowr-share.pages.dev/study-page-75d7a61c/';
+  const html = build({
+    shareUrl,
+    newFlowrId: 'p_c0ffee00',
+    code: PAGE_PRESETS[0].code,
+    title: PAGE_PRESETS[0].title,
+  });
+
+  it('adds noindex and the Open in Flowr / Download Flowr footer buttons', () => {
+    expect(html).toContain('<meta name="robots" content="noindex">');
+    expect(html).toContain('class="flowr-share-btn"');
+    expect(html).toContain('Open in Flowr');
+    expect(html).toContain('Download Flowr');
+    expect(html).toContain(`href="${flowrImportLink(shareUrl)}"`);
+    expect(html).toContain(`href="${FLOWR_DOWNLOAD_URL}"`);
+    expect(flowrImportLink(shareUrl)).toBe('flowr://import?url=' + encodeURIComponent(shareUrl));
+    // File copies (no shareUrl) keep the simple "Made with Flowr" line only.
+    expect(build()).not.toContain('Open in Flowr');
+    expect(build()).not.toContain('noindex');
+  });
+
+  it('stripSharedPage removes everything the share step injected', () => {
+    const stripped = stripSharedPage(html);
+    expect(stripped).not.toContain('flowr-share-tokens');
+    expect(stripped).not.toContain('flowr-share-theme');
+    expect(stripped).not.toContain('flowr-share-bridge');
+    expect(stripped).not.toContain('flowr-share-footer');
+    expect(stripped).not.toContain('noindex');
+    expect(stripped).not.toContain('flowr-id');
+    expect(stripped).not.toContain('Open in Flowr');
+    // The page itself survives: its style, script and title metas are untouched.
+    expect(stripped).toContain('<meta name="flowr-style" content="flowr">');
+    expect(stripped).toContain('<title>');
+    expect(stripped).toContain('var store = window.page && window.page.storage ? window.page.storage : null;');
+    expect(stripped.length).toBeLessThan(html.length - 1000);
+  });
+
+  it('standalonePageSlug is stable per page and uses a short id suffix', () => {
+    expect(standalonePageSlug('Study Page', 'p_75d7a61c')).toBe('study-page-75d7a61c');
+    expect(standalonePageSlug('Moje stránka!', 'p_AB12cd34')).toBe('moje-stranka-ab12cd34');
+    expect(standalonePageSlug('', 'p_75d7a61c')).toBe('interactive-page-75d7a61c');
   });
 });

@@ -18,6 +18,49 @@ const { spawnSync } = require('child_process');
 // Must match PAGE_MARGIN_MM in src/components/modals/PdfExportModal.tsx.
 const PAGE_MARGIN_MM_EXPORT = 15;
 
+// ── flowr:// deep links ("Open in Flowr" on shared web pages) ────────────────
+// A published page's footer links to flowr://import?url=<page url>; the OS hands that
+// URL to this app (macOS open-url, Windows/Linux argv of a second instance or a fresh
+// launch). It is forwarded to the renderer, which imports the page into the vault.
+let pendingDeepLink = null;
+const FLOWR_PROTOCOL = 'flowr';
+function deepLinkFromArgv(argv) {
+  if (!Array.isArray(argv)) return null;
+  return argv.find((a) => typeof a === 'string' && a.toLowerCase().startsWith(FLOWR_PROTOCOL + '://')) || null;
+}
+function registerFlowrProtocol() {
+  try {
+    if (process.defaultApp && process.argv.length >= 2) {
+      app.setAsDefaultProtocolClient(FLOWR_PROTOCOL, process.execPath, [path.resolve(process.argv[1])]);
+    } else {
+      app.setAsDefaultProtocolClient(FLOWR_PROTOCOL);
+    }
+  } catch (err) {
+    debugLog('[DEEPLINK] protocol registration failed: ' + (err && err.message));
+  }
+}
+function deliverDeepLink(url) {
+  if (!url) return;
+  debugLog('[DEEPLINK] received ' + String(url).slice(0, 140));
+  try {
+    if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isLoading()) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+      mainWindow.webContents.send('flowr:deep-link', url);
+    } else {
+      pendingDeepLink = url;
+    }
+  } catch (err) {
+    debugLog('[DEEPLINK] deliver failed: ' + (err && err.message));
+  }
+}
+if (process.platform === 'darwin') {
+  app.on('open-url', (event, url) => {
+    try { event.preventDefault(); } catch (_) {}
+    deliverDeepLink(url);
+  });
+}
+
 // Windows toast notifications / taskbar identity: must match electron-builder appId so packaged
 // builds attribute notifications to "Flowr" instead of the generic Electron host.
 if (process.platform === 'win32') {
@@ -164,7 +207,9 @@ const gotTheLock = app.requestSingleInstanceLock();
 if (!gotTheLock) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
+  app.on('second-instance', (_event, argv) => {
+    const url = deepLinkFromArgv(argv);
+    if (url) deliverDeepLink(url);
     if (mainWindow) {
       if (mainWindow.isMinimized()) mainWindow.restore();
       mainWindow.focus();
@@ -560,6 +605,11 @@ async function createWindow() {
 
   mainWindow.webContents.on('did-finish-load', () => {
     debugLog(`[WEB-CONTENTS] did-finish-load`);
+    if (pendingDeepLink) {
+      const url = pendingDeepLink;
+      pendingDeepLink = null;
+      try { mainWindow.webContents.send('flowr:deep-link', url); } catch (_) {}
+    }
     // Interface zoom is owned by the renderer (Settings → Appearance → Interface scale, saved in
     // flowr.yaml, applied through `window:set-zoom`). Do NOT reset the zoom factor here — that
     // used to pin the app at 100% after every reload.
@@ -760,6 +810,9 @@ app.whenReady().then(() => {
   if (!gotTheLock) return;
 
   debugLog('app.whenReady');
+  registerFlowrProtocol();
+  const initialLink = deepLinkFromArgv(process.argv);
+  if (initialLink) pendingDeepLink = initialLink;
 
   // Minimal app menu without Electron's built-in zoom roles: those pinned zoomOut/zoomIn to
   // Ctrl+-/Ctrl+Plus on the default menu and fought the renderer's interface-zoom setting

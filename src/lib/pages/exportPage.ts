@@ -3,6 +3,14 @@ import { widgetDocumentCss } from '@/lib/widgets/style';
 /** Where the shared-copy footer link points. */
 export const FLOWR_SHARE_URL = 'https://github.com/mishattsoy-netizen/flowr';
 
+/** "Download Flowr" target for published web pages. */
+export const FLOWR_DOWNLOAD_URL = 'https://github.com/mishattsoy-netizen/flowr/releases/latest';
+
+/** `flowr://` deep link that makes the installed Flowr app import a shared page. */
+export function flowrImportLink(shareUrl: string): string {
+  return `flowr://import?url=${encodeURIComponent(shareUrl)}`;
+}
+
 export interface StandalonePageOptions {
   /** The page's raw `.page.html` source. */
   code: string;
@@ -16,6 +24,12 @@ export interface StandalonePageOptions {
   newFlowrId?: string;
   /** Append the small "Made with Flowr" footer line (default true). */
   footer?: boolean;
+  /**
+   * Set when the file is going to be published at a URL (Cloudflare Pages): adds a
+   * `noindex` meta and turns the footer into "Made with Flowr · Open in Flowr · Download
+   * Flowr", where "Open in Flowr" deep-links back to this URL.
+   */
+  shareUrl?: string;
 }
 
 /** Fresh `p_<8 hex>` id matching the vault's page id format. */
@@ -115,15 +129,22 @@ const THEME_INIT = `(function(){
 })();`;
 
 const FOOTER_CSS = `
-.flowr-share-footer { display: flex; justify-content: center; align-items: center; gap: 5px; padding: 28px 16px 30px; font: 500 11.5px/1.4 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif; letter-spacing: -0.005em; color: rgba(0, 0, 0, 0.45); }
+.flowr-share-footer { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 16px; padding: 28px 16px 30px; font: 500 11.5px/1.4 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif; letter-spacing: -0.005em; color: rgba(0, 0, 0, 0.45); }
 :root[data-theme="dark"] .flowr-share-footer { color: rgba(233, 233, 226, 0.45); }
 .flowr-share-footer a { color: inherit; text-decoration: underline; text-decoration-color: currentColor; text-underline-offset: 2.5px; }
 .flowr-share-footer a:hover { color: rgba(0, 0, 0, 0.72); }
 :root[data-theme="dark"] .flowr-share-footer a:hover { color: rgba(233, 233, 226, 0.78); }
+.flowr-share-actions { display: inline-flex; align-items: center; gap: 8px; }
+.flowr-share-footer a.flowr-share-btn { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 6px; background: rgba(0, 0, 0, 0.06); color: rgba(0, 0, 0, 0.72); font-weight: 500; text-decoration: none; }
+.flowr-share-footer a.flowr-share-btn:hover { background: rgba(0, 0, 0, 0.1); color: rgba(0, 0, 0, 0.88); }
+:root[data-theme="dark"] .flowr-share-footer a.flowr-share-btn { background: rgba(233, 233, 226, 0.06); color: rgba(233, 233, 226, 0.78); }
+:root[data-theme="dark"] .flowr-share-footer a.flowr-share-btn:hover { background: rgba(233, 233, 226, 0.1); color: rgba(233, 233, 226, 0.92); }
 `;
 
-function footerHtml(): string {
-  return `<footer class="flowr-share-footer">Made with <a href="${FLOWR_SHARE_URL}" target="_blank" rel="noopener noreferrer">Flowr</a></footer>`;
+function footerHtml(shareUrl?: string): string {
+  const made = `Made with <a href="${FLOWR_SHARE_URL}" target="_blank" rel="noopener noreferrer">Flowr</a>`;
+  if (!shareUrl) return `<footer class="flowr-share-footer">${made}</footer>`;
+  return `<footer class="flowr-share-footer"><span>${made}</span><span class="flowr-share-actions"><a class="flowr-share-btn" href="${flowrImportLink(shareUrl)}">Open in Flowr</a><a class="flowr-share-btn" href="${FLOWR_DOWNLOAD_URL}" target="_blank" rel="noopener noreferrer">Download Flowr</a></span></footer>`;
 }
 
 /**
@@ -154,6 +175,7 @@ export function buildStandalonePage(opts: StandalonePageOptions): string {
   const tokensStyle = `<style id="flowr-share-tokens">\n${widgetDocumentCss({ tokensCss: opts.tokensCss || '', mode: 'page' })}\n</style>`;
   const headInject = [
     `<meta name="flowr-id" content="${copyId}">`,
+    ...(opts.shareUrl ? ['<meta name="robots" content="noindex">'] : []),
     tokensStyle,
     `<script id="flowr-share-theme">${THEME_INIT}</script>`,
     `<script id="flowr-share-bridge">${standaloneBridge(opts.storageKey)}</script>`,
@@ -167,12 +189,36 @@ export function buildStandalonePage(opts: StandalonePageOptions): string {
   }
 
   if (withFooter) {
-    const footer = footerHtml();
+    const footer = footerHtml(opts.shareUrl);
     if (/<\/body>/i.test(html)) html = html.replace(/<\/body>/i, (m) => `${footer}\n${m}`);
     else html += `\n${footer}`;
   }
 
   return html;
+}
+
+/**
+ * Inverse of buildStandalonePage for a page imported by the `flowr://` deep link:
+ * removes everything the share step injected (tokens, standalone bridge, theme script,
+ * footer, noindex, copy id) so the vault stores the original page and Flowr's own
+ * sandbox bridge/tokens take over.
+ */
+export function stripSharedPage(html: string): string {
+  return html
+    .replace(/<meta[^>]+name=["']robots["'][^>]*noindex[^>]*>\s*/gi, '')
+    .replace(/<meta[^>]+name=["']flowr-id["'][^>]*>\s*/gi, '')
+    .replace(/<style id="flowr-share-tokens">[\s\S]*?<\/style>\s*/i, '')
+    .replace(/<style id="flowr-share-footer-style">[\s\S]*?<\/style>\s*/i, '')
+    .replace(/<script id="flowr-share-theme">[\s\S]*?<\/script>\s*/i, '')
+    .replace(/<script id="flowr-share-bridge">[\s\S]*?<\/script>\s*/i, '')
+    .replace(/<footer class="flowr-share-footer">[\s\S]*?<\/footer>\s*/i, '');
+}
+
+/** Public path segment for a shared page: `<title-slug>-<page-id-short>` (stable across re-publishes). */
+export function standalonePageSlug(title: string, pageId: string): string {
+  const base = standalonePageFileName(title).replace(/\.html$/, '');
+  const short = (pageId || '').replace(/^p_/i, '').replace(/[^a-z0-9]/gi, '').toLowerCase().slice(0, 8);
+  return short ? `${base}-${short}` : base;
 }
 
 /** Download filename for a shared copy: `<page-title-slug>.html`. */

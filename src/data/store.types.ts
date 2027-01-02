@@ -329,6 +329,7 @@ export type ModalType =
   | { kind: 'mediaViewer'; url: string; mediaType: 'image' | 'audio' | 'video' | 'file' | 'pdf'; description?: string; messageId?: string; title?: string }
   | { kind: 'summaryPreview'; summary: string }
   | { kind: 'pdfExport'; entityId: string; entityTitle: string; blocks: EditorBlock[]; fontFamily?: 'sans' | 'serif' | 'mono' }
+  | { kind: 'pageShare'; entityId: string; entityTitle: string }
   | { kind: 'deleteAllDataConfirm' }
   | { kind: 'deleteVaultConfirm'; path: string; name: string }
   | { kind: 'deleteAccountConfirm' };

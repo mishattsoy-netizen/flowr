@@ -7,6 +7,7 @@ import { VAULTS_CHANGED_EVENT, switchVaultAndReload, vaultClient, type VaultList
 import { formatBytes } from "./catalog";
 import { Segmented, SettingsButton, SettingsNote, SettingsPage, SettingsRow, SettingsSection, TextInput } from "./kit";
 import { localClient, peekLocalConfigCache, type LocalConfigState } from "@/data/localClient";
+import { ShareLinksSection } from "./ShareLinksSection";
 
 /**
  * Settings → System: where files live, storage use, the search index and
@@ -669,6 +670,8 @@ export function SystemPage() {
           <SettingsNote>Snapshots are saved automatically under .flowr/backups before a file is deleted or settings change.</SettingsNote>
         ) : null}
       </SettingsSection>
+
+      <ShareLinksSection />
 
       <SettingsSection label="Maintenance" tone="danger">
         <SettingsRow

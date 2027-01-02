@@ -28,6 +28,12 @@ contextBridge.exposeInMainWorld('flowrDesktop', {
   // Embedded browser preferences (zoom/cookies/permissions) + clearing cookies/site data.
   browserSetSettings: (settings) => ipcRenderer.invoke('browser:set-settings', settings),
   browserClearData: () => ipcRenderer.invoke('browser:clear-data'),
+  // flowr:// deep links ("Open in Flowr" on shared pages): macOS open-url / argv hand-off.
+  onDeepLink: (callback) => {
+    const listener = (_, url) => callback(url);
+    ipcRenderer.on('flowr:deep-link', listener);
+    return () => ipcRenderer.removeListener('flowr:deep-link', listener);
+  },
 });
 
 contextBridge.exposeInMainWorld('flowrPdf', {

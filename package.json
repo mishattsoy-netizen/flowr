@@ -149,7 +149,15 @@
       "target": "AppImage",
       "artifactName": "Flowr.${ext}",
       "icon": "icons/icon.png"
-    }
+    },
+    "protocols": [
+      {
+        "name": "Flowr",
+        "schemes": [
+          "flowr"
+        ]
+      }
+    ]
   },
   "license": "MIT",
   "description": "Your second brain as a folder of files - notes, canvas, tasks and a visible memory graph, open to any AI agent",

@@ -16,8 +16,11 @@ import { RenameModal } from '../modals/RenameModal';
 import { MediaViewerModal } from '../modals/MediaViewerModal';
 import { SummaryPreviewModal } from '../modals/SummaryPreviewModal';
 import { PdfExportModal } from '../modals/PdfExportModal';
+import { PageShareModal } from '../modals/PageShareModal';
 import { SplitViewLayout } from './SplitViewLayout';
 import { useChatStore } from '@/data/chatStore';
+import { hydrateFromVault } from '@/data/vaultSync';
+import { parseDeepLink } from '@/lib/share/deepLink';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 
 
@@ -98,6 +101,41 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
     if (window.location.search.includes('guest=1')) {
       window.history.replaceState({}, '', window.location.pathname);
     }
+  }, []);
+
+  // flowr:// deep links ("Open in Flowr" on a shared web page): import the shared page
+  // into this vault as a new interactive page and open it in a tab.
+  useEffect(() => {
+    const api = (window as { flowrDesktop?: { onDeepLink?: (cb: (url: string) => void) => () => void } }).flowrDesktop;
+    if (!api?.onDeepLink) return;
+    const off = api.onDeepLink((raw) => {
+      const link = parseDeepLink(raw);
+      if (!link) return;
+      void (async () => {
+        try {
+          const res = await fetch('/api/share/import', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ url: link.url }),
+          });
+          const j = (await res.json()) as { id?: string; error?: string };
+          if (!res.ok || !j.id) throw new Error(j.error || 'Import failed');
+          await hydrateFromVault().catch(() => {});
+          const st = useStore.getState();
+          st.addTab(j.id);
+          st.setActiveEntityId(j.id, { keepTabs: true });
+        } catch (err) {
+          console.warn('[deep-link] import failed', err);
+        }
+      })();
+    });
+    return () => {
+      try {
+        off?.();
+      } catch {
+        /* ignore */
+      }
+    };
   }, []);
 
   // 1. Initial Hydration
@@ -674,6 +712,7 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
         <MoveToModal key={modal?.kind === 'moveTo' ? modalKey : 'move-none'} />
         <RenameModal key={modal?.kind === 'rename' ? modalKey : 'rename-none'} />
         {modal?.kind === 'pdfExport' && <PdfExportModal key={modalKey} />}
+        {modal?.kind === 'pageShare' && <PageShareModal key={modalKey} />}
         <MediaViewerModal key="media-viewer" />
         <VaultDialog key={modal?.kind === 'newVault' || modal?.kind === 'addVault' ? modalKey : 'vault-none'} />
         <SettingsModal key={modal?.kind === 'settings' ? `settings-${modal.tab ?? ''}` : 'settings-none'} />
