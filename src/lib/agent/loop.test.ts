@@ -132,7 +132,7 @@ describe('built-in loop — tool round-trips', () => {
     expect(second[3]).toEqual({ role: 'tool', tool_call_id: 'c1', name: 'read_content', content: 'CONTENT:notes/a.md' })
 
     expect(events.map((e) => e.type)).toEqual(['status', 'tool_call', 'status', 'tool_result', 'status', 'text', 'done'])
-    expect(events.find((e) => e.type === 'tool_call')).toEqual({ type: 'tool_call', id: 'c1', name: 'read_content', args: { path: 'notes/a.md' } })
+    expect(events.find((e) => e.type === 'tool_call')).toEqual({ type: 'tool_call', id: 'c1', name: 'read_content', args: { path: 'notes/a.md' }, hop: 1 })
     expect(events.find((e) => e.type === 'tool_result')).toMatchObject({ id: 'c1', name: 'read_content', ok: true })
     expect(events[events.length - 1]).toEqual({ type: 'done', text: 'Done', steps: 2 })
   })
@@ -1168,6 +1168,8 @@ describe('built-in loop — mid-turn steer', () => {
     expect(steerMsg.role).toBe('user')
     expect(steerMsg.content).toContain('also update the README')
     expect(events.some((e) => e.type === 'steer' && e.text === 'also update the README')).toBe(true)
+    expect(events.find((e) => e.type === 'tool_call')).toMatchObject({ name: 'read_content', hop: 1 })
+    expect(events.find((e) => e.type === 'tool_result')).toMatchObject({ name: 'read_content', hop: 1 })
     expect(events[events.length - 1]).toEqual({ type: 'done', text: 'Done', steps: 2 })
   })
 })

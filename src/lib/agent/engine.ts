@@ -67,8 +67,8 @@ export type AgentEvent =
   /** The user steered this running turn: a mid-turn note arrived and was added to the conversation. */
   | { type: 'steer'; text: string }
   | { type: 'thinking'; delta: string }
-  | { type: 'tool_call'; id: string; name: string; args: unknown }
-  | { type: 'tool_result'; id: string; name: string; ok: boolean; summary: string; detail?: string }
+  | { type: 'tool_call'; id: string; name: string; args: unknown; hop?: number }
+  | { type: 'tool_result'; id: string; name: string; ok: boolean; summary: string; detail?: string; hop?: number }
   | {
       type: 'plan'
       steps?: import('./plan').PlanStep[]

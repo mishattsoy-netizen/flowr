@@ -694,15 +694,20 @@ function MessageActions({
           </Tooltip>
           {fresh > 0 ? (
             <Tooltip
-              content={`Fresh tokens this reply used, summed over every model call (${cachedTokens > 0 ? `${formatTokens(cachedTokens)} cached prompt tokens excluded` : 'cached prompt tokens excluded'}). The context meter shows the current context size, not total usage.`}
+              content={
+                cachedTokens > 0
+                  ? `Fresh tokens this reply used (new prompt + completion), summed over every model call · ${formatTokens(cachedTokens)} cached prompt tokens served from the provider cache. The context meter shows the current context size, not total usage.`
+                  : `Fresh tokens this reply used (new prompt + completion), summed over every model call. No prompt tokens were cached. The context meter shows the current context size, not total usage.`
+              }
               delay={300}
             >
               <span
                 data-token-count={fresh}
+                data-cached-token-count={cachedTokens > 0 ? cachedTokens : undefined}
                 style={{ animation: 'flowr-token-in 220ms ease-out' }}
                 className="ml-1.5 cursor-default select-none whitespace-nowrap text-[12px] leading-none tabular-nums text-[var(--bone-35)]"
               >
-                {formatTokens(fresh)} tokens
+                {cachedTokens > 0 ? `${formatTokens(fresh)} fresh · ${formatTokens(cachedTokens)} cached` : `${formatTokens(fresh)} tokens`}
               </span>
             </Tooltip>
           ) : null}

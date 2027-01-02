@@ -1,7 +1,7 @@
 'use client'
 
 import { Tooltip } from '@/components/layout/Tooltip'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, Fragment, useRef, useState, type ReactNode } from 'react'
 import {
   Brain,
   CheckCircle2,
@@ -841,6 +841,14 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
         ) : (
           <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1">
             <span className={cn('text-[14px] font-medium', failed ? 'text-danger' : 'text-[var(--bone-90)]')}>{title}</span>
+            {tool.retry ? (
+              <span
+                title="The model retried this call after the previous attempt failed"
+                className="inline-flex h-[21px] shrink-0 items-center rounded-[6px] bg-[var(--bone-6)] px-1.5 text-[11.5px] font-medium leading-none text-[var(--bone-60)]"
+              >
+                retry
+              </span>
+            ) : null}
             {webProvider ? (
               <Tooltip content={`Web provider: ${webProvider.label}`} delay={400}>
                 <span className="inline-flex h-[21px] shrink-0 items-center rounded-[6px] bg-[var(--bone-6)] px-1.5 text-[11.5px] font-medium leading-none text-[var(--bone-70)]">
@@ -1159,9 +1167,27 @@ export function StepsBlock({
             {hasDetails ? (
               <>
                 {reasoning ? <ReasoningStep text={reasoning} first /> : null}
-                {tools.map((t, i) => (
-                  <ToolStep key={`${t.id}-${i}`} tool={t} first={!reasoning && i === 0} />
-                ))}
+                {(() => {
+                  // Hop grouping: consecutive tools from one model step share a subtle header;
+                  // parallel calls in the same hop sit under the same header. Legacy chats have no
+                  // hop numbers and render as a flat list exactly as before.
+                  let lastHop: number | null = null
+                  return tools.map((t, i) => {
+                    const hop = typeof t.hop === 'number' ? t.hop : null
+                    const showHop = hop !== null && hop !== lastHop
+                    if (hop !== null) lastHop = hop
+                    return (
+                      <Fragment key={`${t.id}-${i}`}>
+                        {showHop ? (
+                          <div className="flex items-center gap-2 border-t border-[var(--bone-6)] px-3.5 pb-0.5 pt-2 text-[11px] font-medium tracking-wide text-[var(--bone-40)]">
+                            Step {hop}
+                          </div>
+                        ) : null}
+                        <ToolStep tool={t} first={!reasoning && i === 0 && !showHop} />
+                      </Fragment>
+                    )
+                  })
+                })()}
               </>
             ) : (
               <div className="px-3 py-2 text-[13px] text-[var(--bone-60)]">Answered directly — no tool calls or thinking steps.</div>

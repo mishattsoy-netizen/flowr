@@ -655,7 +655,7 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
         }
         // Card payloads: capResult may have swapped the model's copy for a preview; the UI event needs the raw JSON.
         const detailSource = isCardPayloadTool(item.call.name) ? rawText : text
-        emit({ type: 'tool_result', id: item.call.id, name: item.call.name, ok, summary: summarizeForEvent(text), detail: detailForEvent(detailSource, item.call.name) })
+        emit({ type: 'tool_result', id: item.call.id, name: item.call.name, ok, summary: summarizeForEvent(text), detail: detailForEvent(detailSource, item.call.name), hop })
         messages.push({ role: 'tool', tool_call_id: item.call.id, name: item.call.name, content: text })
         // update_plan: keep the plan state for the next hop and let the UI render it live.
         if (ok && item.call.name === 'update_plan' && item.exec) {
@@ -684,7 +684,7 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
         const item = items[i]
         if (pendingCard) {
           // A card is waiting for the user — never execute or request more tools in this turn.
-          emit({ type: 'tool_call', id: item.call.id, name: item.call.name, args: eventArgs(item.call) })
+          emit({ type: 'tool_call', id: item.call.id, name: item.call.name, args: eventArgs(item.call), hop })
           const why =
             pendingCard === 'delete'
               ? 'the deletion confirmation card is waiting for the user to confirm or cancel'
@@ -694,13 +694,13 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
           continue
         }
         if (!item.exec) {
-          emit({ type: 'tool_call', id: item.call.id, name: item.call.name, args: eventArgs(item.call) })
+          emit({ type: 'tool_call', id: item.call.id, name: item.call.name, args: eventArgs(item.call), hop })
           await finalizeItem(i, item.preResult ?? '', { ok: item.preOk ?? false })
           i++
           continue
         }
         if (signal?.aborted) {
-          emit({ type: 'tool_call', id: item.call.id, name: item.call.name, args: eventArgs(item.call) })
+          emit({ type: 'tool_call', id: item.call.id, name: item.call.name, args: eventArgs(item.call), hop })
           await finalizeItem(i, `[Tool execution cancelled — ${item.call.name} was skipped.]`, { ok: false })
           i++
           continue
@@ -714,7 +714,7 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
             j++
           }
           for (const k of batch) {
-            emit({ type: 'tool_call', id: items[k].call.id, name: items[k].call.name, args: eventArgs(items[k].call) })
+            emit({ type: 'tool_call', id: items[k].call.id, name: items[k].call.name, args: eventArgs(items[k].call), hop })
           }
           // Parallel batches: keep the status short (tool names only, no query fragments) so it never overflows.
           const batchLabel =
@@ -735,7 +735,7 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
           continue
         }
         // write / non-parallel-safe tool — a barrier
-        emit({ type: 'tool_call', id: item.call.id, name: item.call.name, args: eventArgs(item.call) })
+        emit({ type: 'tool_call', id: item.call.id, name: item.call.name, args: eventArgs(item.call), hop })
         emit({ type: 'status', label: toolStatusLabel(item.call.name, eventArgs(item.call)) })
         const out = await runTool(item.exec.def, item.exec.args)
         await finalizeItem(i, out.text)

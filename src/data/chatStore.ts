@@ -44,6 +44,10 @@ export interface UiToolCall {
   detail?: string
   /** Vault-relative ref to the complete output (`.flowr/cache/tool-details/…`) when `detail` was clipped. */
   detailRef?: string
+  /** Model step (hop) that produced this call — parallel calls from one model step share it. */
+  hop?: number
+  /** True when this call repeats a tool+args that had already failed earlier in the same reply. */
+  retry?: boolean
 }
 
 export type ApprovalChoice = 'allow_once' | 'allow_always' | 'deny'
@@ -757,7 +761,7 @@ function toolFromLogLine(line: string, idx: number): UiToolCall {
   const trimmed = line.trim()
   if (trimmed.startsWith('{')) {
     try {
-      const j = JSON.parse(trimmed) as { name?: unknown; ok?: unknown; args?: unknown; detail?: unknown; ref?: unknown }
+      const j = JSON.parse(trimmed) as { name?: unknown; ok?: unknown; args?: unknown; detail?: unknown; ref?: unknown; hop?: unknown }
       if (typeof j.name === 'string') {
         const detail = typeof j.detail === 'string' ? j.detail : undefined
         const summary = detail ? (detail.replace(/\s+/g, ' ').trim().slice(0, 200) || undefined) : undefined
@@ -769,6 +773,7 @@ function toolFromLogLine(line: string, idx: number): UiToolCall {
           ...(summary ? { summary } : {}),
           ...(detail ? { detail } : {}),
           ...(typeof j.ref === 'string' && j.ref ? { detailRef: j.ref } : {}),
+          ...(typeof j.hop === 'number' ? { hop: j.hop } : {}),
         }
       }
     } catch {
@@ -787,11 +792,27 @@ function toolFromLogLine(line: string, idx: number): UiToolCall {
 }
 
 function variantTools(toolLog: string | undefined): UiToolCall[] {
-  return (toolLog ?? '')
-    .split('\n')
-    .map((l) => l.trim())
-    .filter(Boolean)
-    .map((l, i) => toolFromLogLine(l, i))
+  return markToolRetries(
+    (toolLog ?? '')
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .map((l, i) => toolFromLogLine(l, i)),
+  )
+}
+
+/** Mark a step as a retry when it repeats a tool+args that had already failed earlier in the reply. */
+function markToolRetries(tools: UiToolCall[]): UiToolCall[] {
+  const failedKeys = new Set<string>()
+  return tools.map((t) => {
+    const key = `${t.name} ${typeof t.args === 'string' ? t.args : JSON.stringify(t.args ?? {})}`
+    if (t.state === 'error') {
+      failedKeys.add(key)
+      return t
+    }
+    if (failedKeys.has(key)) return { ...t, retry: true }
+    return t
+  })
 }
 
 /** Server reply variants (turn meta) → client-renderable variants. */
@@ -896,7 +917,7 @@ function turnToUi(turn: TranscriptTurn, idx: number): UiMessage {
     turnIndex: idx,
     ...(uiVariants ? { variants: uiVariants, activeVariant: activeIdx } : {}),
     content: baseRec ? baseRec.text : parsed.content,
-    tools: turn.tools.map(toolFromLogLine),
+    tools: markToolRetries(turn.tools.map(toolFromLogLine)),
     ...('quote' in parsed && parsed.quote ? { quote: parsed.quote } : {}),
     ...(meta?.reasoning ? { reasoning: meta.reasoning } : {}),
     ...(meta?.plan ? { plan: meta.plan } : {}),
@@ -1876,16 +1897,27 @@ export const useChatStore = create<ChatState>()((set, get) => {
               }))
               break
             case 'tool_call':
-              patchA((m) => ({
-                ...m,
-                narrationLive: false,
-                statusProgress: false,
-                progressPct: null,
-                tools: [
-                  ...m.tools,
-                  { id: String(frame.id), name: String(frame.name), args: frame.args, state: 'running' as const },
-                ],
-              }))
+              patchA((m) => {
+                const next: UiToolCall = {
+                  id: String(frame.id),
+                  name: String(frame.name),
+                  args: frame.args,
+                  state: 'running' as const,
+                  ...(typeof frame.hop === 'number' ? { hop: frame.hop } : {}),
+                }
+                // Retry badge: the model called the same tool with the same args again after it failed.
+                const argsKey = JSON.stringify(frame.args ?? {})
+                const retry = m.tools.some(
+                  (t) => t.state === 'error' && t.name === next.name && JSON.stringify(t.args ?? {}) === argsKey,
+                )
+                return {
+                  ...m,
+                  narrationLive: false,
+                  statusProgress: false,
+                  progressPct: null,
+                  tools: [...m.tools, ...(retry ? [{ ...next, retry: true }] : [next])],
+                }
+              })
               break
             case 'widget': {
               const w = frame.widget as UiWidget | undefined

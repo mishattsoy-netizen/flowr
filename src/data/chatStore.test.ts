@@ -139,6 +139,20 @@ describe('chat store helpers', () => {
     ])
   })
 
+  it('messagesFromTranscript restores hop numbers and marks a retried call', () => {
+    const log = [
+      `<!-- tool: ${JSON.stringify({ name: 'search_files', ok: false, args: { pattern: 'x', path: 'a.ts' }, hop: 1, detail: 'Not a folder: a.ts' })} -->`,
+      `<!-- tool: ${JSON.stringify({ name: 'search_files', ok: true, args: { pattern: 'x', path: 'a.ts' }, hop: 2, detail: 'a.ts:1: x' })} -->`,
+      `<!-- tool: ${JSON.stringify({ name: 'read_file', ok: true, args: { path: 'a.ts' }, hop: 2 })} -->`,
+    ].join('\n')
+    const body = [TURN('user', 'fix'), TURN('assistant', 'Done.', log)].join('\n\n')
+    const tools = messagesFromTranscript({ body })[1].tools
+    expect(tools.map((t) => t.hop)).toEqual([1, 2, 2])
+    expect(tools[0].retry).toBeUndefined()
+    expect(tools[1].retry).toBe(true)
+    expect(tools[2].retry).toBeUndefined()
+  })
+
   it('messagesFromTranscript flags hidden synthetic prompts (card confirmations) and keeps resolved cards', () => {
     const body = [
       TURN('user', 'delete that note'),

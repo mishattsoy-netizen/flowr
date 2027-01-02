@@ -1380,7 +1380,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                   sendStatus(hostToolStatusForCount(ev.name, count))
                 }
                 toolArgs.set(ev.id, ev.args)
-                send({ type: 'tool_call', id: ev.id, name: ev.name, args: ev.args })
+                send({ type: 'tool_call', id: ev.id, name: ev.name, args: ev.args, ...(typeof ev.hop === 'number' ? { hop: ev.hop } : {}) })
                 writeJournal({ type: 'tool_call', id: ev.id, name: ev.name, args: ev.args })
                 parserHopId = null
                 resetHopParser()
@@ -1448,9 +1448,17 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                     /* non-fatal — the clipped excerpt is still stored */
                   }
                 }
-                toolLines.push(formatToolLog(ev.name, toolArgs.get(ev.id), ev.ok, ev.detail, detailRef))
+                toolLines.push(formatToolLog(ev.name, toolArgs.get(ev.id), ev.ok, ev.detail, detailRef, typeof ev.hop === 'number' ? ev.hop : undefined))
                 toolResults.push({ id: ev.id, name: ev.name, ok: ev.ok, summary: ev.summary })
-                send({ type: 'tool_result', id: ev.id, name: ev.name, ok: ev.ok, summary: ev.summary, ...(ev.detail ? { detail: ev.detail } : {}) })
+                send({
+                  type: 'tool_result',
+                  id: ev.id,
+                  name: ev.name,
+                  ok: ev.ok,
+                  summary: ev.summary,
+                  ...(ev.detail ? { detail: ev.detail } : {}),
+                  ...(typeof ev.hop === 'number' ? { hop: ev.hop } : {}),
+                })
                 if (ev.ok && ev.name === 'set_chat_title' && chatId) {
                   try {
                     const renamed = await repo.getChat(chatId)

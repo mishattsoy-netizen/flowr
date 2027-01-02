@@ -226,9 +226,17 @@ export function formatTurnMeta(meta: TurnMeta): string {
  * complete output stored under `.flowr/cache/tool-details/<chatId>/` so a step can still open
  * its full output (GET /api/ai/chat/tool-detail?ref=…).
  */
-export function formatToolLog(name: string, args: unknown, ok: boolean, detail?: string, detailRef?: string): string {
+export function formatToolLog(
+  name: string,
+  args: unknown,
+  ok: boolean,
+  detail?: string,
+  detailRef?: string,
+  hop?: number,
+): string {
   const payload: Record<string, unknown> = { name, ok }
   if (args !== undefined && args !== null) payload.args = args
+  if (typeof hop === 'number') payload.hop = hop
   if (detail) {
     // Card payloads (questionnaires, delete confirmations, capability requests) must survive
     // intact so their cards can still be rendered after a reload — a clipped JSON cannot be parsed.

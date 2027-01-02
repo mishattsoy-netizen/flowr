@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { ChevronRight, FileDiff, FileText, Lightbulb, ListChecks, Loader2, Terminal, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { UiToolCall } from '@/data/chatStore'
@@ -81,12 +81,14 @@ function CodeRow({
   state,
   toolName,
   detailRef,
+  retry,
   first,
 }: {
   step: CodeStep
   state: 'running' | 'ok' | 'error'
   toolName: string
   detailRef?: string
+  retry?: boolean
   first: boolean
 }) {
   const [open, setOpen] = useState(false)
@@ -134,6 +136,14 @@ function CodeRow({
       >
         {step.subject}
       </span>
+      {retry ? (
+        <span
+          title="The model retried this call after the previous attempt failed"
+          className="inline-flex h-[18px] shrink-0 items-center rounded-[5px] bg-[var(--bone-6)] px-1.5 font-sans text-[11px] font-medium leading-none text-[var(--bone-60)]"
+        >
+          retry
+        </span>
+      ) : null}
       {!running && (toolName === 'write_file' || toolName === 'edit_file') && step.mono && step.subject ? (
         <button
           type="button"
@@ -255,7 +265,7 @@ export function CodeSteps({
     prevStreaming.current = !!streaming
   }, [streaming])
 
-  const rows: Array<{ key: string; step: CodeStep; state: 'running' | 'ok' | 'error'; toolName: string; detailRef?: string }> = []
+  const rows: Array<{ key: string; step: CodeStep; state: 'running' | 'ok' | 'error'; toolName: string; detailRef?: string; hop?: number; retry?: boolean }> = []
   if (reasoning) {
     rows.push({
       key: 'think',
@@ -265,7 +275,15 @@ export function CodeSteps({
     })
   }
   tools.forEach((t, i) => {
-    rows.push({ key: `${t.id}-${i}`, step: describeCodeStep(t), state: t.state, toolName: t.name, detailRef: t.detailRef })
+    rows.push({
+      key: `${t.id}-${i}`,
+      step: describeCodeStep(t),
+      state: t.state,
+      toolName: t.name,
+      detailRef: t.detailRef,
+      ...(typeof t.hop === 'number' ? { hop: t.hop } : {}),
+      ...(t.retry ? { retry: true } : {}),
+    })
   })
 
   if (!streaming && rows.length === 0 && !finalStatus && !plan) return null
@@ -321,9 +339,26 @@ export function CodeSteps({
           <div className="overflow-hidden">
             {rows.length > 0 ? (
               <div className="mt-1 overflow-hidden rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] font-mono">
-                {rows.map((r, i) => (
-                  <CodeRow key={r.key} step={r.step} state={r.state} toolName={r.toolName} detailRef={r.detailRef} first={i === 0} />
-                ))}
+                {(() => {
+                  // Hop grouping: consecutive tools from one model step share a subtle header;
+                  // legacy chats (no hop numbers) render the same flat list as before.
+                  let lastHop: number | null = null
+                  return rows.map((r, i) => {
+                    const hop = typeof r.hop === 'number' ? r.hop : null
+                    const showHop = hop !== null && hop !== lastHop
+                    if (hop !== null) lastHop = hop
+                    return (
+                      <Fragment key={r.key}>
+                        {showHop ? (
+                          <div className="border-t border-[var(--bone-6)] px-3 pb-0.5 pt-1.5 font-sans text-[11px] font-medium tracking-wide text-[var(--bone-40)]">
+                            Step {hop}
+                          </div>
+                        ) : null}
+                        <CodeRow step={r.step} state={r.state} toolName={r.toolName} detailRef={r.detailRef} retry={r.retry} first={i === 0 && !showHop} />
+                      </Fragment>
+                    )
+                  })
+                })()}
               </div>
             ) : !streaming ? (
               <div className="mt-1 rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] px-3 py-2 text-[13px] text-[var(--bone-60)]">
