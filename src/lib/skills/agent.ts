@@ -13,7 +13,7 @@ import type { SkillProposal } from '@/lib/memory/types';
 
 /** Agent-authored skill limits (5m.5). */
 export const SKILL_NAME_MAX_CHARS = 64;
-export const SKILL_DESCRIPTION_MAX_CHARS = 300;
+export const SKILL_DESCRIPTION_MAX_CHARS = 200;
 export const SKILL_WRITE_BODY_MAX_CHARS = 24_000;
 export const SKILL_EXTRA_FILE_MAX_CHARS = 40_000;
 export const SKILL_FOLDER_MAX_BYTES = 200 * 1024;

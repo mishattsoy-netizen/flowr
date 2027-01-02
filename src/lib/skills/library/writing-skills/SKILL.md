@@ -3,7 +3,7 @@ name: writing-skills
 description: Use when creating or updating a skill — a reusable procedure for future tasks
 bundle: coding
 source: bundled
-version: 2
+version: 3
 ---
 
 # Writing Skills
@@ -108,7 +108,7 @@ A valid body has:
 6. A `## Red flags` section.
 7. A numbered process with at least 3 steps.
 8. At least 1,000 characters of body text.
-9. A description starting with `Use when`, on a single line, at most 300 characters, with no colon (`:`).
+9. A description starting with `Use when`, on a single line, at most 200 characters, with no colon (`:`).
 
 Long reference material does not go in the body: put it in `references/*.md` files passed via `files[]` on `create_skill` or `update_skill` — each at most 40,000 characters, at most 20 files, and the whole skill folder at most 200 KB. Do not put frontmatter in a reference file; start it with a `# ` title. Link to it from SKILL.md by path (`references/bulletproofing.md`) and read it with `read_skill(name, file)`.
 
@@ -122,7 +122,7 @@ Long reference material does not go in the body: put it in `references/*.md` fil
    - Bundled or user-owned skills cannot be edited with these tools. Tell the user plainly and give them the complete SKILL.md text to save under `skills/<name>/SKILL.md` in the vault.
 3. Write the frontmatter:
    - `name`: lowercase letters, digits, and single hyphens; matches the folder; at most 64 characters.
-   - `description`: one line starting with "Use when", stating the trigger and symptoms a future agent will search for; at most 300 characters; no colon; no trailing period; never a summary of the workflow — an agent that reads a workflow summary follows it instead of reading the skill.
+   - `description`: one line starting with "Use when", stating the trigger and symptoms a future agent will search for; at most 200 characters; no colon; no trailing period; never a summary of the workflow — an agent that reads a workflow summary follows it instead of reading the skill.
    - Do not invent extra frontmatter fields. Flowr records `source: agent` itself.
 4. Write the body in this shape:
    - `# Title`, then one or two lines starting "Use this skill when ...".
@@ -172,7 +172,7 @@ Long reference material does not go in the body: put it in `references/*.md` fil
 ## Red flags
 
 - A description that summarizes the workflow instead of stating when to use it.
-- A description with a colon, quotes, or more than 300 characters; a skill name that is not kebab-case.
+- A description with a colon, quotes, or more than 200 characters; a skill name that is not kebab-case.
 - A skill with no baseline failure and no pressure scenario.
 - A skill that records what happened once rather than what to do next time.
 - Steps that say "be careful" or "consider" with nothing concrete to do.

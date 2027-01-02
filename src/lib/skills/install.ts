@@ -15,9 +15,11 @@ import { listSkills } from '@/lib/vault/skills';
  *
  * `.flowr/cache/skills-state.json` remembers the sha256 of every bundled SKILL.md the app
  * installed. When the library ships a newer version, seedBundledSkills refreshes a vault copy
- * only when it still matches that recorded hash (or, for vaults from before hash tracking,
- * when its frontmatter is still `source: bundled` with an older `version`); a file the user
- * edited is never touched.
+ * with the version bump rule: the bundled skill wins unless the vault copy is newer (its
+ * frontmatter `version` is higher than the library's). An untouched old copy (hash matches the
+ * last installed one, or its frontmatter still says `source: bundled`) is refreshed even when
+ * the library changed without bumping its version; a copy whose version is at least the
+ * library's is left alone.
  */
 
 export interface LibrarySkill {
@@ -262,15 +264,21 @@ export function seedBundledSkills(
       }
       continue;
     }
-    // Different from the library copy. Refresh only when it is provably an untouched old
-    // bundled version: its hash matches the last installed one, or (vaults from before hash
-    // tracking) its frontmatter still says source: bundled with an older version.
+    // Different from the library copy. Version bump rule: the bundled skill wins unless the vault
+    // copy is newer (higher frontmatter version — the user bumped it). An untouched copy is
+    // refreshed too, so a library change that did not bump the version still reaches the vault.
     const stored = hashes[s.name];
     const fm = parseFrontmatter(installedRaw);
-    const untouchedOld = stored
+    const libVersion = versionOf({ version: s.version });
+    // Only an explicit numeric frontmatter version counts — a file the user rewrote without
+    // frontmatter has no version and must not be treated as an older bundled copy.
+    const rawVaultVersion = Number(fm.version);
+    const vaultVersion = Number.isFinite(rawVaultVersion) && rawVaultVersion > 0 ? rawVaultVersion : null;
+    if (vaultVersion !== null && vaultVersion > libVersion) continue;
+    const untouched = stored
       ? stored === installedHash
-      : typeof fm.source === 'string' && fm.source === 'bundled' && versionOf(fm) < versionOf({ version: s.version });
-    if (untouchedOld) {
+      : typeof fm.source === 'string' && fm.source === 'bundled';
+    if ((vaultVersion !== null && vaultVersion < libVersion) || untouched) {
       refreshBundledFolder(root, s.dir, dest);
       hashes[s.name] = libHash;
       hashesChanged = true;

@@ -158,6 +158,23 @@ describe('bundled skills library', () => {
     expect(await fs.readFile(tddMd, 'utf8')).toContain('source: user')
   })
 
+  it('applies the version bump rule — bundled wins over an older copy, a newer vault copy is kept', async () => {
+    const tddMd = path.join(vaultDir, 'skills', 'tdd', 'SKILL.md')
+    const lib = await fs.readFile(tddMd, 'utf8')
+
+    // Older frontmatter version with a local tweak (hash differs) → the bundled copy replaces it
+    const stale = lib.replace(/^version:.*$/m, 'version: 1') + '\nlocal tweak\n'
+    await fs.writeFile(tddMd, stale, 'utf8')
+    seedBundledSkills(vaultDir)
+    expect(await fs.readFile(tddMd, 'utf8')).toBe(lib)
+
+    // A vault copy the user bumped past the library version is kept, untouched or not
+    const newer = lib.replace(/^version:.*$/m, 'version: 99') + '\nnewer local version\n'
+    await fs.writeFile(tddMd, newer, 'utf8')
+    seedBundledSkills(vaultDir)
+    expect(await fs.readFile(tddMd, 'utf8')).toBe(newer)
+  })
+
   it('installSkill / installBundle add missing library skills back; unknown names fail cleanly', async () => {
     await removeSkill(repo, 'tdd')
     const one = await installSkill(repo, 'tdd')

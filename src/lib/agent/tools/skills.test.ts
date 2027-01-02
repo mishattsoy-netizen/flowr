@@ -156,7 +156,7 @@ describe('create_skill / update_skill / delete_skill', () => {
     await bad({ name: 'Bad Name!', description: 'Use when x.', body: ok }, 'kebab-case')
     await bad({ name: 'x'.repeat(65), description: 'Use when x.', body: ok }, 'kebab-case')
     await bad({ name: 'fine-name', description: '', body: ok }, 'description is required')
-    await bad({ name: 'fine-name', description: 'x'.repeat(301), body: ok }, 'limit is 300')
+    await bad({ name: 'fine-name', description: 'x'.repeat(201), body: ok }, 'limit is 200')
     await bad({ name: 'fine-name', description: 'Handles everything neatly.', body: ok }, 'must start with')
     await bad({ name: 'fine-name', description: 'Use when x: quick.', body: ok }, 'colon')
     await bad({ name: 'fine-name', description: 'Use when x.', body: '' }, 'body is required')
@@ -281,7 +281,7 @@ describe('create_skill / update_skill / delete_skill', () => {
     expect(weak).toContain('does not follow the Flowr skill structure')
     expect(await fs.readFile(path.join(vaultDir, 'skills', 'agent-notes', 'SKILL.md'), 'utf8')).toContain('new step')
     expect(await call('update_skill', { name: 'ghost', body: 'x' })).toContain('Unknown skill')
-    expect(await call('update_skill', { name: 'agent-notes', description: 'x'.repeat(301) })).toContain('limit is 300')
+    expect(await call('update_skill', { name: 'agent-notes', description: 'x'.repeat(201) })).toContain('limit is 200')
   })
 
   it('delete_skill returns a delete confirmation payload for agent skills only', async () => {

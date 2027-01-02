@@ -132,6 +132,23 @@ describe('buildSystemPrompt — stable cache-first prefix', () => {
     expect(out).toContain('Do not commit, push, install packages')
   })
 
+  it('Code mode lists coding skills with descriptions and demotes the rest to names only', () => {
+    const out = buildSystemPrompt({
+      sessionMode: 'code',
+      platform: 'Linux',
+      skills: [
+        { name: 'tdd', description: 'Use when adding behaviour with tests.', bundle: 'coding' },
+        { name: 'weekly-review', description: 'Use when planning the week.', bundle: 'core' },
+        { name: 'my-custom', description: 'Use when deploying the app.', bundle: null },
+      ],
+      toolNames: ['read_skill'],
+    })
+    expect(out).toContain('- tdd — Use when adding behaviour with tests.')
+    expect(out).not.toContain('- weekly-review — Use when planning the week.')
+    expect(out).toContain('Other skills available by name')
+    expect(out).toContain('weekly-review, my-custom')
+  })
+
   it('adds tool-gated rules only when the matching tool is registered (pre-existing fallback kept)', () => {
     const bare = buildSystemPrompt({
       platform: 'Linux',

@@ -17,11 +17,13 @@ import type { AgentSessionMode } from './modes'
 /** AGENTS.md is injected up to this many characters (Hermes uses the same idea). */
 export const AGENTS_MD_MAX_CHARS = 20_000
 export const PERSONALIZATION_MAX_CHARS = 4_000
-export const SKILL_DESCRIPTION_MAX_CHARS = 300
+export const SKILL_DESCRIPTION_MAX_CHARS = 200
 
 export interface SkillsIndexEntry {
   name: string
   description: string
+  /** Library bundle of the skill (coding / core / design / null). Code mode shows coding skills first. */
+  bundle?: string | null
 }
 
 export interface DesignSystemsIndexEntry {
@@ -156,7 +158,7 @@ function gatedRules(tools: Set<string>): string[] {
   }
   if (tools.has('create_skill')) {
     rules.push(
-      '- Skills authoring: when a multi-step workflow was worked out and is likely to repeat, or the user says "remember how to do this", save it with create_skill — ALWAYS call read_skill("writing-skills") first and follow its template: a "# " title, "## When to Use", a "## Rules" or "## The Iron Law" section, a numbered process with 3+ steps and concrete commands, a "## Common rationalizations" table (Excuse | Reality), a "## Red flags" section, real depth (at least 1,000 characters), kebab-case name, description starting with "Use when …" (300 characters max). create_skill and update_skill reject a body that misses any of these — read the error, fix every item and resend the full body; never strip a skill down to a one-paragraph stub. Procedures belong in skills; facts and preferences belong in memories. Never create a skill for a one-off task. update_skill changes only skills Flowr created (source: agent) — for any other skill tell the user to edit it in Plugins → Skills. delete_skill only prepares a confirmation card for agent-created skills; never delete skill files with run_command.',
+      '- Skills authoring: when a multi-step workflow was worked out and is likely to repeat, or the user says "remember how to do this", save it with create_skill — ALWAYS call read_skill("writing-skills") first and follow its template: a "# " title, "## When to Use", a "## Rules" or "## The Iron Law" section, a numbered process with 3+ steps and concrete commands, a "## Common rationalizations" table (Excuse | Reality), a "## Red flags" section, real depth (at least 1,000 characters), kebab-case name, description starting with "Use when …" (200 characters max). create_skill and update_skill reject a body that misses any of these — read the error, fix every item and resend the full body; never strip a skill down to a one-paragraph stub. Procedures belong in skills; facts and preferences belong in memories. Never create a skill for a one-off task. update_skill changes only skills Flowr created (source: agent) — for any other skill tell the user to edit it in Plugins → Skills. delete_skill only prepares a confirmation card for agent-created skills; never delete skill files with run_command.',
     )
   }
   if (tools.has('read_file') && tools.has('write_file')) {
@@ -318,12 +320,20 @@ function buildCodeSystemPrompt(parts: SystemPromptParts): string {
     sections.push(lines.join('\n\n'))
   }
 
-  const skillLines = (parts.skills ?? [])
-    .filter((s) => s && s.name?.trim() && s.description?.trim())
-    .map((s) => {
-      const desc = s.description.trim()
-      return `- ${s.name.trim()} — ${desc.length > SKILL_DESCRIPTION_MAX_CHARS ? `${desc.slice(0, SKILL_DESCRIPTION_MAX_CHARS)}…` : desc}`
-    })
+  // Code mode: coding-bundle skills stay first-class; every other skill is demoted to a name-only
+  // list so the Code prompt stays focused without losing access to it (read_skill by name).
+  const skillEntries = (parts.skills ?? []).filter((s) => s && s.name?.trim() && s.description?.trim())
+  const codingSkills = skillEntries.filter((s) => (s.bundle ?? '').trim().toLowerCase() === 'coding')
+  const otherSkills = skillEntries.filter((s) => (s.bundle ?? '').trim().toLowerCase() !== 'coding')
+  const skillLines = codingSkills.map((s) => {
+    const desc = s.description.trim()
+    return `- ${s.name.trim()} — ${desc.length > SKILL_DESCRIPTION_MAX_CHARS ? `${desc.slice(0, SKILL_DESCRIPTION_MAX_CHARS)}…` : desc}`
+  })
+  if (otherSkills.length) {
+    skillLines.push(
+      `- Other skills available by name (call read_skill(name) first if the task matches one): ${otherSkills.map((s) => s.name.trim()).join(', ')}`,
+    )
+  }
   if (skillLines.length && ruleTools.has('read_skill')) {
     sections.push(`## Skills\n${SKILLS_HEADER_WITH_TOOL}\n${skillLines.join('\n')}`)
   }

@@ -134,7 +134,7 @@ export function createSkillTools(repo: VaultRepo): ToolDef[] {
         type: 'object',
         properties: {
           name: { type: 'string', description: 'Lowercase kebab-case slug, e.g. "weekly-portfolio-review" (a–z, 0–9, single dashes, max 64).' },
-          description: { type: 'string', description: 'One sentence starting with "Use when …" saying when a task matches this skill (300 characters max, no colon).' },
+          description: { type: 'string', description: 'One sentence starting with "Use when …" saying when a task matches this skill (200 characters max, no colon).' },
           body: { type: 'string', description: 'The skill instructions in Markdown: title, When to Use, numbered process, Rules, Common rationalizations table, Red flags.' },
           files: {
             type: 'array',
@@ -173,7 +173,7 @@ export function createSkillTools(repo: VaultRepo): ToolDef[] {
         type: 'object',
         properties: {
           name: { type: 'string', description: 'Skill name from the Skills list (must be one Flowr created).' },
-          description: { type: 'string', description: 'New one-sentence "Use when …" description (300 characters max, no colon).' },
+          description: { type: 'string', description: 'New one-sentence "Use when …" description (200 characters max, no colon).' },
           body: { type: 'string', description: 'New full instructions in Markdown (replaces the current body).' },
           files: {
             type: 'array',
