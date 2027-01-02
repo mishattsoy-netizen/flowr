@@ -356,17 +356,47 @@ function MathView(props: NodeViewProps) {
 export const InlineMathView = MathView;
 export const BlockMathView = MathView;
 
+/**
+ * Resolve an external URL from a pill's ref. Link pills carry a full URL, but notes
+ * (and older markdown) also contain bare hosts — `[pill:Site](flowr.dev)` or
+ * `www.example.com` — which the codec records as an entity ref; those must still open
+ * in the browser instead of silently doing nothing on click.
+ */
+function externalHrefFor(ref: string): string {
+  if (/^https?:\/\//i.test(ref)) return ref;
+  if (!/\s/.test(ref) && /^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/.*)?$/i.test(ref)) {
+    return `https://${ref}`;
+  }
+  return '';
+}
+
+/**
+ * Open a URL in the system browser. Uses a real `target="_blank"` anchor click (the
+ * same path chat links already use) rather than window.open with noopener features, so
+ * Electron's setWindowOpenHandler → shell.openExternal picks it up reliably.
+ */
+function openExternalLink(href: string) {
+  const a = document.createElement('a');
+  a.href = href;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
 export function FlowrRefView(props: NodeViewProps) {
-  const kind = attrStr(props.node.attrs.kind) || 'mention';
   const ref = attrStr(props.node.attrs.ref);
   const label = attrStr(props.node.attrs.label) || ref;
-  const Icon = kind === 'link' ? ExternalLink : FileText;
+  const href = externalHrefFor(ref);
+  const Icon = href ? ExternalLink : FileText;
 
   const open = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (kind === 'link' && /^https?:\/\//i.test(ref)) {
-      window.open(ref, '_blank', 'noopener,noreferrer');
+    if (href) {
+      openExternalLink(href);
       return;
     }
     const state = useStore.getState();

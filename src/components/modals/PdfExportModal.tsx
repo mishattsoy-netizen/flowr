@@ -79,8 +79,11 @@ function buildContentCss(scope: string, isDark: boolean, fonts: ExportFonts): st
   // page in both themes.
   const chromeBorder = readExportToken(`--export-chrome-border-${mode}`);
   const chromeBg = readExportToken(`--export-chrome-bg-${mode}`);
-  const pillBg = chromeBg;
-  const pillBorder = chromeBorder;
+  // Reference pills mirror the note editor's inline pills (FlowrRefView in NodeViews.tsx):
+  // 0.9em medium text in a 6% ink chip, 6px radius, no stroke, 12px kind icon at 60% ink.
+  const pillBg = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
+  const pillText = isDark ? 'rgba(245,245,245,0.92)' : 'rgba(17,17,17,0.92)';
+  const pillIcon = isDark ? 'rgba(245,245,245,0.6)' : 'rgba(0,0,0,0.6)';
   const tableBorder = chromeBorder;
   const tableHeaderBg = chromeBg;
   const listMarker = readExportToken(`--export-list-marker-${mode}`);
@@ -105,16 +108,27 @@ function buildContentCss(scope: string, isDark: boolean, fonts: ExportFonts): st
     ${scope} a.entity-pill, ${scope} a.inline-link-btn {
       display: inline-flex !important;
       align-items: center !important;
-      gap: 6px;
-      padding: 2px 8px !important;
-      margin: 0 2px !important;
+      gap: 4px;
+      padding: 1px 6px !important;
+      margin: 0 !important;
       background-color: ${pillBg} !important;
-      border: 1px solid ${pillBorder} !important;
-      border-radius: 9999px !important;
-      font-weight: 700 !important;
+      border: 0 !important;
+      border-radius: 6px !important;
+      font-weight: 500 !important;
+      font-size: 0.9em !important;
+      line-height: 1.45 !important;
+      vertical-align: baseline;
       text-decoration: none !important;
-      color: ${linkColor} !important;
+      color: ${pillText} !important;
+      white-space: nowrap;
     }
+    ${scope} a.entity-pill > span:last-child, ${scope} a.inline-link-btn > span:last-child { max-width: none; overflow: visible; text-overflow: clip; }
+    ${scope} a.entity-pill svg, ${scope} a.inline-link-btn svg { width: 12px; height: 12px; flex: 0 0 auto; color: ${pillIcon}; }
+    /* Math (KaTeX markup from blocksToExportHtml, katex.min.css is loaded app-wide). */
+    ${scope} .katex { color: ${linkColor}; letter-spacing: 0 !important; }
+    ${scope} .katex-display { margin: 10px 0 12px; }
+    ${scope} .katex-display > .katex { font-size: 1.28em; }
+    ${scope} .pdf-export-math-fallback { font-family: ${monoFont}; font-size: 0.92em; }
     ${scope} strong, ${scope} b { font-weight: 650; }
     ${scope} em, ${scope} i { font-style: italic; }
     ${scope} u { text-decoration: underline; text-underline-offset: 2.5px; }
@@ -685,6 +699,9 @@ export function PdfExportModal() {
         defaultFileName: `${entityTitle || 'export'}.pdf`,
         pageWidthMicrons: pageWidthMm * 1000,
         pageHeightMicrons: pageHeightMm * 1000,
+        // Electron paints the @page margin area with the window background color, so
+        // main.js needs the export's own page background to make paddings match the sheet.
+        pageBackground: readExportToken(`--export-page-bg-${theme}`),
       });
       if (result && !result.canceled && !result.filePath) {
         setPaginationError('PDF export failed - no file was saved.');

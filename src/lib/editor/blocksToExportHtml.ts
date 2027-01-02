@@ -1,5 +1,6 @@
 import { EditorBlock } from '@/data/store.types';
 import { resolveMediaSrc } from '@/lib/note-editor/mediaSrc';
+import katex from 'katex';
 
 // Renders the block tree to plain, semantic, read-only HTML for PDF export.
 // Deliberately does not reuse BlockRenderer: that component renders interactive editor
@@ -183,6 +184,41 @@ function renderBlocks(blocks: EditorBlock[]): string {
   return blocks.map((b, i) => renderBlock(b, blocks, i)).join('');
 }
 
+// Math arrives from legacy.ts as a placeholder span carrying the raw TeX in
+// data-latex (see mathSpan there). The PDF is the one export that typesets it, so
+// swap each placeholder for real KaTeX markup here - the same renderer the note
+// editor uses (katex.renderToString, output 'html' so no hidden MathML twin ends
+// up in the PDF).
+const MATH_SPAN_RE =
+  /<span class="flowr-export-math" data-math="(inline|block)" data-latex="([^"]*)">[\s\S]*?<\/span>/g;
+
+function unescapeAttr(s: string): string {
+  return s
+    .replace(/&#39;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&gt;/g, '>')
+    .replace(/&lt;/g, '<')
+    .replace(/&amp;/g, '&');
+}
+
+function renderMathSpans(html: string): string {
+  if (!html.includes('flowr-export-math')) return html;
+  return html.replace(MATH_SPAN_RE, (_match, mode: string, escapedLatex: string) => {
+    const latex = unescapeAttr(escapedLatex);
+    const display = mode === 'block';
+    try {
+      return katex.renderToString(latex || (display ? '\\;' : '\\text{}'), {
+        displayMode: display,
+        throwOnError: false,
+        strict: 'ignore',
+        output: 'html',
+      });
+    } catch {
+      return `<span class="pdf-export-math-fallback">${escapeHtml(display ? `$$${latex}$$` : `$${latex}$`)}</span>`;
+    }
+  });
+}
+
 export function blocksToExportHtml(blocks: EditorBlock[]): string {
-  return renderBlocks(blocks);
+  return renderMathSpans(renderBlocks(blocks));
 }

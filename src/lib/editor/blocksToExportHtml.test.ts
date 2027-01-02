@@ -159,3 +159,22 @@ describe('blocksToExportHtml — code, lists, checklists and other elements', ()
     expect(renderMd(md)).toContain('style="align-items:center"');
   });
 });
+
+describe('blocksToExportHtml — math & pills', () => {
+  it('typesets inline and block math with KaTeX instead of raw TeX', () => {
+    const md = ['Začnu: $5 \\cdot 4 \\cdot 3 = 60$ tady.', '', '$$x^2 + y^2 = z^2$$'].join('\n');
+    const html = renderMd(md);
+    expect(html).toContain('class="katex"');
+    expect(html).toContain('katex-display');
+    expect(html).not.toContain('flowr-export-math');
+    expect(html).not.toContain('$5');
+    expect(html).not.toContain('\\cdot');
+  });
+
+  it('renders pills as chips carrying the editor kind icon', () => {
+    const html = renderMd('See [pill:Flowr](https://flowr.dev) and [pill:Doc](doc-1)');
+    expect(html).toContain('class="inline-link-btn"');
+    expect(html).toContain('flowr-pill-icon');
+    expect(html).toContain('<span>Flowr</span>');
+  });
+});

@@ -928,7 +928,7 @@ app.whenReady().then(() => {
   // with no indication of why. Verified empirically: pageSize as a string ('A4') or an
   // inches object both work; a microns-scale object fails every time. `margins` is
   // separately documented as inches, matching this.
-  ipcMain.handle('pdf:export', async (_, { defaultFileName, pageWidthMicrons, pageHeightMicrons }) => {
+  ipcMain.handle('pdf:export', async (_, { defaultFileName, pageWidthMicrons, pageHeightMicrons, pageBackground }) => {
     const { filePath, canceled } = await dialog.showSaveDialog(mainWindow, {
       defaultPath: defaultFileName || 'export.pdf',
       filters: [{ name: 'PDF', extensions: ['pdf'] }],
@@ -938,11 +938,41 @@ app.whenReady().then(() => {
     const marginIn = (PAGE_MARGIN_MM_EXPORT / 25.4);
     const pageWidthIn = pageWidthMicrons / 1000 / 25.4;
     const pageHeightIn = pageHeightMicrons / 1000 / 25.4;
-    const pdfBuffer = await mainWindow.webContents.printToPDF({
-      pageSize: { width: pageWidthIn, height: pageHeightIn },
-      printBackground: true,
-      margins: { top: marginIn, bottom: marginIn, left: marginIn, right: marginIn },
-    });
+    // Chromium paints the @page margin area (the page "padding" around the content box)
+    // with the web contents' base background color - which Electron takes from the
+    // BrowserWindow backgroundColor (#F7F7F6 light / #1E1E1D dark), NOT from CSS. That
+    // made the exported pages' margins visibly darker than the white/dark content area.
+    // Temporarily switch the window background to the export's own page background so
+    // the paddings match the sheet, then restore it.
+    const exportBg = typeof pageBackground === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(pageBackground)
+      ? pageBackground
+      : null;
+    let prevBg = null;
+    if (exportBg) {
+      try {
+        prevBg = mainWindow.getBackgroundColor();
+        mainWindow.setBackgroundColor(exportBg);
+      } catch (err) {
+        debugLog(`pdf:export setBackgroundColor failed: ${err && err.message}`);
+        prevBg = null;
+      }
+    }
+    let pdfBuffer;
+    try {
+      pdfBuffer = await mainWindow.webContents.printToPDF({
+        pageSize: { width: pageWidthIn, height: pageHeightIn },
+        printBackground: true,
+        margins: { top: marginIn, bottom: marginIn, left: marginIn, right: marginIn },
+      });
+    } finally {
+      if (prevBg) {
+        try {
+          mainWindow.setBackgroundColor(prevBg);
+        } catch (err) {
+          debugLog(`pdf:export restore background failed: ${err && err.message}`);
+        }
+      }
+    }
     await fsp.writeFile(filePath, pdfBuffer);
     return { canceled: false, filePath };
   });

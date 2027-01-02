@@ -22,17 +22,35 @@ const block = (b: Omit<EditorBlock, 'id'>): EditorBlock => ({
   ...b,
 });
 
+// Kind icons for reference pills, mirroring the editor's FlowrRefView (lucide
+// ExternalLink for link pills, FileText for mentions/entity pills) so exported PDFs
+// keep the same chip look as the note editor.
+const PILL_ICON_BASE =
+  'class="flowr-pill-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+const PILL_ICON_LINK = `<svg ${PILL_ICON_BASE}><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>`;
+const PILL_ICON_ENTITY = `<svg ${PILL_ICON_BASE}><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>`;
+
 function anchorAttrs(node: NoteNode): string {
   const kind = attr(node.attrs?.kind) || 'mention';
   const ref = attr(node.attrs?.ref);
   const label = esc(attr(node.attrs?.label));
   if (kind === 'mention') {
-    return `<a href="#" data-mention-ref="${escAttr(ref)}" data-mention="1" class="entity-pill" contenteditable="false">${label}</a>`;
+    return `<a href="#" data-mention-ref="${escAttr(ref)}" data-mention="1" class="entity-pill" contenteditable="false">${PILL_ICON_ENTITY}${label}</a>`;
   }
   if (kind === 'link' && /^https?:\/\//i.test(ref)) {
-    return `<a href="${escAttr(ref)}" class="inline-link-btn" data-url="${escAttr(ref)}" data-label="${esc(attr(node.attrs?.label))}" contenteditable="false"><span>${label}</span></a>`;
+    return `<a href="${escAttr(ref)}" class="inline-link-btn" data-url="${escAttr(ref)}" data-label="${esc(attr(node.attrs?.label))}" contenteditable="false">${PILL_ICON_LINK}<span>${label}</span></a>`;
   }
-  return `<a href="${escAttr(ref)}" data-type="entity-link" data-id="${escAttr(ref)}" class="entity-pill">${label}</a>`;
+  return `<a href="${escAttr(ref)}" data-type="entity-link" data-id="${escAttr(ref)}" class="entity-pill">${PILL_ICON_ENTITY}${label}</a>`;
+}
+
+/**
+ * Math is emitted as a data-carrying placeholder holding the raw TeX; the PDF export
+ * pipeline (blocksToExportHtml) swaps it for real KaTeX markup, while other derived
+ * surfaces (HTML export, previews) keep readable TeX instead of broken KaTeX HTML.
+ */
+function mathSpan(latex: string, display: boolean): string {
+  const text = display ? `$$${latex}$$` : `$${latex}$`;
+  return `<span class="flowr-export-math" data-math="${display ? 'block' : 'inline'}" data-latex="${escAttr(latex)}">${esc(text)}</span>`;
 }
 
 function wrapMarks(content: string, marks: NoteNode['marks']): string {
@@ -68,7 +86,7 @@ export function inlineNodesToHtml(nodes: NoteNode[] = []): string {
     } else if (node.type === NOTE_NODE.flowrRef) {
       out += anchorAttrs(node);
     } else if (node.type === NOTE_NODE.inlineMath) {
-      out += esc(`$${attr(node.attrs?.latex)}$`);
+      out += mathSpan(attr(node.attrs?.latex), false);
     } else {
       out += inlineNodesToHtml(node.content);
     }
@@ -186,7 +204,7 @@ function blockNodeToLegacy(node: NoteNode): EditorBlock[] {
           block({
             type: 'text',
             style: 'body',
-            content: esc(`$$${attr(node.attrs?.latex)}$$`),
+            content: mathSpan(attr(node.attrs?.latex), true),
           }),
           node,
         ),
