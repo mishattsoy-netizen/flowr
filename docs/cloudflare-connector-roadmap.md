@@ -12,7 +12,7 @@ Why: Cloudflare is a bundle of free services behind one account. Flowr has one a
 1. **One feature at a time, when it is actually needed.** The connector is capability-based; adding a feature must not redesign the connector.
 2. **Opt-in token permissions.** Each feature lists the Cloudflare permission it needs in its popup row, and the connector asks for it only when the feature is enabled — never request all permissions up front.
 3. **Secrets only in `.flowr/.env`.** Non-secret settings (account id, project name, enabled capabilities) go on the connector record. Never return the token from the API (masked last4 only).
-4. **No new settings page.** Every Cloudflare capability lives in the Cloudflare connector popup (or in the surface it belongs to, e.g. Share link dialog, Memory → Routines).
+4. **No new settings page, and respect the split.** Cloudflare *account* features live in the Cloudflare connector popup (or in the surface they belong to, e.g. Share link dialog, Memory → Routines). Cloudflare *models* (Workers AI) live in Settings → Providers → Cloud models and reuse the connector's token instead of asking for it again.
 5. **Free tier only** unless the owner approves a paid feature. Verify limits against Cloudflare docs before naming numbers in UI copy.
 6. **Tests use a mock fetch** (`deps.apiBase` / stubbed `globalThis.fetch`, or `FLOWR_CLOUDFLARE_API_BASE` for a local mock server). A capability ships with route-level tests plus one live pass in the browser against the QA vault.
 
@@ -40,11 +40,13 @@ Validate real sharing with a real token: create a Cloudflare API token (**Accoun
 - **Effort:** medium-high (routing routines to Workers, script lifecycle UI, logs/status display).
 - **Open questions:** how routine results get back (Telegram message? poll from Flowr when online?).
 
-### 3. Workers AI — extra free provider
+### 3. Workers AI — a model provider, NOT a connector feature (owner decision)
 
-- **Problem it solves:** image generation and Whisper transcription when the local GPU is unavailable; occasional small LLM calls.
-- **Shape:** a provider entry in Flowr's model picker (image/transcribe only at first). Reuses the same connector token with *Account · Workers AI · Read*.
-- **Free limits:** 10,000 neurons/day — too small for a main chat model; label it clearly.
+- **Decision:** models belong in Settings → Providers, not in the connector. Workers AI is one more entry under **Cloud models** next to OpenRouter and Gemini (`ProvidersPage.tsx`); the connector stays about *account features* (share, Workers, storage, email).
+- **Credential reuse (don't ask twice):** Workers AI runs on the same Cloudflare account token. The provider card reuses the connector when it is connected ("Using your Cloudflare connection"); if Cloudflare is not connected yet, the card offers the same token + account fields (or a link to Plugins → Connectors) — same token in `.flowr/.env`, no second copy.
+- **Shape:** provider card "Workers AI" → models fetched from `GET /accounts/{id}/ai/models/search`, chat via the OpenAI-compatible endpoint `/accounts/{id}/ai/v1/chat/completions`; image generation / Whisper transcription later, same provider.
+- **Needs:** token permission *Account · Workers AI · Read* (plus *Edit* only if we ever write to AI resources).
+- **Free limits:** 10,000 neurons/day — too small for a main chat model; label it clearly in the card.
 - **Effort:** medium.
 - **Open questions:** worth it before a local-provider gap exists? (probably wait.)
 

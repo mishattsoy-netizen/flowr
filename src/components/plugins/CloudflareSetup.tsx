@@ -229,7 +229,7 @@ export function CloudflareSetup({ onChanged }: { onChanged?: () => void }) {
           </li>
           <li>
             Paste the token above, press Connect, then <span className="font-mono text-[11px]">Share link…</span> on any interactive page.
-            One connection also covers the Cloudflare features Flowr adds later (Workers, storage, Workers AI).
+            One connection also covers the Cloudflare features Flowr adds later (Workers, cloud routines, storage).
           </li>
         </ol>
       </div>
