@@ -22,6 +22,38 @@ describe('protocol — raw tool-markup guard', () => {
     expect(containsToolMarkup('[TOOL_CALLS] [{"name":"x"}]')).toBe(true)
   })
 
+  it('strips Anthropic (Claude) invoke markup, including nested blocks', () => {
+    const s =
+      '<antml:function_calls>\n<antml:invoke name="read_file">\n<antml:parameter name="path">src/a.ts</antml:parameter>\n</antml:invoke>\n</antml:function_calls>done'
+    expect(containsToolMarkup(s)).toBe(true)
+    expect(stripToolMarkup(s)).toEqual({ clean: 'done', leaked: true })
+    expect(stripToolMarkup('<invoke name="read_file"><parameter name="path">a.ts</parameter></invoke>after').clean).toBe('after')
+  })
+
+  it('strips Gemini tool_code blocks and default_api calls', () => {
+    const g = 'Here you go:\n```tool_code\nprint(default_api.read_file(path="src/a.ts"))\n```\nDone.'
+    expect(stripToolMarkup(g).leaked).toBe(true)
+    expect(stripToolMarkup(g).clean).not.toContain('default_api')
+    expect(stripToolMarkup(g).clean).toContain('Done.')
+    expect(containsToolMarkup('print(default_api.list_files())')).toBe(true)
+  })
+
+  it('flags OpenAI harmony and python_tag tokens but leaves ordinary fences alone', () => {
+    expect(containsToolMarkup('<|channel|>commentary to=functions.read_file')).toBe(true)
+    expect(containsToolMarkup('<|python_tag|>{"name":"x","arguments":{}}')).toBe(true)
+    const ok = '```python\nprint("hi")\n```\nand <div>x</div>'
+    expect(containsToolMarkup(ok)).toBe(false)
+    expect(stripToolMarkup(ok)).toEqual({ clean: ok, leaked: false })
+  })
+
+  it('holds back streamed Anthropic markup without leaking partial tags', () => {
+    const f = new MarkupStreamFilter()
+    expect(f.feed('Hi <antml:invo')).toBe('Hi ')
+    expect(f.feed('ke name="read_file">{"path":"a"}</antml:invoke>')).toBe('')
+    expect(f.leaked).toBe(true)
+    expect(f.feed(' ok')).toBe(' ok')
+  })
+
   it('does not flag ordinary HTML/code in prose', () => {
     const s = 'Use <div className="x">hi</div> and <button> to render.'
     expect(containsToolMarkup(s)).toBe(false)

@@ -6,17 +6,35 @@
  * forced no-tools final hop. That markup must never reach the user or the
  * persisted transcript. This module detects/strips those blocks and provides
  * an incremental stream filter so live text deltas stay clean too.
+ *
+ * Covered provider formats: DeepSeek DSML, Anthropic (antml:invoke / <invoke name=
+ * / <parameter name=), OpenAI-style <|tool_call|>/<|python_tag|> and harmony
+ * special tokens (<|channel|>), Gemini ```tool_code + default_api. calls,
+ * Llama <function=…>, Hermes/Qwen <tool_call>, Mistral [TOOL_CALLS].
  */
 
 const MARKERS: RegExp[] = [
+  // DeepSeek DSML
   /<\uFF5CDSML\uFF5C/i,
   /<\uFF5C[^>\n]{1,40}\uFF5C/i,
   /<\|DSML\|/i,
+  // Generic tool-call tags: DeepSeek/OpenAI-style <|tool_call|>, Llama <function=…>,
+  // Hermes/Qwen <tool_call>, Mistral [TOOL_CALLS]
   /<\|tool_calls?\|/i,
   /<function\s*=\s*[^>\n]+>/i,
   /<tool_call>/i,
   /<tool_calls>/i,
   /\[TOOL_CALLS\]/i,
+  // Anthropic (Claude): <antml:invoke name="read_file"> / <invoke name="…"> / <parameter name="…">
+  /<\s*antml:(?:invoke|function_calls|parameter)\b[^>\n]*>/i,
+  /<\s*invoke\s+name\s*=\s*["'][^>\n]*>/i,
+  /<\s*function_calls\s*>/i,
+  /<\s*parameter\s+name\s*=\s*["'][^>\n]*>/i,
+  // Gemini: ```tool_code block calling default_api.<tool>(…)
+  /```\s*tool_code\b/i,
+  /\bdefault_api\.[A-Za-z_][A-Za-z0-9_]*\s*\(/,
+  // OpenAI (gpt-oss harmony) and any other <|special_token|> leaking into prose
+  /<\|[A-Za-z_][A-Za-z0-9_]*\|>/,
 ]
 
 const CLOSERS: RegExp[] = [
@@ -25,7 +43,14 @@ const CLOSERS: RegExp[] = [
   /<\/tool_call>/i,
   /<\/tool_calls>/i,
   /<\/\uFF5C[^>\n]{1,40}\uFF5C>/i,
+  /<\/(?:antml:)?(?:invoke|function_calls|parameter)>/i,
+  /<\/function_calls>/i,
+  /```/,
+  /<\|(?:end|return)\|>/i,
 ]
+
+/** Close/open tags a nested block leaves behind once the block itself is stripped. */
+const ORPHAN_TAG = /<\/?(?:antml:)?(?:invoke|function_calls|parameter)>/gi
 
 function findMarker(text: string, from = 0): { index: number; marker: string } | null {
   let best: { index: number; marker: string } | null = null
@@ -86,7 +111,12 @@ export function stripToolMarkup(text: string | null | undefined): ToolMarkupChec
     }
     rest = after.slice(closeAt + closeLen)
   }
-  return { clean: out.replace(/[ \t]+\n/g, '\n').trimEnd(), leaked }
+  // Orphan close tags from nested provider blocks (e.g. </antml:invoke>) stay behind.
+  const clean = out
+    .replace(ORPHAN_TAG, '')
+    .replace(/[ \t]+\n/g, '\n')
+    .trim()
+  return { clean, leaked }
 }
 
 /**
@@ -138,6 +168,9 @@ export class MarkupStreamFilter {
       let hold = 0
       for (let k = 1; k <= Math.min(this.buf.length, 24); k++) {
         const suffix = this.buf.slice(-k)
+        // Word-leading prefixes (e.g. "default_api.") only hold once two characters are seen,
+        // so ordinary prose ending in one letter is released right away.
+        if (k === 1 && /[A-Za-z0-9]/.test(suffix)) continue
         if (MARKER_PREFIXES.some((p) => p.startsWith(suffix) || suffix.startsWith(p))) {
           hold = Math.max(hold, k)
         }
@@ -166,11 +199,20 @@ const MARKER_PREFIXES = [
   '<\uFF5C',
   '<|DSML|',
   '<|tool_call',
+  '<|',
   '<function=',
   '<function ',
   '<tool_call>',
   '<tool_calls>',
   '[TOOL_CALLS]',
+  '<antml:',
+  '<invoke name=',
+  '<invoke ',
+  '<function_calls>',
+  '<parameter name=',
+  '<parameter ',
+  '```tool_code',
+  'default_api.',
 ]
 
 export interface StopSummaryInput {
