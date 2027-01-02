@@ -268,7 +268,7 @@ export function buildCompressPrompt(input: {
   return [
     {
       role: 'system',
-      content: `You compress conversations for an assistant's long-term memory. Write plain markdown with no preamble and no code fences. Keep: decisions, open questions, file paths touched, task state, user preferences and constraints. Drop: greetings, filler, repeated tool output. Length: at most about ${chars} characters. Output only the summary.`,
+      content: `You compress conversations for an assistant's long-term memory. Write plain markdown with no preamble and no code fences. Keep: the current plan and which steps are done or still open, files touched (paths and what changed), decisions, open questions, task state, the user's requests and constraints, user preferences. Drop: greetings, filler, repeated tool output. Length: at most about ${chars} characters. Output only the summary.`,
     },
     { role: 'user', content: parts.join('\n\n') },
   ]

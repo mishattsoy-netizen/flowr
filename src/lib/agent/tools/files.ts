@@ -167,7 +167,7 @@ export function createFileTools(deps: FileToolsDeps): ToolDef[] {
     {
       name: 'read_file',
       description:
-        'Read any text file as plain text (code, html, json, csv, markdown, config, logs…). `path` is vault-relative (e.g. "assets/documents/q3/report.html", "skills/foo/SKILL.md") or an absolute path inside the vault, your home folder or a folder the user allowed. Returns the resolved path followed by the content, capped at 40,000 characters (a truncation marker is added when the file is longer). Only text is readable: images, PDFs, audio and video are refused here — use view_attachment/read_attachment for those instead. For notes and tasks prefer read_content/search_content (they know Flowr metadata).',
+        'Read any text file as plain text (code, html, json, csv, markdown, config, logs…). `path` is vault-relative (e.g. "assets/documents/q3/report.html", "skills/foo/SKILL.md") or an absolute path inside the vault, your home folder or a folder the user allowed. Returns the resolved path followed by the content, capped at 40,000 characters (a truncation marker is added when the file is longer). For large files pass `offset` (1-based start line) and `limit` (number of lines) to read just that range instead of the whole file; run search_files first to find the right place. Only text is readable: images, PDFs, audio and video are refused here — use view_attachment/read_attachment for those instead. For notes and tasks prefer read_content/search_content (they know Flowr metadata).',
       parameters: {
         type: 'object',
         required: ['path'],
@@ -177,6 +177,8 @@ export function createFileTools(deps: FileToolsDeps): ToolDef[] {
             type: 'string',
             description: 'Vault-relative path (e.g. "assets/notes.txt") or absolute path under the vault, home or an allowed folder.',
           },
+          offset: { type: 'integer', description: 'Optional 1-based start line for a ranged read (use with limit for large files).' },
+          limit: { type: 'integer', description: 'Optional number of lines to return from offset (default 200 when offset is given).' },
           vault: VAULT_TARGET_PROPERTY,
         },
       },
@@ -198,6 +200,34 @@ export function createFileTools(deps: FileToolsDeps): ToolDef[] {
         if (secret) return errorResult(`${display} is ${secret} — Flowr's file tools never read secret files.`)
         const kind = classifyFile(file.abs)
         if (isNonTextKind(kind)) return notTextError(display, kind)
+        const offsetArg = typeof args.offset === 'number' && Number.isFinite(args.offset) ? Math.trunc(args.offset) : NaN
+        const limitArg = typeof args.limit === 'number' && Number.isFinite(args.limit) ? Math.trunc(args.limit) : NaN
+        if (Number.isFinite(offsetArg) || Number.isFinite(limitArg)) {
+          // Ranged read: the whole file is scanned for line numbers, but only the requested
+          // slice reaches the context — big files stay cheap.
+          const full = readTextFile(file.abs, Number.MAX_SAFE_INTEGER)
+          if (full.binary) {
+            return errorResult(`${display} looks like a binary file and cannot be read as text.`)
+          }
+          if (file.size > 0 && !full.text.length) {
+            return errorResult(`${display} is too large to read as text (${file.size} bytes). Use search_files or run_command instead.`)
+          }
+          const lines = full.text.split(/\r?\n/)
+          const total = lines.length
+          const start = Number.isFinite(offsetArg) ? Math.max(1, offsetArg) : 1
+          if (start > total) {
+            return errorResult(`${display} has ${total} lines — offset ${start} is past the end.`)
+          }
+          const count = Number.isFinite(limitArg) ? Math.max(1, limitArg) : 200
+          const end = Math.min(total, start + count - 1)
+          const chunk = lines.slice(start - 1, end).join('\n')
+          const cut = chunk.length > FILE_TOOL_READ_MAX_CHARS
+          const body = cut ? chunk.slice(0, FILE_TOOL_READ_MAX_CHARS) : chunk
+          const tail = cut
+            ? `\n\n… [lines ${start}–${end} cut at ${FILE_TOOL_READ_MAX_CHARS} characters — pass a smaller limit]`
+            : `\n\n… [lines ${start}–${end} of ${total}]`
+          return `${display}\n\n${body || '(empty lines)'}${tail}`
+        }
 
         const read = readTextFile(file.abs, FILE_TOOL_READ_MAX_CHARS)
         if (read.binary) {

@@ -101,6 +101,20 @@ describe('read_file', () => {
     expect(out.length).toBeGreaterThan(FILE_TOOL_READ_MAX_CHARS)
   })
 
+  it('reads a line range when offset/limit are given', async () => {
+    const lines = Array.from({ length: 300 }, (_, i) => `line ${i + 1}`)
+    fs.writeFileSync(path.join(vaultDir, 'assets', 'lines.txt'), lines.join('\n'))
+    const slice = await call('read_file', { path: 'assets/lines.txt', offset: 120, limit: 3 })
+    expect(slice).toContain('line 120\nline 121\nline 122')
+    expect(slice).not.toContain('line 119')
+    expect(slice).not.toContain('line 123')
+    expect(slice).toContain('lines 120–122 of 300')
+    const fromOffset = await call('read_file', { path: 'assets/lines.txt', offset: 299 })
+    expect(fromOffset).toContain('line 299\nline 300')
+    expect(fromOffset).toContain('of 300')
+    expect(errorOf(await call('read_file', { path: 'assets/lines.txt', offset: 500 }))).toContain('past the end')
+  })
+
   it('reports missing files, directories and binary/media kinds as errors', async () => {
     fs.writeFileSync(path.join(vaultDir, 'assets', 'pic.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 1, 2]))
     fs.writeFileSync(path.join(vaultDir, 'assets', 'blob.txt'), Buffer.from([1, 2, 0, 3]))

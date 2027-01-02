@@ -915,7 +915,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
               messages: [
                 {
                   role: 'system',
-                  content: `You compress conversations for an assistant's long-term memory. Write plain markdown, no preamble. Keep: decisions, open questions, file paths touched, task state, user preferences. Drop: greetings, filler, repeated tool output. Output only the summary.`,
+                  content: `You compress conversations for an assistant's long-term memory. Write plain markdown, no preamble. Keep: the current plan and which steps are done or still open, files touched (paths and what changed), decisions, open questions, task state, the user's requests and constraints, user preferences. Drop: greetings, filler, repeated tool output. Output only the summary.`,
                 },
                 { role: 'user', content: transcript },
               ],
