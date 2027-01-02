@@ -29,7 +29,7 @@ export async function publishSharedPage(
 ): Promise<PublishPageResult> {
   const { config } = readShareConfig(vaultDir);
   if (!config) {
-    throw new Error('Cloudflare Pages is not connected — add your Account ID and API token in Settings → System → Share links.');
+    throw new Error('Cloudflare is not connected — open Plugins → Connectors → Cloudflare and connect your account.');
   }
   const slug = standalonePageSlug(input.title, input.pageId);
   const url = `https://${config.project}.pages.dev/${slug}/`;

@@ -17,7 +17,7 @@ interface ShareStatus {
  * same URL.
  */
 export function PageShareModal() {
-  const { modal, closeModal, openModal } = useStore();
+  const { modal, closeModal } = useStore();
   const active = !!modal && modal.kind === 'pageShare';
   const entityId = active && modal.kind === 'pageShare' ? modal.entityId : '';
   const entityTitle = active && modal.kind === 'pageShare' ? modal.entityTitle : '';
@@ -79,9 +79,11 @@ export function PageShareModal() {
 
   if (!active) return null;
 
-  const goToSettings = () => {
+  const goToConnectors = () => {
     closeModal();
-    openModal({ kind: 'settings', tab: 'system' });
+    const st = useStore.getState();
+    st.setActiveEntityId('plugins');
+    window.dispatchEvent(new CustomEvent('flowr:plugins-tab', { detail: 'connector' }));
   };
 
   let body: React.ReactNode = null;
@@ -99,8 +101,8 @@ export function PageShareModal() {
   } else if (!status.configured) {
     body = (
       <div className="rounded-[12px] border border-[var(--bone-10)] bg-[var(--bone-3)] px-3.5 py-3 text-[12.5px] leading-relaxed text-[var(--bone-70)]">
-        Share links publish to Cloudflare Pages. Add your Cloudflare Account ID and an API token
-        (Pages · Edit) in Settings → System → Share links, then come back here.
+        Share links publish to Cloudflare Pages. Connect your Cloudflare account in Plugins → Connectors, then come
+        back here.
         {status.missing.length ? (
           <span className="mt-2 block text-[11.5px] text-[var(--bone-60)]">Missing: {status.missing.join(', ')}</span>
         ) : null}
@@ -111,8 +113,8 @@ export function PageShareModal() {
         <PopupButton variant="secondary" onClick={closeModal}>
           Cancel
         </PopupButton>
-        <PopupButton variant="primary" onClick={goToSettings}>
-          Open Settings
+        <PopupButton variant="primary" onClick={goToConnectors}>
+          Open Plugins
         </PopupButton>
       </>
     );

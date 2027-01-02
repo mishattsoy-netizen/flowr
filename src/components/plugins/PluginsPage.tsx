@@ -1,5 +1,6 @@
 "use client";
 import { TelegramSetup } from '@/components/plugins/TelegramSetup'
+import { CloudflareSetup } from '@/components/plugins/CloudflareSetup'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -231,7 +232,7 @@ function matchesQuery(q: string, ...parts: Array<string | null | undefined>): bo
   return parts.filter(Boolean).join(" ").toLowerCase().includes(q);
 }
 
-function ConnectorCard({ item, onAction, connected }: { item: PluginCatalogItem; onAction: (item: PluginCatalogItem) => void; connected?: boolean }) {
+function ConnectorCard({ item, onAction, connected, connectedLabel }: { item: PluginCatalogItem; onAction: (item: PluginCatalogItem) => void; connected?: boolean; connectedLabel?: string }) {
   return (
     <div
       className={cn(
@@ -265,7 +266,7 @@ function ConnectorCard({ item, onAction, connected }: { item: PluginCatalogItem;
         {connected ? (
           <span className="inline-flex items-center gap-1.5 text-[11.5px] text-[var(--bone-55)]">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden />
-            Active — bot is listening
+            {connectedLabel ?? "Active — bot is listening"}
           </span>
         ) : (
           <span />
@@ -421,11 +422,13 @@ export function PluginsPage() {
   const [actionPopup, setActionPopup] = useState<{ title: string; description: string } | null>(null);
   const [connectorDialog, setConnectorDialog] = useState<PluginCatalogItem | null>(null);
   const [tgConnected, setTgConnected] = useState(false);
+  const [cfConnected, setCfConnected] = useState(false);
   const refreshTg = useCallback(() => {
     fetch('/api/connectors')
       .then((r) => r.json())
-      .then((j: { connectors?: Array<{ kind: string; enabled?: boolean }>; telegram?: { running?: boolean }; hasTelegramToken?: boolean }) => {
+      .then((j: { connectors?: Array<{ kind: string; enabled?: boolean }>; telegram?: { running?: boolean }; hasTelegramToken?: boolean; cloudflare?: { configured?: boolean } }) => {
         setTgConnected(!!j.telegram?.running || (!!j.hasTelegramToken && !!j.connectors?.some((c) => c.kind === 'telegram' && c.enabled !== false)))
+        setCfConnected(!!j.cloudflare?.configured)
       })
       .catch(() => undefined)
   }, [])
@@ -770,7 +773,8 @@ export function PluginsPage() {
                   key={item.id}
                   item={item}
                   onAction={setConnectorDialog}
-                  connected={item.id === "telegram" && tgConnected}
+                  connected={(item.id === "telegram" && tgConnected) || (item.id === "cloudflare" && cfConnected)}
+                  connectedLabel={item.id === "cloudflare" ? "Connected — share links ready" : undefined}
                 />
               ))}
             </div>
@@ -782,8 +786,8 @@ export function PluginsPage() {
           <span className="font-mono text-[11px]">skills</span> folder — the agent reads them on demand. Flowr&apos;s
           internal vital skills (guide, doctor, profile keeper, design workflow, design curator) are always on and
           are not listed here. Profiles, routines and design systems live on the Memory page (Designs tab). Solid cards are
-          installed; dashed cards are in Flowr&apos;s library and can be added. Connectors are a bundled catalog — Telegram is
-          live now.
+          installed; dashed cards are in Flowr&apos;s library and can be added. Connectors are a bundled catalog — Telegram and
+          Cloudflare are live now.
         </p>
       </div>
 
@@ -817,6 +821,21 @@ export function PluginsPage() {
             width={480}
           >
             <TelegramSetup onChanged={refreshTg} />
+          </Popup>
+        ) : connectorDialog.id === "cloudflare" ? (
+          <Popup
+            icon={<BrandIcon id="cloudflare" className="h-5 w-5" />}
+            title="Cloudflare connector"
+            description="Share pages as public links on Cloudflare Pages — one connection also covers the Cloudflare features Flowr adds later."
+            actions={
+              <PopupButton variant="secondary" onClick={() => setConnectorDialog(null)}>
+                Close
+              </PopupButton>
+            }
+            onClose={() => setConnectorDialog(null)}
+            width={480}
+          >
+            <CloudflareSetup onChanged={refreshTg} />
           </Popup>
         ) : (
           <Popup

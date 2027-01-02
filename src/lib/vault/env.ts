@@ -16,10 +16,9 @@ export const KNOWN_KEY_NAMES = [
   'FIRECRAWL_API_KEY',
   'MCP_TOKEN',
   'TELEGRAM_BOT_TOKEN',
-  // Share links (Cloudflare Pages direct upload): token + account + project name.
+  // Cloudflare connector (Plugins → Connectors): the API token. Account id + project
+  // name are non-secret and live in .flowr/connectors.json.
   'CLOUDFLARE_API_TOKEN',
-  'CLOUDFLARE_ACCOUNT_ID',
-  'CLOUDFLARE_PAGES_PROJECT',
 ] as const;
 
 const KEY_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;

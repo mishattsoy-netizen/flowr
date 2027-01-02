@@ -58,6 +58,14 @@ export const PLUGIN_CATALOG: PluginCatalogItem[] = [
     author: "Telegram",
   },
   {
+    id: "cloudflare",
+    name: "Cloudflare",
+    kind: "connector",
+    icon: "cloudflare",
+    description: "Share pages as public links on Cloudflare Pages — and more Cloudflare features as they arrive.",
+    author: "Cloudflare",
+  },
+  {
     id: "notion",
     name: "Notion",
     kind: "connector",

@@ -16,6 +16,7 @@ import {
   type RoutineTrigger,
 } from '@/lib/connectors/store'
 import { ensureRuntime, executeRoutine, restartTelegram, stopTelegram, telegramMe, telegramStatus, runConnector } from '@/lib/connectors/runtime'
+import { defaultShareProject, readShareConfig, testCloudflareConnection, validShareProject } from '@/lib/share/cloudflare'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -31,11 +32,19 @@ function statePayload(vaultDir: string) {
     const { authKey, headers, ...safeConfig } = c.config
     return { ...c, config: { ...safeConfig, ...(authKey ? { authKey } : {}), ...(headers ? { headers: Object.keys(headers) } : {}) }, hasToken: !!token }
   })
+  const cf = readShareConfig(vaultDir)
+  const cfToken = (env.CLOUDFLARE_API_TOKEN ?? '').trim()
   return {
     connectors,
     telegram: telegramStatus(vaultDir),
     hasTelegramToken: !!token,
     telegramTokenMask: maskKey(token),
+    cloudflare: {
+      ...cf.status,
+      hasToken: !!cfToken,
+      tokenMask: maskKey(cfToken),
+      url: cf.status.configured ? `https://${cf.status.project}.pages.dev` : null,
+    },
     routines: listRoutines(vaultDir),
   }
 }
@@ -71,6 +80,8 @@ interface Body {
   connectorId?: string
   connectorAction?: string
   payload?: Record<string, unknown>
+  accountId?: string
+  project?: string
 }
 
 function allowList(v: unknown): string[] | undefined {
@@ -135,6 +146,7 @@ export async function POST(req: Request): Promise<Response> {
           stopTelegram(dir)
           clearEnvKey(dir, 'TELEGRAM_BOT_TOKEN')
         }
+        if (cur.kind === 'cloudflare') clearEnvKey(dir, 'CLOUDFLARE_API_TOKEN')
         removeConnector(dir, id)
         return ok({ ok: true, ...statePayload(dir) })
       }
@@ -150,6 +162,42 @@ export async function POST(req: Request): Promise<Response> {
       case 'stop_telegram': {
         stopTelegram(dir)
         return ok({ ok: true, ...statePayload(dir) })
+      }
+      case 'add_cloudflare':
+      case 'update_cloudflare': {
+        const env = readEnv(dir)
+        const tokenInput = typeof b.token === 'string' ? b.token.trim() : ''
+        const token = tokenInput || (env.CLOUDFLARE_API_TOKEN ?? '').trim()
+        if (!token) return Response.json({ error: 'API token is required' }, { status: 400 })
+        const existing = listConnectors(dir).find((c) => c.kind === 'cloudflare' && (action === 'update_cloudflare' ? c.id === b.id : !b.id || c.id === b.id))
+        const project = (typeof b.project === 'string' ? b.project.trim().toLowerCase() : '') || existing?.config.project || defaultShareProject()
+        if (!validShareProject(project)) return Response.json({ error: 'Project name: lowercase letters, digits and hyphens only' }, { status: 400 })
+        const accountIdInput = typeof b.accountId === 'string' ? b.accountId.trim() : existing?.config.accountId || ''
+        const test = await testCloudflareConnection({ token, accountId: accountIdInput, project })
+        if (!test.ok) return Response.json({ error: test.error || 'Cloudflare rejected the token' }, { status: 400 })
+        if (tokenInput) setEnvKey(dir, 'CLOUDFLARE_API_TOKEN', tokenInput)
+        const rec = upsertConnector(dir, {
+          ...(existing ? { id: existing.id } : b.id ? { id: b.id } : {}),
+          kind: 'cloudflare',
+          name: existing?.name || 'Cloudflare',
+          enabled: b.enabled !== false,
+          config: {
+            accountId: test.accountId ?? accountIdInput,
+            ...(test.accountName ? { accountName: test.accountName } : {}),
+            project: test.project ?? project,
+          },
+        })
+        return ok({ ok: true, connector: rec, cloudflareTest: test, ...statePayload(dir) })
+      }
+      case 'test_cloudflare': {
+        const env = readEnv(dir)
+        const conn = listConnectors(dir).find((c) => c.kind === 'cloudflare' && c.enabled !== false)
+        const test = await testCloudflareConnection({
+          token: (typeof b.token === 'string' && b.token.trim()) || (env.CLOUDFLARE_API_TOKEN ?? '').trim(),
+          accountId: (typeof b.accountId === 'string' && b.accountId.trim()) || conn?.config.accountId || '',
+          project: (typeof b.project === 'string' && b.project.trim()) || conn?.config.project || defaultShareProject(),
+        })
+        return ok({ ok: test.ok, cloudflareTest: test, ...statePayload(dir) })
       }
       case 'add_http': {
         const name = (b.name ?? '').trim() || 'HTTP source'

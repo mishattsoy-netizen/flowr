@@ -7,6 +7,7 @@ import { assetHash, readShareConfig } from './cloudflare';
 import { publishSharedPage } from './publish';
 import { listShares, loadShareFiles } from './store';
 import { setEnvKey } from '@/lib/vault/env';
+import { upsertConnector } from '@/lib/connectors/store';
 
 let vaultDir = '';
 
@@ -18,19 +19,34 @@ afterEach(() => {
   fs.rmSync(vaultDir, { recursive: true, force: true });
 });
 
+function connectCloudflare(accountId = 'acct123', project = 'flowr-share') {
+  setEnvKey(vaultDir, 'CLOUDFLARE_API_TOKEN', 'tok');
+  upsertConnector(vaultDir, { kind: 'cloudflare', name: 'Cloudflare', enabled: true, config: { accountId, project } });
+}
+
 describe('readShareConfig', () => {
-  it('reports the missing keys until token, account and a valid project name are set', () => {
+  it('reads the Cloudflare connector + env token and lists what is missing', () => {
     expect(readShareConfig(vaultDir).status).toEqual({
       configured: false,
       project: 'flowr-share',
-      missing: ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID'],
+      missing: ['Cloudflare connector', 'API token'],
     });
     setEnvKey(vaultDir, 'CLOUDFLARE_API_TOKEN', 'tok');
-    setEnvKey(vaultDir, 'CLOUDFLARE_ACCOUNT_ID', 'acct123');
+    expect(readShareConfig(vaultDir).status.missing).toEqual(['Cloudflare connector']);
+    const conn = upsertConnector(vaultDir, { kind: 'cloudflare', name: 'Cloudflare', enabled: true, config: { project: 'flowr-share' } });
+    expect(readShareConfig(vaultDir).status.missing).toEqual(['Account ID']);
+    upsertConnector(vaultDir, {
+      id: conn.id,
+      kind: 'cloudflare',
+      name: 'Cloudflare',
+      enabled: true,
+      config: { accountId: 'acct123', accountName: 'Misha', project: 'flowr-share' },
+    });
     const ok = readShareConfig(vaultDir);
-    expect(ok.status.configured).toBe(true);
-    expect(ok.config).toEqual({ accountId: 'acct123', token: 'tok', project: 'flowr-share' });
-    setEnvKey(vaultDir, 'CLOUDFLARE_PAGES_PROJECT', 'my pages!');
+    expect(ok.status).toEqual({ configured: true, project: 'flowr-share', accountName: 'Misha', missing: [] });
+    expect(ok.config).toMatchObject({ accountId: 'acct123', token: 'tok', project: 'flowr-share', accountName: 'Misha' });
+    // A disabled connector does not count as connected.
+    upsertConnector(vaultDir, { id: conn.id, kind: 'cloudflare', name: 'Cloudflare', enabled: false, config: { accountId: 'acct123', project: 'flowr-share' } });
     expect(readShareConfig(vaultDir).status.configured).toBe(false);
   });
 });
@@ -86,8 +102,8 @@ const PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta n
 
 describe('publishSharedPage', () => {
   it('creates the project, uploads assets with the JWT, deploys on main and stores the snapshot', async () => {
+    connectCloudflare('acct123', 'flowr-share');
     setEnvKey(vaultDir, 'CLOUDFLARE_API_TOKEN', 'tok-secret');
-    setEnvKey(vaultDir, 'CLOUDFLARE_ACCOUNT_ID', 'acct123');
     (globalThis as { __seen?: Set<string> }).__seen = new Set();
     const cf = mockCloudflare();
 
@@ -129,8 +145,8 @@ describe('publishSharedPage', () => {
   });
 
   it('re-publishing keeps the URL and re-deploys the other shared pages together with it', async () => {
+    connectCloudflare('acct', 'flowr-share');
     setEnvKey(vaultDir, 'CLOUDFLARE_API_TOKEN', 'tok');
-    setEnvKey(vaultDir, 'CLOUDFLARE_ACCOUNT_ID', 'acct');
     (globalThis as { __seen?: Set<string> }).__seen = new Set();
 
     const a = await publishSharedPage(

@@ -5,6 +5,7 @@ import * as path from 'node:path';
 import { closeVaultService, getVault } from '@/lib/vault/service';
 import { initVault } from '@/lib/vault/repo';
 import { setEnvKey } from '@/lib/vault/env';
+import { upsertConnector } from '@/lib/connectors/store';
 import { buildStandalonePage } from '@/lib/pages/exportPage';
 
 import * as importRoute from './import/route';
@@ -65,7 +66,7 @@ function mockCloudflareFetch() {
 describe('POST /api/vault/pages/[id]/share', () => {
   it('publishes the page, stores the snapshot and returns the public URL', async () => {
     setEnvKey(vaultDir, 'CLOUDFLARE_API_TOKEN', 'tok');
-    setEnvKey(vaultDir, 'CLOUDFLARE_ACCOUNT_ID', 'acct');
+    upsertConnector(vaultDir, { kind: 'cloudflare', name: 'Cloudflare', enabled: true, config: { accountId: 'acct', project: 'flowr-share' } });
     globalThis.fetch = mockCloudflareFetch();
     const svc = await getVault();
     const page = await svc!.repo.createPage({ title: 'Study Page', code: PAGE });

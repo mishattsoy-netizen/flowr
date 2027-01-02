@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto'
  * Connector roles: source (http-json data), action (http-json / telegram send), channel (telegram inbound).
  */
 
-export type ConnectorKind = 'telegram' | 'http-json'
+export type ConnectorKind = 'telegram' | 'http-json' | 'cloudflare'
 
 export interface ConnectorRecord {
   id: string
@@ -28,6 +28,10 @@ export interface ConnectorRecord {
     /** Optional env key name whose value is sent as Authorization: Bearer <value>. */
     authKey?: string
     ttlMin?: number
+    /** Cloudflare connector: account id + Pages project (token lives in .flowr/.env). */
+    accountId?: string
+    accountName?: string
+    project?: string
   }
   createdAt: string
   updatedAt: string
